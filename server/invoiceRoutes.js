@@ -28,6 +28,7 @@ export function invoiceRoutes({ invoices, currentTutor, sameSite }) {
   router.put('/:id', json, handle(async (req, res) => res.json({ invoice: await invoices.save(req.invoiceOwner, req.params.id, req.body) })));
   router.delete('/:id', json, handle(async (req, res) => { await invoices.remove(req.invoiceOwner, req.params.id, req.body?.revision); res.sendStatus(204); }));
   router.post('/:id/issue', json, handle(async (req, res) => res.json({ invoice: await invoices.issue(req.invoiceOwner, req.params.id, req.body?.revision) })));
+  router.post('/:id/email', handle(async (req, res) => res.json({ invoice: await invoices.emailPaymentLink(req.invoiceOwner, req.params.id) })));
   router.post('/:id/void', json, handle(async (req, res) => res.json({ invoice: await invoices.void(req.invoiceOwner, req.params.id, req.body?.revision) })));
   router.post('/:id/sync', handle(async (req, res) => res.json({ invoice: await invoices.sync(req.invoiceOwner, req.params.id) })));
   router.post('/:id/payments', json, handle(async (req, res) => res.json({ invoice: await invoices.recordPayment(req.invoiceOwner, req.params.id, req.body) })));

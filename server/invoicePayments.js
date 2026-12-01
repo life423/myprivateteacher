@@ -249,6 +249,22 @@ export function createInvoicePayments({ stripe, collection, accounts, mode = 'te
       return snapshot(finalized);
     },
     async sync({ ownerId, invoice }) { return snapshot(await verifiedInvoice(ownerId, invoice)); },
+    async emailPaymentLink({ ownerId, invoice }) {
+      await active(ownerId);
+      const upstream = await verifiedInvoice(ownerId, invoice);
+      if (upstream.status !== 'open' || !(upstream.amount_remaining > 0) || upstream.collection_method !== 'send_invoice')
+        fail(409, 'This invoice can no longer be emailed for payment. Refresh its payment status.');
+      const customer = await stripe.customers.retrieve(idOf(upstream.customer));
+      if (!invoice.recipientEmail || customer.email !== invoice.recipientEmail || upstream.customer_email !== invoice.recipientEmail)
+        fail(409, 'The billing email in Stripe does not match the issued invoice. Review the recipient before sharing.');
+      const key = `teacher-invoice-email:${invoice.id}`;
+      const delivery = await operation('email', key, { operation: 'email', ownerId, invoiceId: invoice.id, stripeInvoiceId: upstream.id });
+      if (!delivery.complete) {
+        await stripe.invoices.sendInvoice(upstream.id, {}, { idempotencyKey: key });
+        await checkpoint(delivery, { complete: true, emailedAt: now().getTime() });
+      }
+      return delivery.emailedAt;
+    },
     async void({ ownerId, invoice, idempotencyKey }) {
       let upstream = await verifiedInvoice(ownerId, invoice);
       if (upstream.amount_paid > 0 && upstream.status !== 'void') throw Object.assign(new Error('This invoice has payments. Close its remaining balance in Stripe before removing the invoice or account.'), { status: 409, noSideEffect: true });
