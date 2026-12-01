@@ -18,6 +18,7 @@ export const getInvoice = async (id, options) => invoice(await request(`/${segme
 export const createInvoice = async (body, options) => invoice(await request('', json('POST', body, options)));
 export const saveInvoice = async (id, body, options) => invoice(await request(`/${segment(id)}`, json('PUT', body, options)));
 export const issueInvoice = async (id, revision, options) => invoice(await request(`/${segment(id)}/issue`, json('POST', { revision }, options)));
+export const emailPaymentLink = async id => invoice(await request(`/${segment(id)}/email`, { method: 'POST' }));
 export const voidInvoice = async (id, revision, options) => invoice(await request(`/${segment(id)}/void`, json('POST', { revision }, options)));
 export const deleteInvoice = (id, revision, options) => request(`/${segment(id)}`, json('DELETE', { revision }, options));
 export const syncInvoice = async (id, options) => invoice(await request(`/${segment(id)}/sync`, { ...options, method: 'POST' }));

@@ -24,10 +24,11 @@ function fixture(options = {}) {
         create: vi.fn(async params => ({ id: `acct_${params.metadata.mpt_owner}`, ...copy(params) })) },
       accountLinks: { create: vi.fn(async () => ({ url: 'https://connect.stripe.com/setup/fixture' })) },
     } },
-    customers: { create: vi.fn(async () => ({ id: 'cus_fixture' })) },
+    customers: { create: vi.fn(async () => ({ id: 'cus_fixture' })), retrieve: vi.fn(async () => ({ email: 'family@example.test' })) },
     invoices: {
       create: vi.fn(async () => ({ ...copy(upstream), status: 'draft' })),
       retrieve: vi.fn(async () => copy(upstream)),
+      sendInvoice: vi.fn(async () => copy(upstream)),
       finalizeInvoice: vi.fn(async () => copy(upstream)),
       voidInvoice: vi.fn(async () => { upstream.status = 'void'; return copy(upstream); }),
       pay: vi.fn(async (_id, _params, { idempotencyKey }) => {
@@ -65,6 +66,28 @@ function fixture(options = {}) {
 }
 
 describe('teacher Stripe invoice adapter', () => {
+  it('emails the matching open invoice once across retries', async () => {
+    const { provider, stripe, upstream, local } = fixture();
+    Object.assign(upstream, { collection_method: 'send_invoice', customer: 'cus_fixture', customer_email: local.recipientEmail });
+    const request = { ownerId: 'tutor-a', invoice: local };
+    expect(await provider.emailPaymentLink(request)).toBe(await provider.emailPaymentLink(request));
+    expect(stripe.invoices.sendInvoice).toHaveBeenCalledTimes(1);
+    expect(stripe.invoices.sendInvoice).toHaveBeenCalledWith(upstream.id, {}, { idempotencyKey: 'teacher-invoice-email:invoice-a' });
+    expect(stripe.invoices.pay).not.toHaveBeenCalled();
+    expect(stripe.invoices.finalizeInvoice).not.toHaveBeenCalled();
+  });
+
+  it('refuses a changed billing contact or a closed invoice before emailing', async () => {
+    const { provider, stripe, upstream, local } = fixture();
+    Object.assign(upstream, { collection_method: 'send_invoice', customer: 'cus_fixture', customer_email: local.recipientEmail });
+    stripe.customers.retrieve.mockResolvedValue({ email: 'different@example.test' });
+    const request = { ownerId: 'tutor-a', invoice: local };
+    await expect(provider.emailPaymentLink(request)).rejects.toMatchObject({ status: 409 });
+    upstream.status = 'paid';
+    await expect(provider.emailPaymentLink(request)).rejects.toMatchObject({ status: 409 });
+    expect(stripe.invoices.sendInvoice).not.toHaveBeenCalled();
+  });
+
   it('uses integer fee arithmetic and rejects unsupported amounts', () => {
     expect([0, 1, 9, 10, 19, 20, 999, 10000, 100000000].map(invoiceFeeCents)).toEqual([0, 0, 0, 1, 1, 1, 50, 500, 5000000]);
     for (const amount of [-1, 1.1, NaN, Infinity, 100000001]) expect(() => invoiceFeeCents(amount)).toThrow();

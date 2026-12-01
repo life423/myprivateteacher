@@ -23,6 +23,14 @@ beforeEach(async () => {
 afterEach(async () => { server.closeIdleConnections(); await new Promise(resolve => server.close(resolve)); });
 
 describe('teacher invoice HTTP boundary', () => {
+  it('blocks email on drafts, for other owners and from other sites', async () => {
+    await request('', { method: 'POST', body: draft() });
+    const path = '/invoice-api/email';
+    expect((await request(path, { method: 'POST', origin: 'https://unrelated.example' })).status).toBe(403);
+    expect((await request(path, { method: 'POST', owner: 'owner-b' })).status).toBe(404);
+    expect((await request(path, { method: 'POST' })).status).toBe(409);
+    expect((await request('/invoice-api')).data.invoice.state).toBe('draft');
+  });
   it('requires a signed-in owner before serving records or payment setup', async () => {
     for (const path of ['', '/payment-settings', '/invoice-api']) expect((await request(path, { owner: null })).status).toBe(401);
   });

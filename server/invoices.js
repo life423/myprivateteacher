@@ -166,6 +166,23 @@ export function createInvoiceRepository({ collection, payments = null, schedulin
         catch (error) { if (error.status !== 409) throw error; const current = await owned(owner, id); if (current.state === 'issued') return view(current); throw error; }
       });
     },
+    emailPaymentLink(owner, id) {
+      return serial(owner, async () => {
+        await active(owner);
+        const doc = await owned(owner, id);
+        if (doc.state !== 'issued' || !doc.allowOnline || !doc.online?.hostedInvoiceUrl || invoiceBalanceCents(doc) <= 0)
+          fail(409, 'Only an issued online invoice with a balance due can be emailed.');
+        if (!doc.recipientEmail) fail(400, 'This invoice has no recipient email. Use Copy payment link to share it.');
+        if (doc.paymentLinkEmailedAt) return view(doc);
+        if (doc.pendingPayment || doc.pendingReversal || doc.pendingRefund) fail(409, 'Finish the pending payment update before emailing.');
+        if (!payments?.emailPaymentLink) fail(503, 'Invoice email is unavailable.');
+        const emailedAt = await payments.emailPaymentLink({ ownerId: owner, invoice: providerInvoice(doc) });
+        // A Stripe webhook can advance the revision while the email is being sent.
+        // Only set the delivery record, preserving concurrent payment updates.
+        await collection.updateOne({ _id: id, ownerId: owner, recordType: 'invoice' }, { $set: { paymentLinkEmailedAt: emailedAt } });
+        return view(await owned(owner, id));
+      });
+    },
     recordPayment(owner, id, input) {
       return serial(owner, async () => {
         await active(owner); let doc = await owned(owner, id); const payment = cleanRecordedPayment(input);

@@ -36,6 +36,11 @@ const payments = {
   async connect() { return { url: 'https://connect.stripe.com/setup/example' }; },
   async issue({ invoice }) { const previous = records.get(invoice.id); if (previous) return structuredClone(previous); const record = { accountId: 'acct_fixture', stripeInvoiceId: `in_${invoice.id}`, hostedInvoiceUrl: `https://invoice.stripe.com/i/fixture-${invoice.id}`, amountPaidCents: 0, currency: invoice.currency, status: 'open', refundableCents: 0, refundedCents: 0, disputed: false }; records.set(invoice.id, record); return structuredClone(record); },
   async sync({ invoice }) { return structuredClone(records.get(invoice.id)); },
+  async emailPaymentLink({ invoice }) {
+    assert.equal(invoice.recipientEmail, 'parent@example.test');
+    assert.equal(invoice.state, 'issued');
+    return Date.now();
+  },
   async void({ invoice }) { const record = records.get(invoice.id); record.status = 'void'; return structuredClone(record); },
   async recordOffline({ invoice, payment }) { const record = records.get(invoice.id); record.amountPaidCents = payment.amountCents; record.status = 'paid'; record.refundableCents = 0; return structuredClone(record); },
   async refund({ invoice, amountCents }) { const record = records.get(invoice.id); record.pendingRefundCents = (record.pendingRefundCents || 0) + amountCents; record.refundableCents -= amountCents; return structuredClone(record); },
@@ -174,6 +179,20 @@ try {
       await page.goto(`${origin}/invoices/new`); await page.getByLabel('Bill to', { exact: true }).waitFor(); await fillInvoice(page, 'Online Parent', '50', true);
       assert(await page.getByText(/A 5% platform fee applies/).isVisible());
       await issue(page); await page.waitForURL(/\/invoices\/(?!new)[^/?]+$/); onlineId = page.url().split('/').pop();
+      const share = page.getByRole('region', { name: 'Share invoice' });
+      const emailButton = share.getByRole('button', { name: 'Email payment link' });
+      await emailButton.focus();
+      assert(await share.getByText('parent@example.test', { exact: true }).isVisible());
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await share.screenshot({ path: join(output, `invoice-email-${viewport.name}.png`) });
+      await page.route('**/api/invoices/*/email', route => route.fulfill({ status: 503, json: { error: 'Invoice email is temporarily unavailable.' } }), { times: 1 });
+      await emailButton.press('Enter');
+      await page.getByRole('alert').waitFor();
+      await emailButton.click();
+      await share.getByRole('heading', { name: 'Test email simulated' }).waitFor();
+      await page.reload();
+      await share.getByRole('heading', { name: 'Test email simulated' }).waitFor();
+      assert.equal(await emailButton.count(), 0);
       await page.getByRole('button', { name: 'Copy payment link', exact: true }).click(); await page.getByText('Payment link copied.', { exact: true }).waitFor();
       assert.equal(await page.evaluate(() => navigator.clipboard.readText()), records.get(onlineId).hostedInvoiceUrl);
       const record = records.get(onlineId); record.amountPaidCents = 5000; record.refundableCents = 5000; record.status = 'paid';

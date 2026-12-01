@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Copy, ExternalLink, Plus, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Copy, ExternalLink, Mail, Plus, Printer, Trash2 } from 'lucide-react';
 import { Link, navigate, useNavigationGuard } from '../router.jsx';
 import { useAccount } from '../account/account.js';
 import GoogleButton from '../account/GoogleButton.jsx';
@@ -106,6 +106,25 @@ function InvoicePaper({ invoice, settings }) {
   </article>;
 }
 
+function InvoiceSharing({ invoice, busy, onEmail, onCopy, testMode }) {
+  const sent = Boolean(invoice.paymentLinkEmailedAt);
+  const canEmail = Boolean(invoice.recipientEmail) && !sent;
+  const heading = sent ? (testMode ? 'Test email simulated' : 'Payment link emailed') : 'Ready to share';
+  return <section aria-label="Share invoice" className="invoice-no-print space-y-3 rounded-xl border border-violet-200 bg-violet-50 p-4">
+    <div>
+      <h2 className="font-bold">{heading}</h2>
+      <p className="mt-1 break-words text-sm leading-6 text-slate-700">
+        {invoice.recipientEmail ? <>Recipient: <strong>{invoice.recipientEmail}</strong></> : 'No email address on this invoice. Copy the link to share it.'}
+      </p>
+    </div>
+    <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+      {canEmail && <button type="button" disabled={busy} onClick={onEmail} className={primary}><Mail aria-hidden="true" className="h-4 w-4" />Email payment link</button>}
+      <button type="button" onClick={onCopy} className={canEmail ? secondary : primary}><Copy aria-hidden="true" className="h-4 w-4" />Copy payment link</button>
+      <a href={invoice.online.hostedInvoiceUrl} target="_blank" rel="noreferrer" className={secondary}>View payment page<ExternalLink aria-hidden="true" className="h-4 w-4" /></a>
+    </div>
+  </section>;
+}
+
 function InvoiceDetail({ id, tutor }) {
   const isNew = id === 'new';
   const [invoice, setInvoice] = useState(null), [draft, setDraft] = useState(() => isNew ? draftFor(tutor) : null), [savedDraft, setSavedDraft] = useState(() => isNew ? JSON.stringify(draft) : null), [settings, setSettings] = useState(null), [loading, setLoading] = useState(!isNew), [error, setError] = useState(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(null), [paymentOpen, setPaymentOpen] = useState(false), [payment, setPayment] = useState({ amount: '', date: localDate(), method: 'cash', note: '' });
@@ -182,7 +201,7 @@ function InvoiceDetail({ id, tutor }) {
   };
   const save = async event => { event?.preventDefault(); const result = await run(persist, 'Draft saved.'); if (result && isNew) navigate(`/invoices/${encodeURIComponent(result.id)}`, { replace: true }); };
   const issue = async () => {
-    const result = await run(async () => { const saved = await persist(); accept(saved); return api.issueInvoice(saved.id, saved.revision); }, draft?.allowOnline ? 'Invoice issued. Copy the payment link to share it.' : 'Invoice issued. You can print it or record a payment.');
+    const result = await run(async () => { const saved = await persist(); accept(saved); return api.issueInvoice(saved.id, saved.revision); }, draft?.allowOnline ? 'Invoice issued. Your payment link is ready to share.' : 'Invoice issued. You can print it or record a payment.');
     if (result && isNew) navigate(`/invoices/${encodeURIComponent(result.id)}`, { replace: true });
     else if (!result && invoiceRef.current) { try { accept(await api.getInvoice(invoiceRef.current.id)); } catch { /* Keep the last saved invoice available for retry. */ } }
   };
@@ -204,7 +223,10 @@ function InvoiceDetail({ id, tutor }) {
     {!issued ? <div className='invoice-no-print'><InvoiceDraft draft={draft} setDraft={setDraft} settings={settings} disabled={busy} /><div className='mt-5 flex flex-wrap items-center justify-between gap-3'><p className='text-xs leading-5 text-slate-500'>Only you can see a draft. Invoice details are shared through the payment link or a copy you provide.</p>{invoice && <button type='button' disabled={busy} onClick={() => askConfirm('delete')} className={`${button} text-rose-700 hover:bg-rose-50`}><Trash2 className='h-4 w-4' aria-hidden='true' />Delete draft</button>}</div></div> : <>
       {invoice.state === 'issuing' && <div className='invoice-no-print rounded-xl border border-amber-200 bg-amber-50 p-4'><p className='text-sm leading-6'>Issuing has not finished yet. Retrying uses the same invoice and payment request.</p><button type='button' disabled={busy} onClick={() => run(() => api.issueInvoice(invoice.id, invoice.revision), 'Invoice issued.')} className={`${primary} mt-3`}>Finish issuing invoice</button></div>}
       {invoice.state === 'voiding' && <div className='invoice-no-print rounded-xl border border-amber-200 bg-amber-50 p-4'><p className='text-sm'>Voiding has not finished. Retry to disable the payment link.</p><button type='button' disabled={busy} onClick={() => run(() => api.voidInvoice(invoice.id, invoice.revision), 'Invoice voided.')} className={`${secondary} mt-3`}>Finish voiding invoice</button></div>}
-      {invoice.state === 'issued' && invoice.allowOnline && invoice.online?.hostedInvoiceUrl && invoice.balanceCents > 0 && <div className='invoice-no-print flex flex-wrap items-center justify-between gap-4 rounded-xl border border-violet-200 bg-violet-50 p-4'><div><h2 className='font-bold'>Ready to share</h2><p className='mt-1 text-sm leading-6 text-slate-600'>Send the payment link to the parent or student when you are ready.</p></div><div className='flex flex-wrap gap-2'><button type='button' onClick={copy} className={primary}><Copy aria-hidden='true' className='h-4 w-4' />Copy payment link</button><a href={invoice.online.hostedInvoiceUrl} target='_blank' rel='noreferrer' className={secondary}>View payment page<ExternalLink aria-hidden='true' className='h-4 w-4' /></a></div></div>}
+      {invoice.state === 'issued' && invoice.allowOnline && invoice.online?.hostedInvoiceUrl && invoice.balanceCents > 0 && <InvoiceSharing
+        invoice={invoice} busy={busy || Boolean(pending)} onCopy={copy} testMode={(invoice.onlineLivemode ?? settings?.livemode) === false}
+        onEmail={() => run(() => api.emailPaymentLink(invoice.id), (invoice.onlineLivemode ?? settings?.livemode) === false ? 'Test send completed. No email was delivered.' : 'Stripe accepted the invoice email for delivery.')}
+      />}
       <InvoicePaper invoice={invoice} settings={settings} />
       <section className='invoice-no-print rounded-2xl border border-slate-200 bg-white p-4 sm:p-6'><div className='flex flex-wrap items-center justify-between gap-3'><h2 className='text-lg font-bold'>Payments</h2>{canRecord && !paymentOpen && <button type='button' onClick={() => { setPayment(current => ({ ...current, amount: moneyInput(invoice.balanceCents) })); setPaymentOpen(true); }} className={secondary}>Record offline payment</button>}</div>
         {invoice.pendingPayment && <div className='mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm'><p>A payment update still needs to finish. Retry safely using the same record.</p><button type='button' disabled={busy} onClick={() => run(() => api.retryPayment(invoice.id), 'Payment recorded.')} className={`${secondary} mt-3`}>Finish recording payment</button></div>}
