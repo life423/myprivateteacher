@@ -3,6 +3,7 @@ import { DEFAULT_PAGE_ID, MAX_PAGES, PAGE_COMMANDS, PAGE_MUTATIONS, cleanPageTit
 import { WebSocketServer } from 'ws';
 import { createHmac, randomBytes, randomInt } from 'node:crypto';
 import { DEFAULT_LINES, isLineSize } from '../shared/lines.js';
+import { DEFAULT_HAND_SIZE, isHandSize } from '../shared/handSizes.js';
 import { BOX_COUNTS, MAX_TILES, clampTile, cleanTileText, duplicateTilePosition, nextHome, snapTile, tileKind } from '../shared/tiles.js';
 import { cleanBoxTap, cleanBoxTaps, cleanSoundBoxState, nextBoxEpoch } from '../shared/soundBoxes.js';
 import { MAX_OFFERS, MAX_PICTURES, MAX_PICTURE_SIDE, MAX_PIECES, clampPiece, cleanCrop, cleanPieceContent, isFacePiece, isPictureId, nativePieceMetrics, pieceSize, startingWidth } from '../shared/pieces.js';
@@ -228,6 +229,7 @@ export function attachRealtime(server, options = {}) {
       ...pageHeader(room),
       tools: room.tools,
       hands: publicHands(room),
+      handSize: room.handSize,
       strip: board.strip,
       boxes: board.boxes,
       boxTaps: board.boxTaps,
@@ -626,6 +628,7 @@ export function attachRealtime(server, options = {}) {
           tools: false,
           pointers: {},
           hands: freshHands(),
+          handSize: DEFAULT_HAND_SIZE,
           pictures: new Map(), // immutable room sources; page placements reference their ids
           pictureGeneration: 0,
           // After a restart the tutor's browser hands back its copy of the board.
@@ -705,6 +708,7 @@ export function attachRealtime(server, options = {}) {
       const role = roleOf(ws);
       const room = ws.room;
       if (!role || (role === 'student' && !room.tools) || !allow(ws, 'hands', 10)) return;
+      if (isHandSize(msg.handSize)) room.handSize = msg.handSize;
       for (const side of HAND_SIDES) {
         const hand = room.hands[side];
         if (typeof msg[side] === 'boolean') {
@@ -718,7 +722,7 @@ export function attachRealtime(server, options = {}) {
           hand.letter = cleanLetter(at.letter);
         }
       }
-      broadcast(room, { t: 'hands', hands: publicHands(room) });
+      broadcast(room, { t: 'hands', hands: publicHands(room), handSize: room.handSize });
     },
 
     // Holding one: grab, move, drop. Whoever holds a hand is the only one moving it, except

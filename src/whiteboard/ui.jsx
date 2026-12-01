@@ -129,7 +129,7 @@ export function TopBar({ back, title, children, menu, menuSummary, end }) {
           <h2 className='text-base font-bold text-slate-900'>Lesson controls</h2>
           <button type='button' aria-label='Close lesson controls' onClick={() => closeOptions(true)} className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors duration-150 hover:bg-slate-100 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'><X className='h-5 w-5' aria-hidden='true' /></button>
         </div>
-        <div data-lesson-controls-body className='min-h-0 overflow-y-auto overscroll-contain p-4 [&_.hide-inline]:inline [&_button]:min-h-11 [&_[aria-label=Hands]]:w-auto [&_[aria-label=Hands]>div]:gap-2 [&_[aria-label=Hands]_button]:min-w-11'>{menu}</div>
+        <div data-lesson-controls-body className='min-h-0 overflow-y-auto overscroll-contain p-4 [&_.hide-inline]:inline [&_button]:min-h-11'>{menu}</div>
         {end && <div className='shrink-0 border-t border-slate-200 px-4 py-3 sm:hidden [&_button]:min-h-11'>{end}</div>}
       </div>, document.body)}
     </header>

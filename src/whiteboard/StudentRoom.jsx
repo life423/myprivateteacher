@@ -266,7 +266,7 @@ export default function StudentRoom({ code }) {
       header={
         <TopBar
           title='Alphabet Whiteboard'
-          menu={<>{toolsOn && <section aria-label='Board settings' className='flex flex-col items-start gap-2'><h2 className='text-xs font-bold uppercase tracking-wide text-slate-500'>Board settings</h2><HandsSwitch hands={hands.hands} onToggle={hands.show} /></section>}<FocusButton onClick={() => layout.current?.setFocus(true)} /></>}
+          menu={<>{toolsOn && <section aria-label='Board settings' className='flex flex-col items-start gap-2'><h2 className='text-xs font-bold uppercase tracking-wide text-slate-500'>Board settings</h2><HandsSwitch hands={hands.hands} onToggle={hands.show} size={hands.size} onResize={hands.resize} /></section>}<FocusButton onClick={() => layout.current?.setFocus(true)} /></>}
           end={
             <button
               type='button'

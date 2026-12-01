@@ -29,7 +29,7 @@ const out = output ? resolve(output) : mkdtempSync(join(tmpdir(), 'mpt-lesson-co
 mkdirSync(out, { recursive: true });
 const report = { browser: browserName, frontend: dev ? 'isolated Vite' : 'production build',
   fixtureServices: true, realWebSockets: true, actualUserSession: false, cloudServices: false,
-  limitations: ['Tests use mouse and keyboard input at phone-sized viewports, not physical-device touch.', 'No live camera, microphone, Google sign-in, billing, or cloud storage.'], cases: [], pageErrors: [] };
+  limitations: ['Touch uses browser emulation, not a physical device.', 'No live camera, microphone, Google sign-in, billing, or cloud storage.'], cases: [], pageErrors: [] };
 let server, vite, transport, realtime, browser;
 const dialog = page => page.getByRole('dialog', { name: 'Lesson controls', exact: true });
 const trigger = page => page.getByRole('button', { name: 'Lesson controls', exact: true });
@@ -97,7 +97,8 @@ async function headerGeometry(page, viewport) {
   return { headerActions };
 }
 async function runViewport(base, viewport) {
-  const context = await browser.newContext({ viewport });
+  const hasTouch = viewport.width <= 768;
+  const context = await browser.newContext({ viewport, hasTouch });
   context.setDefaultTimeout(10_000);
   const tutor = await context.newPage(), student = await context.newPage();
   await instruments(tutor); await instruments(student);
@@ -178,6 +179,39 @@ async function runViewport(base, viewport) {
     return { nativeFocus, dismissedFocus };
   }, tutor);
 
+  await check(viewport, 'Hand visibility and size follow the tutor on both boards', async () => {
+    await open(tutor);
+    const left = dialog(tutor).getByRole('button', { name: 'Left hand', exact: true });
+    const right = dialog(tutor).getByRole('button', { name: 'Right hand', exact: true });
+    const size = dialog(tutor).getByRole('combobox', { name: 'Hand size' });
+    assert.equal(await left.getAttribute('aria-pressed'), 'false');
+    assert.equal(await right.getAttribute('aria-pressed'), 'true');
+    await left.press('Space');
+    const glove = (page, side) => page.locator(`svg:not(button svg) g[data-hand="${side}"]:visible`).first();
+    for (const page of [tutor, student]) await glove(page, 'l').waitFor();
+    const rightGlove = glove(student, 'r');
+    // Width is measured on the rendered glove, on whichever surface is visible.
+    const width = async () => (await rightGlove.boundingBox()).width;
+    const original = await width();
+    await size.selectOption('Small');
+    await student.waitForFunction(() => window.controlMessages.some(m => m.t === 'hands' && m.handSize === 'Small'));
+    await settle(rightGlove);
+    assert(await width() < original * 0.85);
+    await size.selectOption('Large');
+    await student.waitForFunction(() => window.controlMessages.some(m => m.t === 'hands' && m.handSize === 'Large'));
+    await settle(rightGlove);
+    assert(await width() > original * 1.15);
+    if (hasTouch) await right.tap();
+    else await right.click();
+    for (const page of [tutor, student]) {
+      await glove(page, 'r').waitFor({ state: 'hidden' });
+      assert(await glove(page, 'l').isVisible());
+    }
+    await right.click(); await left.click(); await size.selectOption('Medium');
+    await close(tutor).click();
+    return {};
+  }, tutor);
+
   await check(viewport, 'Inline writing-line choices remain usable and update both screens', async () => {
     await open(tutor);
     const off = dialog(tutor).getByRole('button', { name: 'Off writing lines', exact: true });
@@ -243,7 +277,7 @@ async function runViewport(base, viewport) {
 }
 try {
   const base = await start();
-  const viewports = headerOnly ? [320, 640, 768].map(width => ({ width, height: 852 })) : [{ width: 393, height: 852 }, { width: 740, height: 390 }, { width: 1440, height: 900 }];
+  const viewports = headerOnly ? [320, 640, 768].map(width => ({ width, height: 852 })) : [{ width: 393, height: 852 }, { width: 740, height: 390 }, { width: 768, height: 1024 }, { width: 1440, height: 900 }];
   for (const viewport of viewports) await runViewport(base, viewport);
 } catch (error) { report.fatal = error.stack; }
 finally {
