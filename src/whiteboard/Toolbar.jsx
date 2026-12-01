@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 import { GloveIcon } from './Hand.jsx';
+import { HAND_SCALES } from '../../shared/handSizes.js';
 
 export function ToolRail({ label, children }) {
   return (
@@ -47,29 +48,33 @@ export function ToolButton({ icon: Icon, label, description, pressed, expanded, 
 
 // The two shared hands, switched on and off: the left glove on the left, the right on the right.
 // Either person can use it (the student while their tools are on); both screens follow.
-export function HandsSwitch({ hands, onToggle }) {
+export function HandsSwitch({ hands, onToggle, size, onResize }) {
   return (
-    <div role='group' aria-label='Hands' className='flex w-11 flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 sm:w-14 lg:w-16'>
-      <div className='flex w-full justify-center gap-0.5'>
+    <div role='group' aria-label='Pointing hands' className='w-full'>
+      <div className='mb-1 flex items-center justify-between gap-2'>
+        <span className='text-sm font-semibold text-slate-700'>Pointing hands</span>
+        <label className='flex items-center gap-1 text-xs text-slate-600'>
+          Size
+          <select aria-label='Hand size' value={size} onChange={(event) => onResize(event.target.value)}
+            className='min-h-11 rounded-lg border border-slate-200 bg-white px-2 font-semibold text-slate-700 hover:border-violet-300 focus-visible:outline-violet-600'>
+            {Object.keys(HAND_SCALES).map((label) => <option key={label}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className='grid grid-cols-2 gap-2'>
         {['l', 'r'].map((side) => {
           const on = hands[side].on;
           const name = side === 'l' ? 'Left hand' : 'Right hand';
           return (
-            <button
-              key={side}
-              type='button'
-              aria-pressed={on}
-              aria-label={name}
-              title={`${name}: ${on ? 'showing' : 'hidden'}`}
-              onClick={() => onToggle(side, !on)}
-              className={`flex h-11 min-w-0 flex-1 items-center justify-center rounded-lg transition-colors ${on ? 'bg-violet-100 ring-2 ring-inset ring-violet-400' : 'hover:bg-violet-50'}`}
-            >
-              <GloveIcon side={side} className={`h-6 w-auto ${on ? '' : 'opacity-40 grayscale'}`} />
+            <button key={side} type='button' aria-pressed={on} onClick={() => onToggle(side, !on)}
+              className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-1 text-xs font-semibold focus-visible:outline-violet-600 ${on ? 'border-violet-400 bg-violet-50 text-violet-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
+              <GloveIcon side={side} className='h-5 w-4 shrink-0' />
+              {name}
+              <Check aria-hidden='true' className={`h-3.5 w-3.5 shrink-0 ${on ? '' : 'invisible'}`} />
             </button>
           );
         })}
       </div>
-      <span className='text-xs font-bold text-slate-700 max-sm:sr-only'>Hands</span>
     </div>
   );
 }

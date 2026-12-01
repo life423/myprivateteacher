@@ -29,7 +29,8 @@ const CLICK_SLOP = 6; // a tile that moves less than this was clicked, not dragg
 // The glove around its fingertip (the left hand is the right one mirrored).
 const overHand = (p, hand) => {
   const dx = hand.side === 'l' ? hand.x - p.x : p.x - hand.x;
-  return dx >= -50 && dx <= 52 && p.y >= hand.y - 10 && p.y <= hand.y + 146;
+  const scale = hand.scale ?? 1;
+  return dx >= -50 * scale && dx <= 52 * scale && p.y >= hand.y - 10 * scale && p.y <= hand.y + 146 * scale;
 };
 const overTile = (p, t) => p.x >= t.x && p.x <= t.x + tileWidth(t.text) && p.y >= t.y && p.y <= t.y + TILE_HEIGHT;
 
@@ -862,7 +863,7 @@ export default function Stage({
         {hands
           .filter((h) => !(fillTop && h.y < BOARD.y))
           .map((h) => (
-            <Hand key={h.side} x={h.x} y={h.y} side={h.side} holder={h.by} smooth={h.by !== me} />
+            <Hand key={h.side} x={h.x} y={h.y} side={h.side} holder={h.by} scale={h.scale} smooth={h.by !== me} />
           ))}
       </svg>
       {boxes > 0 && <div role='group' aria-label='Sound box counters' className='pointer-events-none absolute inset-0 z-10'>

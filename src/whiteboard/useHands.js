@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { STAGE } from './stage.js';
+import { DEFAULT_HAND_SIZE, HAND_SCALES, isHandSize } from '../../shared/handSizes.js';
 
 // The two shared hands, right (r) and left (l), as the server has them, plus this person's
 // holding: grab, move, let go. Positions here are stage units. While a hand is held, this
@@ -20,6 +21,7 @@ const isPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y
 
 export function useHands({ me, send, sendThrottled, cancelThrottled = null }) {
   const [hands, setHands] = useState(START);
+  const [size, setSize] = useState(DEFAULT_HAND_SIZE);
   const live = useRef(hands);
   const latest = useRef({}); // where this person last moved each hand, ahead of the next render
   const holding = useRef({}); // side -> the timer saying we still hold it
@@ -90,6 +92,7 @@ export function useHands({ me, send, sendThrottled, cancelThrottled = null }) {
     (msg) => {
       const all = msg.t === 'hands' || msg.t === 'board' ? msg.hands : null;
       if (all) {
+        setSize(isHandSize(msg.handSize) ? msg.handSize : DEFAULT_HAND_SIZE);
         // Clear/restore update an existing room. Only a new synchronization boundary
         // invalidates local gestures. Untagged snapshots support older servers safely.
         const syncing = msg.t === 'board' && !['clear', 'restore'].includes(msg.reason);
@@ -193,11 +196,12 @@ export function useHands({ me, send, sendThrottled, cancelThrottled = null }) {
   const restore = useCallback(() => {
     const h = live.current;
     const at = Object.fromEntries(SIDES.map((s) => [s, { x: round4(h[s].x / STAGE.width), y: round4(h[s].y / STAGE.height), letter: h[s].letter }]));
-    send({ t: 'hands', r: h.r.on, l: h.l.on, at });
-  }, [send]);
+    send({ t: 'hands', r: h.r.on, l: h.l.on, at, handSize: size });
+  }, [send, size]);
 
-  const visible = SIDES.filter((s) => hands[s].on).map((s) => ({ side: s, ...hands[s] }));
+  const resize = (handSize) => send({ t: 'hands', handSize });
+  const visible = SIDES.filter((s) => hands[s].on).map((s) => ({ side: s, ...hands[s], scale: HAND_SCALES[size] }));
   const letters = visible.map((h) => h.letter).filter(Boolean);
 
-  return { hands, visible, letters, interactionEpoch, disconnect, handle, grab, move, drop, show, restore };
+  return { hands, visible, letters, size, resize, interactionEpoch, disconnect, handle, grab, move, drop, show, restore };
 }

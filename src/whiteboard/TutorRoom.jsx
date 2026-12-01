@@ -54,7 +54,7 @@ const rememberedLines = () => {
 
 // The controls are grouped by the tutor's task, with current states in plain text.
 // All settings remain in the room; this component only presents the existing actions.
-export function TutorLessonControls({ studentTools, onStudentTools, hands, onHands, lines, onLines, strip, onStrip, pointing, activity, showStudentView, onStudentView, studentHere, onShareView, onFocus, joinHelp }) {
+export function TutorLessonControls({ studentTools, onStudentTools, hands, onHands, handSize, onHandSize, lines, onLines, strip, onStrip, pointing, activity, showStudentView, onStudentView, studentHere, onShareView, onFocus, joinHelp }) {
   const switchRow = 'flex min-h-11 items-center justify-between gap-2 [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:rounded-lg';
   return (
     <div className='w-full space-y-4'>
@@ -68,17 +68,10 @@ export function TutorLessonControls({ studentTools, onStudentTools, hands, onHan
       <section aria-label='Board appearance'>
         <h3 className='mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500'>Board appearance</h3>
         <div className='space-y-2'>
-          <div className='flex min-h-11 items-center justify-between gap-3'>
-            <div className='min-w-0'>
-              <p className='text-sm font-semibold text-slate-700'>Hands</p>
-              <p role='status' aria-live='off' className='mt-0.5 text-xs leading-5 text-slate-500'>
-                {activity || <>Pointing at <strong className='font-bold text-violet-700'>{pointing || '–'}</strong></>}
-              </p>
-            </div>
-            <div className='shrink-0 [&_[role=group]]:w-24 [&_[role=group]]:p-0 [&_[role=group]>div]:gap-1 [&_[role=group]>span]:hidden [&_button]:min-w-11'>
-              <HandsSwitch hands={hands} onToggle={onHands} />
-            </div>
-          </div>
+          <HandsSwitch hands={hands} onToggle={onHands} size={handSize} onResize={onHandSize} />
+          {(activity || pointing) && <p role='status' aria-live='off' className='text-xs leading-5 text-slate-600'>
+            {activity || <>Pointing at <strong className='text-violet-700'>{pointing}</strong></>}
+          </p>}
           <div className='py-1'>
             <LinesButton inline size={lines} onChoose={onLines} />
           </div>
@@ -278,7 +271,7 @@ export default function TutorRoom() {
         // The server restarted and forgot this room: hand it our copy of the board.
         if (isNew) pendingLines.current = rememberedLines();
         if (msg.fresh) {
-          pendingHands.current = { r: hands.hands.r.on, l: hands.hands.l.on, at: Object.fromEntries(['l', 'r'].map((side) => [side, { x: round4(hands.hands[side].x / STAGE.width), y: round4(hands.hands[side].y / STAGE.height), letter: hands.hands[side].letter }])) };
+          pendingHands.current = { handSize: hands.size, r: hands.hands.r.on, l: hands.hands.l.on, at: Object.fromEntries(['l', 'r'].map((side) => [side, { x: round4(hands.hands[side].x / STAGE.width), y: round4(hands.hands[side].y / STAGE.height), letter: hands.hands[side].letter }])) };
           if (msg.restoring === true || msg.restoring === undefined) wb.restore(studentToolsRef.current, saved);
         }
       } else if (msg.t === 'tools') {
@@ -571,6 +564,8 @@ export default function TutorRoom() {
             onStudentTools={(on) => send({ t: 'tools', on })}
             hands={hands.hands}
             onHands={hands.show}
+            handSize={hands.size}
+            onHandSize={hands.resize}
             lines={wb.lines}
             onLines={chooseLines}
             strip={wb.strip}

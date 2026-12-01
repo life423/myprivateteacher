@@ -34,7 +34,7 @@ function Glove({ hand, grabbable }) {
       data-bar-hand={hand.side}
       className={`hand-${hand.side} absolute z-10 overflow-visible ${grabbable ? 'cursor-grab touch-none' : 'pointer-events-none'}`}
       style={{
-        height: '100%',
+        height: `${(hand.scale ?? 1) * 100}%`,
         width: 'auto',
         left: `${across * 100}%`,
         top: `${down * 100}%`,

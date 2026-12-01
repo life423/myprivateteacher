@@ -22,7 +22,7 @@ function HandShape({ shadow = false }) {
   );
 }
 
-export default function Hand({ x, y, side = 'r', holder = null, smooth = false }) {
+export default function Hand({ x, y, side = 'r', holder = null, smooth = false, scale = 1 }) {
   const flip = side === 'l' ? 'scale(-1 1)' : undefined;
   return (
     <g
@@ -30,7 +30,7 @@ export default function Hand({ x, y, side = 'r', holder = null, smooth = false }
       data-holder={holder || undefined}
       pointerEvents='none'
       className={smooth ? SMOOTH : ''}
-      style={{ transform: `translate(${x}px, ${y}px)` }}
+      style={{ transform: `translate(${x}px, ${y}px) scale(${scale})` }}
     >
       {holder && <ellipse cx={side === 'l' ? -2 : 2} cy='70' rx='74' ry='92' fill={HOLD_GLOW[holder] || HOLD_GLOW.tutor} opacity='0.26' />}
       {/* The shadow falls down and to the right for both hands, as from one light. */}
