@@ -45,6 +45,15 @@ async function open(page) {
   await dialog(page).waitFor({ state: 'visible' });
   await settle(dialog(page));
 }
+const handsPanel = page => page.getByRole('dialog', { name: 'Pointing hands', exact: true });
+const handsButton = page => page.getByRole('button', { name: 'Hands', exact: true });
+async function openHands(page) {
+  if (!await handsButton(page).isVisible()) {
+    await page.getByRole('button', { name: /^Show (drawing )?tools$/i }).click();
+  }
+  await handsButton(page).click();
+  await handsPanel(page).waitFor();
+}
 async function check(viewport, name, action, page) {
   const item = { viewport: `${viewport.width}x${viewport.height}`, name };
   report.cases.push(item);
@@ -180,10 +189,10 @@ async function runViewport(base, viewport) {
   }, tutor);
 
   await check(viewport, 'Hand visibility and size follow the tutor on both boards', async () => {
-    await open(tutor);
-    const left = dialog(tutor).getByRole('button', { name: 'Left hand', exact: true });
-    const right = dialog(tutor).getByRole('button', { name: 'Right hand', exact: true });
-    const size = dialog(tutor).getByRole('combobox', { name: 'Hand size' });
+    await openHands(tutor);
+    const left = handsPanel(tutor).getByRole('button', { name: 'Left hand', exact: true });
+    const right = handsPanel(tutor).getByRole('button', { name: 'Right hand', exact: true });
+    const size = handsPanel(tutor).getByRole('combobox', { name: 'Hand size' });
     assert.equal(await left.getAttribute('aria-pressed'), 'false');
     assert.equal(await right.getAttribute('aria-pressed'), 'true');
     await left.press('Space');
@@ -208,7 +217,23 @@ async function runViewport(base, viewport) {
       assert(await glove(page, 'l').isVisible());
     }
     await right.click(); await left.click(); await size.selectOption('Medium');
-    await close(tutor).click();
+    const bounds = await handsPanel(tutor).boundingBox();
+    assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width + 1 && bounds.y + bounds.height <= viewport.height + 1);
+    const palette = tutor.locator('[data-floating-tool-panel]');
+    if (await palette.isVisible()) {
+      const rail = await palette.boundingBox();
+      assert(bounds.x >= rail.x + rail.width || bounds.y + bounds.height <= rail.y || bounds.y >= rail.y + rail.height,
+        'The hand settings should leave the Tools palette visible');
+    }
+    await tutor.screenshot({ path: join(out, `hands-${viewport.width}x${viewport.height}.png`) });
+    await tutor.keyboard.press('Escape');
+    await handsPanel(tutor).waitFor({ state: 'hidden' });
+    assert(await handsButton(tutor).evaluate(node => document.activeElement === node));
+    assert.equal(await tutor.getByRole('button', { name: 'Select', exact: true }).getAttribute('aria-pressed'), 'true');
+    await handsButton(tutor).click();
+    await right.focus(); await right.press('Tab');
+    await handsPanel(tutor).waitFor({ state: 'hidden' });
+    assert(await tutor.getByRole('button', { name: 'Draw', exact: true }).evaluate(node => document.activeElement === node));
     return {};
   }, tutor);
 
@@ -239,19 +264,21 @@ async function runViewport(base, viewport) {
     const control = dialog(tutor).getByRole('switch', { name: 'Student tools', exact: true });
     if (await control.getAttribute('aria-checked') !== 'true') await control.click();
     await student.waitForFunction(() => window.controlMessages.some(message => message.t === 'tools' && message.on));
-    await student.bringToFront(); await open(student);
-    assert(await dialog(student).getByRole('button', { name: 'Left hand', exact: true }).isVisible());
+    await student.bringToFront(); await openHands(student);
+    assert(await handsPanel(student).getByRole('button', { name: 'Left hand', exact: true }).isVisible());
     const studentHands = [];
     for (const name of ['Left hand', 'Right hand']) {
-      const hand = dialog(student).getByRole('button', { name, exact: true });
+      const hand = handsPanel(student).getByRole('button', { name, exact: true });
       await hand.scrollIntoViewIfNeeded();
       const bounds = await hand.boundingBox();
       assert(bounds.width >= 44 && bounds.height >= 44, `Student ${name} must be at least44px`);
       studentHands.push({ name, ...bounds });
     }
-    assert.equal(await dialog(student).getByRole('switch', { name: 'Student tools' }).count(), 0);
-    assert.equal(await dialog(student).getByRole('button', { name: /writing lines$/i }).count(), 0);
-    await close(student).click(); await tutor.bringToFront();
+    assert.equal(await handsPanel(student).getByRole('switch', { name: 'Student tools' }).count(), 0);
+    assert.equal(await handsPanel(student).getByRole('button', { name: /writing lines$/i }).count(), 0);
+    await tutor.bringToFront(); await control.click();
+    await handsPanel(student).waitFor({ state: 'hidden' });
+    assert.equal(await handsButton(student).count(), 0);
     return { studentHands };
   }, student);
 

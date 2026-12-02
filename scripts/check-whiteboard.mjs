@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
+import { DEFAULT_HAND_SIZE, HAND_SCALES } from '../shared/handSizes.js';
 import { WORD_BANK, WORD_LEVELS } from '../server/wordBank.js';
 
 // Isolated smoke coverage: real browser, HTTP upload, tutor/student sockets, and
@@ -220,7 +221,7 @@ try {
           await tutor.setViewportSize(viewport);
           const letter = tutor.getByRole('group', { name: 'Alphabet', exact: true }).locator('[data-letter="R"]');
           await letter.waitFor();
-          const hand = tutor.locator('[data-hand="r"]:visible').first();
+          const hand = tutor.locator('[data-board-surface] [data-hand="r"]:visible, [data-bar-hand="r"]:visible').first();
           const start = await hand.boundingBox();
           const cell = await letter.boundingBox();
           await drag(room, { x: start.x + start.width / 2, y: start.y + start.height / 2 },
@@ -228,7 +229,7 @@ try {
           const glove = tutor.locator('[data-bar-hand="r"]');
           await glove.waitFor();
           const bounds = await glove.boundingBox();
-          assert(Math.abs(bounds.height - cell.height) <= 1, 'The glove should be one letter row tall');
+          assert(Math.abs(bounds.height - cell.height * HAND_SCALES[DEFAULT_HAND_SIZE]) <= 1, 'The glove should match the selected hand size relative to the letter row');
           const tip = await glove.evaluate(svg => new DOMPoint(0, 0).matrixTransform(svg.getScreenCTM()).toJSON());
           assert(Math.abs(tip.x - cell.x - cell.width / 2) <= 2 && Math.abs(tip.y - cell.y - cell.height / 2) <= 2, 'Fingertip should point where released');
           await tutor.screenshot({ path: join(out, `alphabet-glove-${viewport.width}.png`) });

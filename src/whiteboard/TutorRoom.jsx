@@ -22,7 +22,7 @@ import { STAGE } from './stage.js';
 import { useHands } from './useHands.js';
 import WhiteboardLayout from './WhiteboardLayout.jsx';
 import AlphabetBar from './AlphabetBar.jsx';
-import { ClearButton, HandsSwitch, LinesButton, Switch, ToolButton, ToolRail } from './Toolbar.jsx';
+import { ClearButton, HandsTool, LinesButton, Switch, ToolButton, ToolRail } from './Toolbar.jsx';
 import { isLineSize } from '../../shared/lines.js';
 import TileBar from './TileBar.jsx';
 import PicturesPanel, { PictureDrawer } from './PicturesPanel.jsx';
@@ -54,7 +54,7 @@ const rememberedLines = () => {
 
 // The controls are grouped by the tutor's task, with current states in plain text.
 // All settings remain in the room; this component only presents the existing actions.
-export function TutorLessonControls({ studentTools, onStudentTools, hands, onHands, handSize, onHandSize, lines, onLines, strip, onStrip, pointing, activity, showStudentView, onStudentView, studentHere, onShareView, onFocus, joinHelp }) {
+export function TutorLessonControls({ studentTools, onStudentTools, lines, onLines, strip, onStrip, showStudentView, onStudentView, studentHere, onShareView, onFocus, joinHelp }) {
   const switchRow = 'flex min-h-11 items-center justify-between gap-2 [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:rounded-lg';
   return (
     <div className='w-full space-y-4'>
@@ -68,10 +68,6 @@ export function TutorLessonControls({ studentTools, onStudentTools, hands, onHan
       <section aria-label='Board appearance'>
         <h3 className='mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500'>Board appearance</h3>
         <div className='space-y-2'>
-          <HandsSwitch hands={hands} onToggle={onHands} size={handSize} onResize={onHandSize} />
-          {(activity || pointing) && <p role='status' aria-live='off' className='text-xs leading-5 text-slate-600'>
-            {activity || <>Pointing at <strong className='text-violet-700'>{pointing}</strong></>}
-          </p>}
           <div className='py-1'>
             <LinesButton inline size={lines} onChoose={onLines} />
           </div>
@@ -562,16 +558,10 @@ export default function TutorRoom() {
           menu={<TutorLessonControls
             studentTools={studentTools}
             onStudentTools={(on) => send({ t: 'tools', on })}
-            hands={hands.hands}
-            onHands={hands.show}
-            handSize={hands.size}
-            onHandSize={hands.resize}
             lines={wb.lines}
             onLines={chooseLines}
             strip={wb.strip}
             onStrip={wb.setStrip}
-            pointing={pointing}
-            activity={activity}
             showStudentView={showStudentView}
             onStudentView={() => setShowStudentView((was) => !was)}
             studentHere={studentHere}
@@ -605,6 +595,11 @@ export default function TutorRoom() {
       tools={!(bridge.game || phoneme.active) && (
         <ToolRail label='Your tools'>
           <ToolButton icon={MousePointer2} label='Select' pressed={tool === 'none'} onClick={() => chooseTool('none')} />
+          <HandsTool hands={hands}>
+            {(activity || pointing) && <p role='status' aria-live='off' className='mt-2 text-xs leading-5 text-slate-600'>
+              {activity || <>Pointing at <strong className='text-violet-700'>{pointing}</strong></>}
+            </p>}
+          </HandsTool>
           <ToolButton
             icon={Pencil}
             label='Draw'
