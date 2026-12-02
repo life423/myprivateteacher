@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { TutorLessonControls } from './TutorRoom.jsx';
-import { HandsSwitch, LinesButton, Switch } from './Toolbar.jsx';
+import { LinesButton, Switch } from './Toolbar.jsx';
 import { FocusButton } from './ui.jsx';
 
 const nodes = (node) => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
@@ -8,8 +8,8 @@ const find = (tree, predicate) => nodes(tree).find(predicate);
 const text = (node) => typeof node === 'string' || typeof node === 'number' ? String(node) : !node || typeof node !== 'object' ? '' : [node.props?.children].flat(Infinity).map(text).join('');
 function controls(patch = {}) {
   const props = {
-    studentTools: false, onStudentTools: vi.fn(), hands: { l: { on: false }, r: { on: true } }, onHands: vi.fn(),
-    lines: 'medium', onLines: vi.fn(), strip: true, onStrip: vi.fn(), pointing: 'A', activity: null,
+    studentTools: false, onStudentTools: vi.fn(),
+    lines: 'medium', onLines: vi.fn(), strip: true, onStrip: vi.fn(),
     showStudentView: true, onStudentView: vi.fn(), studentHere: false, onShareView: vi.fn(), onFocus: vi.fn(),
     ...patch,
   };
@@ -29,19 +29,13 @@ describe('the tutor lesson-control groups', () => {
     expect(props.onStudentTools).toHaveBeenCalledExactlyOnceWith(true);
   });
 
-  it('preserves pointing-hand and line-size actions while keeping choices inside the panel', () => {
+  it('keeps writing-line choices in Board appearance', () => {
     const { tree, props } = controls();
-    const hands = find(tree, (node) => node.type === HandsSwitch);
-    hands.props.onToggle('l', true);
-    expect(props.onHands).toHaveBeenCalledExactlyOnceWith('l', true);
     const lines = find(tree, (node) => node.type === LinesButton);
     expect(lines.props.inline).toBe(true);
     expect(lines.props.size).toBe('medium');
     lines.props.onChoose('big');
     expect(props.onLines).toHaveBeenCalledExactlyOnceWith('big');
-    const status = find(tree, (node) => node.props?.role === 'status');
-    expect(text(status)).toBe('Pointing at A');
-    expect(status.props['aria-live']).toBe('off');
   });
 
   it('explains unavailable view sharing without changing the existing action name', () => {

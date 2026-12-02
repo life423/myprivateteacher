@@ -13,7 +13,7 @@ import WhiteboardLayout from './WhiteboardLayout.jsx';
 import MaterialsWorkspace from './MaterialsWorkspace.jsx';
 import TileBar from './TileBar.jsx';
 import AlphabetBar from './AlphabetBar.jsx';
-import { HandsSwitch, ToolButton, ToolRail } from './Toolbar.jsx';
+import { HandsTool, ToolButton, ToolRail } from './Toolbar.jsx';
 import PicturesPanel, { PictureDrawer } from './PicturesPanel.jsx';
 import { pictureUrl } from './pictures.js';
 import { useVideoCall } from './useVideoCall.js';
@@ -266,7 +266,7 @@ export default function StudentRoom({ code }) {
       header={
         <TopBar
           title='Alphabet Whiteboard'
-          menu={<>{toolsOn && <section aria-label='Board settings' className='flex flex-col items-start gap-2'><h2 className='text-xs font-bold uppercase tracking-wide text-slate-500'>Board settings</h2><HandsSwitch hands={hands.hands} onToggle={hands.show} size={hands.size} onResize={hands.resize} /></section>}<FocusButton onClick={() => layout.current?.setFocus(true)} /></>}
+          menu={<FocusButton onClick={() => layout.current?.setFocus(true)} />}
           end={
             <button
               type='button'
@@ -284,6 +284,7 @@ export default function StudentRoom({ code }) {
       tools={
         toolsOn && !game && (
           <ToolRail label='Your tools'>
+            <HandsTool hands={hands} />
             <ToolButton icon={Pencil} label='Draw' swatch={INK.student} pressed={tool === 'pen'} onClick={() => chooseTool(tool === 'pen' ? 'none' : 'pen')} />
             <ToolButton icon={Eraser} label='Erase' pressed={tool === 'eraser'} onClick={() => chooseTool(tool === 'eraser' ? 'none' : 'eraser')} />
             <ToolButton icon={Undo2} label='Undo' disabled={!wb.canUndo} onClick={wb.undo} />

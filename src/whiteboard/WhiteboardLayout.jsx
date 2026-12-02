@@ -88,14 +88,14 @@ function FloatingTools({ tools, focus, docked = false }) {
       </button>
       {/* Held upright, the tools sit in a grid that wraps, so every button stays on the screen */}
       {open && (
-        <section ref={panel} id={id} aria-label='Drawing tools' className='pointer-events-auto flex w-full max-h-full max-w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl portrait:w-56'>
+        <section data-floating-tool-panel ref={panel} id={id} aria-label='Drawing tools' className='pointer-events-auto flex w-full max-h-full max-w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl portrait:w-56'>
           <header className='flex shrink-0 items-center justify-between gap-1 border-b border-slate-100 pl-2 pr-1'>
             <h2 className='min-w-0 truncate text-sm font-bold text-slate-800'>{docked ? 'Tools' : 'Drawing tools'}</h2>
             <button type='button' onClick={close} aria-label='Close drawing tools' className='inline-flex h-11 min-w-11 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'>
               <X className='h-5 w-5' aria-hidden='true' />
             </button>
           </header>
-          <div className='min-h-0 overflow-y-auto portrait:[&_nav]:grid portrait:[&_nav]:grid-cols-3 portrait:[&_nav]:gap-1 portrait:[&_nav>button]:w-full portrait:[&_nav>[aria-label=Hands]]:col-span-2 portrait:[&_nav>[aria-label=Hands]]:w-full landscape:[&_nav]:flex-row landscape:[&_nav]:flex-wrap landscape:[&_nav>[aria-label=Hands]]:w-auto [&_[aria-label=Hands]_button]:min-w-11 [&_nav]:w-full [&_nav]:rounded-none [&_nav]:shadow-none'>
+          <div className='min-h-0 overflow-y-auto portrait:[&_nav]:grid portrait:[&_nav]:grid-cols-3 portrait:[&_nav]:gap-1 portrait:[&_nav>button]:w-full landscape:[&_nav]:flex-row landscape:[&_nav]:flex-wrap [&_nav]:w-full [&_nav]:rounded-none [&_nav]:shadow-none'>
             {tools}
           </div>
         </section>

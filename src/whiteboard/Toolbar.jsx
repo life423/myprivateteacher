@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check } from 'lucide-react';
 import { GloveIcon } from './Hand.jsx';
@@ -15,13 +15,16 @@ export function ToolRail({ label, children }) {
   );
 }
 
-export function ToolButton({ icon: Icon, label, description, pressed, expanded, controls, disabled = false, danger = false, swatch, onClick }) {
+export function ToolButton({ icon: Icon, label, description, pressed, expanded, controls, buttonRef, disabled = false, danger = false, swatch, onClick }) {
   let tone = 'text-slate-700 hover:bg-violet-50';
   if (danger) tone = 'bg-rose-600 text-white';
+  else if (expanded) tone = 'bg-violet-50 text-violet-800 ring-1 ring-inset ring-violet-300';
   else if (pressed) tone = 'bg-violet-600 text-white shadow';
   return (
     <button
       type='button'
+      ref={buttonRef}
+      aria-haspopup={expanded !== undefined ? 'dialog' : undefined}
       onClick={onClick}
       disabled={disabled}
       aria-pressed={expanded === undefined ? pressed : undefined}
@@ -46,16 +49,86 @@ export function ToolButton({ icon: Icon, label, description, pressed, expanded, 
   );
 }
 
-// The two shared hands, switched on and off: the left glove on the left, the right on the right.
-// Either person can use it (the student while their tools are on); both screens follow.
-export function HandsSwitch({ hands, onToggle, size, onResize }) {
-  return (
-    <div role='group' aria-label='Pointing hands' className='w-full'>
+// This disclosure configures the two shared gloves without changing the drawing tool.
+export function HandsTool({ hands, children }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef(null);
+  const panel = useRef(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const button = trigger.current;
+    const menu = panel.current;
+    const position = () => {
+      // On phones keep the whole Tools palette accessible while adjusting a glove.
+      const anchor = button.closest('[data-floating-tool-panel]') || button;
+      const r = anchor.getBoundingClientRect();
+      if (!r.width || !r.height) { setOpen(false); return; }
+      const viewport = window.visualViewport;
+      const x = (viewport?.offsetLeft ?? 0) + 8;
+      const y = (viewport?.offsetTop ?? 0) + 8;
+      const right = x + (viewport?.width ?? innerWidth) - 16;
+      const bottom = y + (viewport?.height ?? innerHeight) - 16;
+      const width = Math.min(272, right - x);
+      menu.style.width = width + 'px';
+      menu.style.maxHeight = (bottom - y) + 'px';
+      const height = menu.offsetHeight;
+      const beside = r.right + 8 + width <= right;
+      const left = beside ? r.right + 8 : r.left;
+      const top = beside ? r.top + (r.height - height) / 2
+        : r.top - 8 - height >= y ? r.top - 8 - height : r.bottom + 8;
+      menu.style.left = Math.max(x, Math.min(left, right - width)) + 'px';
+      menu.style.top = Math.max(y, Math.min(top, bottom - height)) + 'px';
+    };
+    position();
+    menu.focus({ preventScroll: true });
+    const observer = new ResizeObserver(position);
+    observer.observe(button);
+    observer.observe(menu);
+    window.addEventListener('scroll', position, true);
+    window.addEventListener('resize', position);
+    window.visualViewport?.addEventListener('resize', position);
+    const outside = event => {
+      if (!button.contains(event.target) && !menu.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('focusin', outside);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', position, true);
+      window.removeEventListener('resize', position);
+      window.visualViewport?.removeEventListener('resize', position);
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('focusin', outside);
+    };
+  }, [open]);
+
+  return <>
+    <ToolButton buttonRef={trigger} icon={GloveIcon} label='Hands' expanded={open} controls={id}
+      onClick={() => setOpen(was => !was)} />
+    {open && createPortal(<section ref={panel} id={id} role='dialog' aria-label='Pointing hands' tabIndex={-1}
+      className='fixed z-[60] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-lg outline-none'
+      onKeyDown={event => {
+        // A portal sits at the end of the document. Continue Tab navigation from the rail.
+        if (event.key === 'Tab') {
+          const controls = panel.current.querySelectorAll('select, button');
+          const atStart = event.shiftKey && (event.target === panel.current || event.target === controls[0]);
+          const atEnd = !event.shiftKey && event.target === controls[controls.length - 1];
+          if (!atStart && !atEnd) return;
+          if (atStart) event.preventDefault();
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+        } else return;
+        setOpen(false);
+        trigger.current?.focus({ preventScroll: true });
+      }}>
       <div className='mb-1 flex items-center justify-between gap-2'>
         <span className='text-sm font-semibold text-slate-700'>Pointing hands</span>
         <label className='flex items-center gap-1 text-xs text-slate-600'>
           Size
-          <select aria-label='Hand size' value={size} onChange={(event) => onResize(event.target.value)}
+          <select aria-label='Hand size' value={hands.size} onChange={(event) => hands.resize(event.target.value)}
             className='min-h-11 rounded-lg border border-slate-200 bg-white px-2 font-semibold text-slate-700 hover:border-violet-300 focus-visible:outline-violet-600'>
             {Object.keys(HAND_SCALES).map((label) => <option key={label}>{label}</option>)}
           </select>
@@ -63,10 +136,10 @@ export function HandsSwitch({ hands, onToggle, size, onResize }) {
       </div>
       <div className='grid grid-cols-2 gap-2'>
         {['l', 'r'].map((side) => {
-          const on = hands[side].on;
+          const on = hands.hands[side].on;
           const name = side === 'l' ? 'Left hand' : 'Right hand';
           return (
-            <button key={side} type='button' aria-pressed={on} onClick={() => onToggle(side, !on)}
+            <button key={side} type='button' aria-pressed={on} onClick={() => hands.show(side, !on)}
               className={`flex min-h-11 items-center justify-center gap-2 rounded-lg border px-1 text-xs font-semibold focus-visible:outline-violet-600 ${on ? 'border-violet-400 bg-violet-50 text-violet-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}>
               <GloveIcon side={side} className='h-5 w-4 shrink-0' />
               {name}
@@ -75,8 +148,9 @@ export function HandsSwitch({ hands, onToggle, size, onResize }) {
           );
         })}
       </div>
-    </div>
-  );
+      {children}
+    </section>, document.body)}
+  </>;
 }
 
 // Clearing needs a second tap within three seconds, so it never happens by accident.
