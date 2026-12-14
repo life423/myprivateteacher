@@ -164,9 +164,9 @@ export default function Stage({
   const { fill, bar: alphabetBar, align, sticky, tutorGuideFit } = useContext(BoardFit);
   const [view, setView] = useTutorGuideView(me === 'tutor' && Boolean(tutorGuideFit));
   const fillTop = alphabetBar && strip ? BELOW_STRIP : 0; // the alphabet has its own bar, so start at the writing
-  // With sound boxes on, a phone filling its screen with the board centres on them (they're a
-  // centred row), rather than starting at the board's left edge.
-  const fillCentre = boxes ? STAGE.width / 2 : null;
+  // Keep the original frame so a manual pan, zoom or Fit always takes priority.
+  const firstPictureCentre = useRef(null);
+  const initialFill = useRef(null);
   const filled = useRef(false);
   // On tablets the automatic fill keeps filling as the space changes (the sheet sliding up or
   // down), until someone zooms, pans or fits the board themselves.
@@ -219,7 +219,7 @@ export default function Stage({
   useEffect(() => { counterTap.current = null; }, [boxes, boxEpoch, canTapSoundBoxes, tool]);
   useEffect(() => setLocalTileId(selectedTile), [selectedTile]);
   const [placementNotice, setPlacementNotice] = useState('');
-  // Pieces are handled with the pointer tools (Watch, Hand), never the pen or eraser.
+  // Select moves a picture. Draw and Erase work on the ink above it.
   const movable = tool === 'none';
   const stackedPieces = [...pieces].sort((a, b) => a.z - b.z);
   const overlapState = useMemo(() => pictureOverlapState(pieces), [pieces]);
@@ -328,6 +328,21 @@ export default function Stage({
     if (Math.abs(view.scale - onBoxes.scale) < 0.01) setView(onBoxes);
   }, [boxes]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Upright screens initially show the left edge. Bring the first shared picture
+  // into that default view once, without following drags or overriding a chosen view.
+  useLayoutEffect(() => {
+    const picture = pieces[0];
+    if (me !== 'student' || !fill || !view || view !== initialFill.current || !seen || focus) return;
+    if (firstPictureCentre.current !== null || pieces.length !== 1 || picture.content) return;
+    if (boxes || tiles.length || board.strokes.length || drawing.current !== null) return;
+    if (picture.x >= seen.x && picture.x + picture.w <= seen.x + seen.w) {
+      firstPictureCentre.current = view.cx;
+      return;
+    }
+    firstPictureCentre.current = picture.x + picture.w / 2;
+    setView({ ...view, cx: firstPictureCentre.current });
+  }, [pieces, me, fill, view, seen, focus, boxes, tiles, board, setView]);
+
   // The space the board has. Upright phones start with the board filling the height.
   useLayoutEffect(() => {
     const el = wrapRef.current;
@@ -335,12 +350,13 @@ export default function Stage({
       const width = el.clientWidth;
       const height = el.clientHeight;
       setSize({ width, height });
-      if (fill && !filled.current && width && height / width > (STAGE.height / STAGE.width) * 1.15) {
+      const initial = fill && !filled.current && width && height / width > (STAGE.height / STAGE.width) * 1.15;
+      if (initial || (autoFill.current && width && height)) {
         filled.current = true;
         autoFill.current = Boolean(sticky);
-        setView(fillView(width, height, fillTop, fillCentre));
-      } else if (autoFill.current && width && height) {
-        setView(fillView(width, height, fillTop, fillCentre));
+        const centre = live.current.boxes ? STAGE.width / 2 : firstPictureCentre.current;
+        initialFill.current = fillView(width, height, fillTop, centre);
+        setView(initialFill.current);
       }
     };
     update();

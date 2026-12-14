@@ -1,6 +1,6 @@
 import { settleReadingFrame } from './readingFocus.js';
 import { useEffect, useRef, useState } from 'react';
-import { Eraser, LayoutGrid, Pencil, Undo2 } from 'lucide-react';
+import { Eraser, LayoutGrid, MousePointer2, Pencil, Undo2 } from 'lucide-react';
 import { navigate } from '../router.jsx';
 import { useRealtime } from './useRealtime.js';
 import { useFrameState, useWhiteboard } from './useWhiteboard.js';
@@ -37,7 +37,7 @@ export default function StudentRoom({ code }) {
   const [phase, setPhase] = useState('joining'); // joining | in | rejoining | a key of ENDINGS
   const [tutorHere, setTutorHere] = useState(true);
   const [toolsOn, setToolsOn] = useState(false);
-  const [tool, setTool] = useState('none'); // nothing chosen: a touch moves hands, tiles and pictures
+  const [tool, setTool] = useState('none'); // Select mode moves board objects without drawing.
   const [game, setGame] = useState(null); // the bridge, while the tutor has it on
   const [selected, setSelected] = useState(null); // the letter picked from the bridge's tray
   const stageApi = useRef(null);
@@ -212,6 +212,7 @@ export default function StudentRoom({ code }) {
   };
 
   const chooseTool = (next) => {
+    if (toolsOn) setNotice(null);
     setTool(next);
     if (next === 'none') {
       setMyMarker(null);
@@ -284,6 +285,7 @@ export default function StudentRoom({ code }) {
       tools={
         toolsOn && !game && (
           <ToolRail label='Your tools'>
+            <ToolButton icon={MousePointer2} label='Select' description='Select and move pictures and tiles' pressed={tool === 'none'} onClick={() => chooseTool('none')} />
             <HandsTool hands={hands} />
             <ToolButton icon={Pencil} label='Draw' swatch={INK.student} pressed={tool === 'pen'} onClick={() => chooseTool(tool === 'pen' ? 'none' : 'pen')} />
             <ToolButton icon={Eraser} label='Erase' pressed={tool === 'eraser'} onClick={() => chooseTool(tool === 'eraser' ? 'none' : 'eraser')} />

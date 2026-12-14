@@ -84,10 +84,14 @@ async function instrument(page) {
     };
   });
 }
-async function session(base, mobile) {
+async function session(base, mobile, studentViewport) {
   const context = await browser.newContext({ viewport: mobile ? { width: 393, height: 852 } : { width: 1440, height: 900 }, hasTouch: mobile, isMobile: mobile });
   context.setDefaultTimeout(12_000);
   const tutor = await context.newPage(), student = await context.newPage();
+  if (studentViewport) {
+    await tutor.setViewportSize({ width: 1440, height: 900 });
+    await student.setViewportSize(studentViewport);
+  }
   await instrument(tutor); await instrument(student);
   await tutor.goto(`${base}/whiteboard/teach`);
   await tutor.waitForFunction(() => window.smokeReceived.some(message => message.t === 'room'));
@@ -102,13 +106,16 @@ async function point(page, x, y) {
   return page.evaluate(({ x, y }) => { const svg = document.querySelector('[data-board-surface] > svg[role="img"]'); const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM()); return { x: p.x, y: p.y }; }, { x, y });
 }
 async function drag(session, start, end) {
-  if (session.cdp) {
-    await session.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...start, id: 1 }] });
-    for (let n = 1; n <= 8; n += 1) await session.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + (end.x - start.x) * n / 8, y: start.y + (end.y - start.y) * n / 8, id: 1 }] });
-    await session.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  return dragOnPage(session.tutor, session.cdp, start, end);
+}
+async function dragOnPage(page, cdp, start, end) {
+  if (cdp) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ ...start, id: 1 }] });
+    for (let n = 1; n <= 8; n += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: start.x + (end.x - start.x) * n / 8, y: start.y + (end.y - start.y) * n / 8, id: 1 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } else {
-    await session.tutor.mouse.move(start.x, start.y); await session.tutor.mouse.down();
-    await session.tutor.mouse.move(end.x, end.y, { steps: 8 }); await session.tutor.mouse.up();
+    await page.mouse.move(start.x, start.y); await page.mouse.down();
+    await page.mouse.move(end.x, end.y, { steps: 8 }); await page.mouse.up();
   }
 }
 async function check(session, name, action, page = session.tutor) {
@@ -192,6 +199,69 @@ async function materials(page, tab) {
 
 try {
   const base = await start();
+  const selectionCase = 'Student Select restores picture movement after drawing and erasing';
+  if (!caseFilter || selectionCase.includes(caseFilter)) {
+    for (const [width, height] of [[1440, 900], [768, 1024], [393, 852], [740, 390]]) {
+      const room = await session(base, width < 1024, { width, height });
+      const { tutor, student } = room;
+      await check(room, selectionCase, async () => {
+        await materials(tutor, 'Pictures');
+        await tutor.locator('input[type="file"][accept="image/*"]').first().setInputFiles(join(root, 'src/whiteboard/fixtures/lip-biter-240.jpg'));
+        await countOnBoth(room, '[data-picture-piece]', 1);
+        await tutor.getByRole('button', { name: 'Lesson controls', exact: true }).click();
+        await tutor.getByRole('switch', { name: 'Student tools', exact: true }).click();
+        await student.bringToFront();
+        const button = name => student.getByRole('button', { name, exact: true });
+        const picture = student.locator('[data-picture-piece] > rect');
+        const cdp = room.cdp && await room.context.newCDPSession(student);
+        const openTools = async () => {
+          await button('Show drawing tools').or(button('Draw')).first().waitFor();
+          if (await button('Show drawing tools').isVisible()) await activate(room, button('Show drawing tools'));
+          await button('Draw').waitFor();
+        };
+        const closeTools = async () => {
+          if (await button('Close drawing tools').isVisible()) await activate(room, button('Close drawing tools'));
+        };
+        const dragPicture = async distance => {
+          const rect = await picture.boundingBox();
+          const start = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+          assert(await student.evaluate(({ x, y }) => Boolean(document.elementFromPoint(x, y)?.closest('[data-board-surface]')), start), 'Picture must be reachable on the student board');
+          await dragOnPage(student, cdp, start, { x: start.x + distance, y: start.y });
+          // Separate a trusted touch drag from the next tap in Chrome's gesture recognizer.
+          if (cdp) await pause(350);
+        };
+        for (const tool of ['Draw', 'Erase']) {
+          await openTools();
+          assert.equal(await button('Select').getAttribute('aria-pressed'), 'true');
+          await activate(room, button(tool));
+          await closeTools();
+          const before = await picture.getAttribute('x');
+          await dragPicture(30);
+          await student.waitForFunction(mode => window.smokeSent.some(m => m.t === 's' && m.tool === mode), tool === 'Draw' ? 'pen' : 'eraser');
+          assert.equal(await picture.getAttribute('x'), before);
+          await openTools();
+          assert(await button('Select').isVisible(), 'Student needs a visible way to switch back to moving pictures');
+          if (width === 1440) await button('Select').press('Enter');
+          else await activate(room, button('Select'));
+          assert.equal(await button('Select').getAttribute('aria-pressed'), 'true');
+          assert.equal(await button(tool).getAttribute('aria-pressed'), 'false');
+          if (tool === 'Draw') {
+            await button('Select').evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
+            await student.screenshot({ path: join(out, `student-select-${width}.png`) });
+          }
+          await closeTools();
+          await dragPicture(tool === 'Draw' ? 40 : -40);
+          await student.waitForFunction(x => {
+            const drop = window.smokeReceived.findLast(m => m.t === 'piece:drop');
+            return drop && String(drop.piece.x) !== x && String(drop.piece.x) === document.querySelector('[data-picture-piece] > rect').getAttribute('x');
+          }, before);
+          await tutor.waitForFunction(x => document.querySelector('[data-picture-piece] > rect').getAttribute('x') === x, await picture.getAttribute('x'));
+        }
+        return { width, height, pictureMovedOnBothScreens: true };
+      }, student);
+      await room.context.close();
+    }
+  }
   for (const mobile of [false, true]) {
     const room = await session(base, mobile), { tutor, student } = room;
     await check(room, 'Alphabet remains a reference strip and creates no tiles', async () => {
@@ -219,6 +289,7 @@ try {
       try {
         for (const viewport of [{ width: 820, height: 1180 }, { width: 740, height: 390 }, { width: 393, height: 852 }]) {
           await tutor.setViewportSize(viewport);
+          await settleSheet(tutor);
           const letter = tutor.getByRole('group', { name: 'Alphabet', exact: true }).locator('[data-letter="R"]');
           await letter.waitFor();
           const hand = tutor.locator('[data-board-surface] [data-hand="r"]:visible, [data-bar-hand="r"]:visible').first();
@@ -441,7 +512,7 @@ try {
       await activate(room, tutor.getByRole('button', { name: 'Show drawing tools', exact: true }));
       const openTools = tutor.getByRole('region', { name: 'Drawing tools', exact: true });
       await openTools.waitFor();
-      for (const label of ['Close drawing tools', 'Draw']) {
+      for (const label of ['Close drawing tools', 'Select', 'Draw']) {
         const reachable = await openTools.getByRole('button', { name: label, exact: true }).evaluate(element => {
           const r = element.getBoundingClientRect();
           return element.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
