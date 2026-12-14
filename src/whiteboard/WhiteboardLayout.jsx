@@ -95,7 +95,7 @@ function FloatingTools({ tools, focus, docked = false }) {
               <X className='h-5 w-5' aria-hidden='true' />
             </button>
           </header>
-          <div className='min-h-0 overflow-y-auto portrait:[&_nav]:grid portrait:[&_nav]:grid-cols-3 portrait:[&_nav]:gap-1 portrait:[&_nav>button]:w-full landscape:[&_nav]:flex-row landscape:[&_nav]:flex-wrap [&_nav]:w-full [&_nav]:rounded-none [&_nav]:shadow-none'>
+          <div className={`min-h-0 overflow-y-auto portrait:[&_nav]:grid portrait:[&_nav]:grid-cols-3 portrait:[&_nav]:gap-1 portrait:[&_nav>button]:w-full landscape:[&_nav]:flex-row landscape:[&_nav]:flex-wrap [&_nav]:w-full [&_nav]:rounded-none [&_nav]:shadow-none ${docked ? '[&_nav>button]:w-12' : ''}`}>
             {tools}
           </div>
         </section>
