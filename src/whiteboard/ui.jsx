@@ -86,7 +86,7 @@ export function TopBar({ back, title, children, menu, menuSummary, end }) {
     <header data-whiteboard-topbar className={`relative z-40 flex items-center gap-2 bg-white px-2 py-2 shadow-sm sm:px-4 ${room ? 'flex-nowrap' : 'flex-wrap gap-x-4'}`}>
       {back && <Link to={back} aria-label='Back' className='rounded-full p-2 text-violet-700 hover:bg-violet-100'><ArrowLeft className='h-5 w-5' aria-hidden='true' /></Link>}
       <h1 className={`text-lg font-bold text-violet-800 sm:text-xl ${room ? 'min-w-0 truncate max-lg:sr-only' : 'shrink-0'}`}>{title}</h1>
-      <div className={`flex items-center justify-end gap-1.5 sm:gap-3 ${room ? 'ml-auto shrink-0' : 'min-w-0 flex-1 flex-wrap'}`}>
+      <div className={`flex items-center justify-end gap-1.5 sm:gap-3 ${room ? 'ml-auto shrink-0' : 'min-w-0 flex-1 flex-wrap'} ${end && !menu ? 'max-lg:w-full' : ''}`}>
         {children}
         {menu && <button
           ref={trigger}
@@ -108,7 +108,7 @@ export function TopBar({ back, title, children, menu, menuSummary, end }) {
           {menuSummary && <span className='hidden rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 xl:inline'>{menuSummary}</span>}
           <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-150 motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`} aria-hidden='true' />
         </button>}
-        {end && <div className={`shrink-0 [&_button]:min-h-11 ${menu ? 'max-sm:hidden' : ''}`}>{end}</div>}
+        {end && <div className={`shrink-0 [&_button]:min-h-11 ${menu ? 'max-sm:hidden' : 'max-lg:ml-auto'}`}>{end}</div>}
       </div>
       {/* A body portal escapes the header/workspace stacking context. Command
           controls sit above the nonmodal guide, without closing or resizing it. */}
@@ -142,7 +142,7 @@ const TONES = {
   bad: 'bg-rose-100 text-rose-800',
 };
 
-export function StatusPill({ tone, children }) {
+export function StatusPill({ tone, children, compactLabel }) {
   return (
     <span
       role='status'
@@ -152,6 +152,7 @@ export function StatusPill({ tone, children }) {
       <span className='h-2 w-2 rounded-full bg-current' aria-hidden='true' />
       {/* Compact headers keep the status words available to screen readers. */}
       <span className='max-xl:sr-only'>{children}</span>
+      {compactLabel && <span aria-hidden='true' className='text-xs xl:hidden'>{compactLabel}</span>}
     </span>
   );
 }

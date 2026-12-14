@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Minimize2, Pencil, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Pencil, X } from 'lucide-react';
 import { BOARD_SHAPE } from './stage.js';
 import VideoPanel from './VideoPanel.jsx';
 import { BoardFit } from './viewport.js';
@@ -289,6 +289,19 @@ export function PanelSheet({ panels, active, state, onState, onTab, hidden, pane
   );
 }
 
+function BoardFocusButton({ active, onClick }) {
+  const Icon = active ? Minimize2 : Maximize2;
+  return (
+    <button type='button' data-board-focus={active ? 'exit' : 'enter'} onClick={onClick}
+      aria-label={active ? 'Exit focus' : 'Focus mode'}
+      title={active ? 'Exit focus' : 'Focus on the board'}
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-600 ${active ? 'bg-violet-100 text-violet-800 hover:bg-violet-200' : 'text-slate-600 hover:bg-violet-100'}`}>
+      <Icon className='h-4 w-4' aria-hidden='true' />
+      {active ? 'Exit focus' : 'Focus'}
+    </button>
+  );
+}
+
 function ExitFocus({ onClick, inline = false }) {
   return (
     <button
@@ -313,7 +326,7 @@ export function DesktopTools({ tools, open, onToggle }) {
   </div>;
 }
 
-export default function WhiteboardLayout({ header, banner, tools, board, alphabet, call, peerName, panels = [], controls, onPanelChange, persistentControls, guideOpen }) {
+export default function WhiteboardLayout({ header, banner, tools, board: staticBoard, renderBoard, alphabet, call, peerName, panels = [], controls, onPanelChange, persistentControls, guideOpen }) {
   const view = useArrangement();
   const { shortLandscape, viewportWidth, viewportHeight } = view;
   // Dock only where the existing adaptive layout has room for a side column.
@@ -338,6 +351,11 @@ export default function WhiteboardLayout({ header, banner, tools, board, alphabe
   const [sheet, setSheet] = useState(() => (arrangement === 'stacked' ? 'open' : 'closed'));
   // Keep the tutor's open/closed choice when resizing or rotating the workspace.
   const [focus, setFocus] = useState(false);
+  // A board with its own focus toggle keeps the exit in the same place, clear of the paper.
+  const board = renderBoard
+    ? renderBoard(<BoardFocusButton active={focus} onClick={() => setFocus(was => !was)} />)
+    : staticBoard;
+  const exitOverlay = focus && !renderBoard && !persistentControls && <ExitFocus onClick={() => setFocus(false)} />;
   const panelNodes = useRef({});
   const revealFrame = useRef(null);
   const current = panels.some((p) => p.id === active) ? active : panels[0]?.id;
@@ -417,7 +435,7 @@ export default function WhiteboardLayout({ header, banner, tools, board, alphabe
               <FloatingVideo place='absolute right-3 top-14 z-20 flex w-52 touch-none justify-end'>
                 <VideoPanel call={call} peerName={peerName} floating collapse={focus} />
               </FloatingVideo>
-              {focus && !persistentControls && <ExitFocus onClick={() => setFocus(false)} />}
+              {exitOverlay}
             </div>
           </div>
         </div>
@@ -462,7 +480,7 @@ export default function WhiteboardLayout({ header, banner, tools, board, alphabe
               </div>
             ))}
           </aside>
-          {focus && !persistentControls && <ExitFocus onClick={() => setFocus(false)} />}
+          {exitOverlay}
         </div>
       </div>
     );
@@ -493,7 +511,7 @@ export default function WhiteboardLayout({ header, banner, tools, board, alphabe
               </FloatingVideo>
             </div>
           </main>
-          {focus && !persistentControls && <ExitFocus onClick={() => setFocus(false)} />}
+            {exitOverlay}
         </div>
       </div>
       {sheetFor(SHARE)}
