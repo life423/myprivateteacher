@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, webkit } from '@playwright/test';
+import { chromium, expect, webkit } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
 import { DEFAULT_HAND_SIZE, HAND_SCALES } from '../shared/handSizes.js';
@@ -197,15 +197,89 @@ async function materials(page, tab) {
   await page.getByRole('tab', { name: tab, exact: true }).click();
 }
 
+function lessonSizes(mobile) {
+  return mobile
+    ? [[320, 568], [352, 760], [353, 760], [360, 800], [375, 667], [393, 852], [430, 932], [449, 900],
+       [568, 320], [667, 375], [740, 390], [844, 390], [600, 960], [768, 1024], [820, 1180], [1024, 768]]
+    : [[1024, 720], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]];
+}
+
+async function checkSoundBoxView(room) {
+  const { tutor, student, mobile } = room;
+  const sizes = lessonSizes(mobile);
+  const selectCount = async count => {
+    await tutor.getByRole('group', { name: 'Sound boxes', exact: true }).getByRole('button', { name: String(count), exact: true }).click();
+    await countOnBoth(room, '[data-sound-box]', count);
+    await student.bringToFront();
+  };
+  const verify = async (page, count) => {
+    // A rotation can replace the stage. Check the rendered row after layout
+    // settles, including WebKit's delayed update of the SVG viewBox.
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(async () => {
+      const result = await page.locator('[data-board-surface]').evaluate(surface => {
+        const board = surface.getBoundingClientRect();
+        const boxes = [...surface.querySelectorAll('[data-sound-box]')].map(box => box.getBoundingClientRect());
+        return {
+          margin: Math.round(Math.min(boxes[0].left - board.left, board.right - boxes.at(-1).right)),
+          spacing: boxes[1].left - boxes[0].left,
+          above: boxes[0].top - board.top, below: board.bottom - boxes[0].bottom,
+          visibleCounters: surface.querySelectorAll('[data-sound-counter]:not([aria-hidden])').length,
+          reachable: boxes.every(r => surface.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))),
+        };
+      });
+      const at = JSON.stringify({ ...page.viewportSize(), count, ...result });
+      assert(result.margin >= 8 && result.above >= 0 && result.below >= 0, `Clipped sound boxes at ${at}`);
+      assert.equal(result.visibleCounters, count, `Inaccessible sound counters at ${at}`);
+      assert(result.reachable, `Covered sound box at ${at}`);
+      assert(result.spacing >= 43.99, `Overlapping touch targets at ${at}`);
+    }).toPass({ timeout: 2500, intervals: [100, 250] });
+  };
+  await tutor.getByRole('button', { name: 'Lesson controls', exact: true }).click();
+  await tutor.getByRole('switch', { name: 'Student tools', exact: true }).click();
+  await tutor.keyboard.press('Escape');
+  for (const count of [3, 5, 2, 4]) {
+    await selectCount(count);
+    await verify(student, count);
+    for (const [width, height] of sizes) {
+      await student.setViewportSize({ width, height });
+      await verify(student, count);
+      if (count === 5 || width === 393) await student.screenshot({ path: join(out, `boxes-${count}-${width}x${height}.png`) });
+    }
+    if (mobile) {
+      await student.setViewportSize({ width: 393, height: 852 });
+      await verify(student, count);
+      await activate(room, student.getByRole('button', { name: 'Focus mode', exact: true }));
+      await verify(student, count);
+      await activate(room, student.getByRole('button', { name: 'Exit focus', exact: true }));
+      await verify(student, count);
+    }
+  }
+  if (mobile) {
+    await selectCount(5);
+    await student.reload();
+    await countOnBoth(room, '[data-sound-box]', 5);
+    await verify(student, 5);
+    for (const index of [0, 4]) {
+      const rect = await student.locator(`[data-sound-box="${index}"]`).boundingBox();
+      const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
+      if (room.cdp) await student.touchscreen.tap(x, y);
+      else await student.mouse.click(x, y);
+      await tutor.locator(`[data-sound-box="${index}"][data-sound-pressed="true"]`).waitFor();
+    }
+    await tutor.setViewportSize({ width: 375, height: 667 });
+    await tutor.bringToFront();
+    await verify(tutor, 5);
+  }
+  return { sizes, counts: [2, 3, 4, 5] };
+}
+
 async function checkStudentControls(room) {
   const { tutor, student, mobile } = room;
   const button = name => student.getByRole('button', { name, exact: true });
   const leave = button('Leave');
   const dialog = student.getByRole('dialog', { name: 'Leave this lesson?' });
-  const sizes = mobile
-    ? [[320, 568], [352, 760], [353, 760], [360, 800], [375, 667], [393, 852], [430, 932], [449, 900],
-       [568, 320], [740, 390], [844, 390], [600, 960], [768, 1024], [820, 1180], [1024, 768]]
-    : [[1024, 720], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]];
+  const sizes = lessonSizes(mobile);
   await materials(tutor, 'Pictures');
   await tutor.locator('input[type="file"][accept="image/*"]').first().setInputFiles(join(root, 'src/whiteboard/fixtures/lip-biter-240.jpg'));
   await countOnBoth(room, '[data-picture-piece]', 1);
@@ -283,6 +357,14 @@ async function checkStudentControls(room) {
 
 try {
   const base = await start();
+  const boxesCase = 'Sound boxes fit automatically as the count and screen change';
+  if (!caseFilter || boxesCase.includes(caseFilter)) {
+    for (const mobile of [true, false]) {
+      const room = await session(base, mobile, mobile ? { width: 393, height: 852 } : undefined);
+      await check(room, boxesCase, () => checkSoundBoxView(room), room.student);
+      await room.context.close();
+    }
+  }
   const controlsCase = 'Student footer focus and confirmed leave';
   if (!caseFilter || controlsCase.includes(caseFilter)) {
     for (const mobile of [true, false]) {

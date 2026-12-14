@@ -1,5 +1,7 @@
 import { createContext } from 'react';
 import { STAGE, clamp } from './stage.js';
+import { soundBoxes } from '../../shared/tiles.js';
+import { SOUND_TARGET_PX } from './soundBoxInteraction.js';
 
 // Zoom and pan for the whiteboard, on each screen separately. The board keeps its 1600 x 1000
 // coordinates; a view only decides which part of it shows, and how big, so the other person
@@ -33,12 +35,19 @@ export function frame(width, height, view, align = 'center', minY = 0) {
   const shown = span * scale;
   const place = (box, size, centre, end = false) =>
     size <= box ? (end ? box - size : (box - size) / 2) : clamp(box / 2 - centre * scale, box - size, 0);
+  // Center a width-constrained practice row in the spare vertical space.
+  const spare = height - shown;
+  let offset = spare / 2;
+  if (!view?.centerPaper) {
+    if (minY) offset = 0;
+    else if (align === 'end') offset = spare;
+  }
   const top =
     shown <= height
-      ? -minY * scale + (minY ? 0 : align === 'end' ? height - shown : (height - shown) / 2) // with minY, at the top: nothing above it shows
+      ? offset - minY * scale
       : clamp(height / 2 - (view ? view.cy : minY + span / 2) * scale, height - h, -minY * scale);
   return {
-    left: place(width, w, view ? view.cx : STAGE.width / 2),
+    left: place(width, w, view ? view.cx : STAGE.width / 2) + (view?.offsetX ?? 0),
     top,
     width: w,
     height: h,
@@ -68,4 +77,24 @@ export function fillView(width, height, top = 0, centreX = null) {
   const half = width / 2 / scale;
   const cx = centreX == null ? half : Math.min(Math.max(centreX, half), STAGE.width - half);
   return { scale, cx, cy: top + (STAGE.height - top) / 2 };
+}
+
+// Use the actual shared box geometry so tiles, ink and touch targets all keep
+// the same coordinates. Leave 12 screen pixels on each side for the outlines.
+export function soundBoxView(width, height, top, count) {
+  const row = soundBoxes(count);
+  if (!row.length || width <= 24 || !height) return null;
+  const left = row[0].x;
+  const right = row.at(-1).x + row.at(-1).width;
+  const rowWidth = right - left;
+  const fillScale = height / (STAGE.height - top);
+  // In short landscape, keep neighbouring tap targets at least one finger apart.
+  const touchScale = SOUND_TARGET_PX / (row[1].x - left);
+  const scale = Math.min((width - 24) / rowWidth, Math.max(fillScale, touchScale));
+  // The floating video occupies up to 208px plus its inset. Use the free space
+  // to its left only when the row would otherwise intersect the video.
+  const freeSide = (width - rowWidth * scale) / 2;
+  const rowTop = (height - row[0].height * scale) / 2;
+  const offsetX = rowTop < 76 ? clamp(freeSide - 224, Math.min(0, 112 - freeSide), 0) : 0;
+  return { scale, cx: (left + right) / 2, cy: row[0].y + row[0].height / 2, centerPaper: true, offsetX };
 }
