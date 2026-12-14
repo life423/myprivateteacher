@@ -16,7 +16,7 @@ import { isFacePiece } from '../../shared/pieces.js';
 import { getTeachingMark } from '../../shared/teachingMarks.js';
 import { Minus, Plus, Scan } from 'lucide-react';
 import ResizeIcon from './ResizeIcon.jsx';
-import { BELOW_STRIP, BoardFit, fillView, frame, viewAt, viewBoxOf } from './viewport.js';
+import { BELOW_STRIP, BoardFit, fillView, frame, soundBoxView, viewAt, viewBoxOf } from './viewport.js';
 import { useTutorGuideView } from './useTutorGuideView.js';
 import { picturePlacementBounds } from './picturePlacement.js';
 import { nativePieceHit, nativePieceNudge, pieceCenteredResize, pieceResizeHandle, pieceSelectionOutline, pictureOverlapState } from './pictureGeometry.js';
@@ -163,15 +163,18 @@ export default function Stage({
   // person alone. The board's own coordinates never change, so the other screen never notices.
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { fill, bar: alphabetBar, align, sticky, tutorGuideFit } = useContext(BoardFit);
-  const [view, setView] = useTutorGuideView(me === 'tutor' && Boolean(tutorGuideFit));
+  const [baseView, setView] = useTutorGuideView(me === 'tutor' && Boolean(tutorGuideFit));
   const fillTop = alphabetBar && strip ? BELOW_STRIP : 0; // the alphabet has its own bar, so start at the writing
   // Keep the original frame so a manual pan, zoom or Fit always takes priority.
   const firstPictureCentre = useRef(null);
   const initialFill = useRef(null);
   const filled = useRef(false);
-  // On tablets the automatic fill keeps filling as the space changes (the sheet sliding up or
-  // down), until someone zooms, pans or fits the board themselves.
-  const autoFill = useRef(false);
+  // Derive the practice view from this screen's current space, including
+  // rotation and Focus mode. Removing the boxes restores the underlying view.
+  const [autoFill, setAutoFill] = useState(true);
+  const view = useMemo(() => fill && boxes && autoFill
+    ? soundBoxView(size.width, size.height, fillTop, boxes)
+    : baseView, [fill, boxes, autoFill, size.width, size.height, fillTop, baseView]);
   const layout = frame(size.width, size.height, view, align, fillTop);
   const viewBox = viewBoxOf(layout, size.width, size.height);
   const layoutRef = useRef(layout);
@@ -207,7 +210,7 @@ export default function Stage({
   // The tutor asked this screen to show a part of the board: as big as fits, in the middle.
   useEffect(() => {
     if (!focus || !size.width) return;
-    autoFill.current = false;
+    setAutoFill(false);
     const scale = Math.min(size.width / focus.w, size.height / focus.h);
     if (scale <= frame(size.width, size.height, null, 'center', fillTop).fit * 1.02) setView(null);
     else setView({ scale, cx: focus.x + focus.w / 2, cy: focus.y + focus.h / 2 });
@@ -249,7 +252,7 @@ export default function Stage({
     // An explicit addition uses the view the tutor can see. Do not let a later
     // sheet resize initiate the tablet's first fill and crop away that work.
     if (preserveView) {
-      filled.current = true; autoFill.current = false;
+      setAutoFill(false);
       // Commit this exact view to the guide lease without zooming or panning.
       // Closing the guide must not restore a view that hides the new work.
       setView(view);
@@ -260,7 +263,7 @@ export default function Stage({
     onSelectPiece?.(id);
     const piece = pieces.find((p) => p.id === id);
     if (!preserveView && piece && seen && (piece.x < seen.x || piece.y < seen.y || piece.x + piece.w > seen.x + seen.w || piece.y + piece.h > seen.y + seen.h)) {
-      autoFill.current = false;
+      setAutoFill(false);
       const scale = Math.min(layoutRef.current.scale, size.width / (piece.w + 80), size.height / (piece.h + 80));
       setView({ scale, cx: piece.x + piece.w / 2, cy: piece.y + piece.h / 2 });
     }
@@ -318,17 +321,6 @@ export default function Stage({
     finishSizeAdjustment();
   }, [tool, canEditPieces, pieceActions, handEpoch]);
 
-  // When the tutor switches sound boxes on, a phone showing the board at its screen-filling zoom
-  // moves over to them. A view the person zoomed or panned themselves is left where it is.
-  const hadBoxes = useRef(Boolean(boxes));
-  useEffect(() => {
-    const had = hadBoxes.current;
-    hadBoxes.current = Boolean(boxes);
-    if (!boxes || had || !view || !size.width) return;
-    const onBoxes = fillView(size.width, size.height, fillTop, STAGE.width / 2);
-    if (Math.abs(view.scale - onBoxes.scale) < 0.01) setView(onBoxes);
-  }, [boxes]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // Upright screens initially show the left edge. Bring the first shared picture
   // into that default view once, without following drags or overriding a chosen view.
   useLayoutEffect(() => {
@@ -352,11 +344,9 @@ export default function Stage({
       const height = el.clientHeight;
       setSize({ width, height });
       const initial = fill && !filled.current && width && height / width > (STAGE.height / STAGE.width) * 1.15;
-      if (initial || (autoFill.current && width && height)) {
+      if (autoFill && (initial || (filled.current && sticky && width && height))) {
         filled.current = true;
-        autoFill.current = Boolean(sticky);
-        const centre = live.current.boxes ? STAGE.width / 2 : firstPictureCentre.current;
-        initialFill.current = fillView(width, height, fillTop, centre);
+        initialFill.current = fillView(width, height, fillTop, firstPictureCentre.current);
         setView(initialFill.current);
       }
     };
@@ -364,7 +354,7 @@ export default function Stage({
     const observer = new ResizeObserver(update);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [fill, fillTop, sticky]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [fill, fillTop, sticky, autoFill, setView]);
 
   // Zooming and panning. Everything is in the board box's own pixels.
   const local = (clientX, clientY) => {
@@ -377,11 +367,16 @@ export default function Stage({
   };
   // Shows board point (x, y) at box point (px, py) at a scale; all the way out means 'fit'.
   const zoomTo = (scale, x, y, px, py) => {
-    autoFill.current = false;
     const f = layoutRef.current;
+    // A tap on empty paper also ends a pan gesture. Keep the automatic view
+    // until the student actually moves or zooms the board.
+    if (scale === f.scale && Math.hypot(f.left + x * scale - px, f.top + y * scale - py) < 1) return;
+    setAutoFill(false);
     if (scale <= f.fit * 1.02) return setView(null);
     const { width, height } = sizeRef.current;
-    setView(viewAt(width, height, Math.min(scale, f.max), x, y, px, py));
+    const next = viewAt(width, height, Math.min(scale, f.max), x, y, px, py);
+    if (live.current.boxes) next.centerPaper = true;
+    setView(next);
   };
 
   // Trackpad pinch (or Ctrl + scroll) zooms; scrolling pans once zoomed in.
@@ -738,7 +733,10 @@ export default function Stage({
   const showSoundBoxes = () => {
     const list = soundBoxes(boxes);
     if (!list.length || !size.width || !size.height) return;
-    autoFill.current = false;
+    if (fill) {
+      setAutoFill(true);
+      return;
+    }
     const width = list.at(-1).x + list.at(-1).width - list[0].x;
     const scale = Math.min(size.width / (width + 80), size.height / (list[0].height + 100));
     zoomTo(scale, STAGE.width / 2, list[0].y + list[0].height / 2, size.width / 2, size.height / 2);
@@ -959,7 +957,7 @@ export default function Stage({
           <button type='button' aria-label='Zoom out' disabled={layout.scale <= layout.fit * 1.02} onClick={() => zoomAroundCentre(layout.scale / 1.25)} className={zoomControl}><Minus className='h-4 w-4' aria-hidden='true' /></button>
           <button type='button' aria-label='Zoom to 100%' onClick={() => zoomAroundCentre(1)} className={`${zoomControl} ${pageControls ? 'min-w-11 sm:min-w-14' : 'min-w-14'}`}><span>{Math.round(layout.scale * 100)}%</span></button>
           <button type='button' aria-label='Zoom in' disabled={layout.scale >= layout.max * .999} onClick={() => zoomAroundCentre(layout.scale * 1.25)} className={zoomControl}><Plus className='h-4 w-4' aria-hidden='true' /></button>
-          <button type='button' data-board-fit aria-label='Fit the whole board' onClick={() => { autoFill.current = false; setView(null); }} className={zoomControl}><Scan className='mr-1 h-4 w-4' aria-hidden='true' />Fit</button>
+          <button type='button' data-board-fit aria-label='Fit the whole board' onClick={() => { setAutoFill(false); setView(null); }} className={zoomControl}><Scan className='mr-1 h-4 w-4' aria-hidden='true' />Fit</button>
           {focusControl}
         </div>
       </div>
