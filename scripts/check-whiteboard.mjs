@@ -197,8 +197,100 @@ async function materials(page, tab) {
   await page.getByRole('tab', { name: tab, exact: true }).click();
 }
 
+async function checkStudentControls(room) {
+  const { tutor, student, mobile } = room;
+  const button = name => student.getByRole('button', { name, exact: true });
+  const leave = button('Leave');
+  const dialog = student.getByRole('dialog', { name: 'Leave this lesson?' });
+  const sizes = mobile
+    ? [[320, 568], [352, 760], [353, 760], [360, 800], [375, 667], [393, 852], [430, 932], [449, 900],
+       [568, 320], [740, 390], [844, 390], [600, 960], [768, 1024], [820, 1180], [1024, 768]]
+    : [[1024, 720], [1280, 800], [1440, 900], [1920, 1080], [2560, 1440]];
+  await materials(tutor, 'Pictures');
+  await tutor.locator('input[type="file"][accept="image/*"]').first().setInputFiles(join(root, 'src/whiteboard/fixtures/lip-biter-240.jpg'));
+  await countOnBoth(room, '[data-picture-piece]', 1);
+  await tutor.getByRole('button', { name: 'Lesson controls', exact: true }).click();
+  await tutor.getByRole('switch', { name: 'Student tools', exact: true }).click();
+  await tutor.keyboard.press('Escape');
+  await student.bringToFront();
+  await student.getByText(/Your tutor turned on your tools/).waitFor({ state: 'hidden' });
+  assert.equal(await button('Lesson controls').count(), 0);
+  const checkFooter = async () => {
+    const problems = await student.locator('[data-board-footer]').evaluate(footer => {
+      const buttons = [...footer.querySelectorAll('button')];
+      const invalid = buttons.filter(element => {
+        const r = element.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return r.width < 44 || r.height < 44 || r.left < 0 || r.right > innerWidth || !element.contains(hit);
+      });
+      const errors = invalid.map(el => el.getAttribute('aria-label'));
+      if (footer.scrollWidth > footer.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth) errors.push('overflow');
+      if (!footer.querySelector('[data-board-fit] + [data-board-focus]')) errors.push('Focus position');
+      return errors;
+    });
+    assert.deepEqual(problems, [], JSON.stringify(student.viewportSize()));
+  };
+  for (const [width, height] of sizes) {
+    await student.setViewportSize({ width, height });
+    await student.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await leave.waitFor();
+    await checkFooter();
+    if (width === 320 || width === 393) {
+      await activate(room, student.getByRole('button', { name: /^Board layers/ }));
+      const panel = await student.getByRole('region', { name: 'Board layers' }).boundingBox();
+      assert(panel.x >= 0 && panel.x + panel.width <= width, 'Layers must fit inside the phone');
+      await activate(room, button('Close layers'));
+    }
+    await student.screenshot({ path: join(out, `student-footer-${width}x${height}.png`) });
+    if (mobile) await activate(room, button('Focus mode'));
+    else await button('Focus mode').press('Enter');
+    await button('Exit focus').waitFor();
+    assert.equal(await leave.isVisible(), false);
+    await checkFooter();
+    if (width === 320) await student.screenshot({ path: join(out, 'student-focus-320.png') });
+    await activate(room, button('Exit focus'));
+    await activate(room, leave);
+    await dialog.waitFor();
+    assert(await button('Stay').evaluate(el => document.activeElement === el));
+    if ([320, 393, 740, 768, 1440].includes(width)) await student.screenshot({ path: join(out, `student-leave-${width}.png`) });
+    await activate(room, button('Stay'));
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(await student.evaluate(() => window.smokeSent.some(m => m.t === 'leave')), false);
+  }
+  await leave.press('Enter');
+  await dialog.waitFor();
+  await student.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  assert(await leave.evaluate(el => document.activeElement === el));
+  if (mobile) await student.setViewportSize({ width: 393, height: 852 });
+  await tutor.bringToFront();
+  await tutor.getByRole('button', { name: 'Games', exact: true }).click();
+  for (const [start, stop] of [['Start the bridge', 'Put the bridge away'], ['Start Phoneme Pop', 'Put Phoneme Pop away']]) {
+    await tutor.getByRole('button', { name: start, exact: true }).click();
+    await student.locator('[data-board-surface]').waitFor({ state: 'hidden' });
+    await activate(room, button('Focus mode'));
+    await activate(room, button('Exit focus'));
+    await tutor.getByRole('button', { name: stop, exact: true }).click();
+    await student.locator('[data-board-surface]').waitFor();
+  }
+  await student.bringToFront();
+  await activate(room, leave);
+  await activate(room, button('Leave lesson'));
+  await student.waitForURL('**/whiteboard');
+  await tutor.waitForFunction(() => window.smokeReceived.findLast(m => m.t === 'presence')?.student === false);
+  return { sizes, games: 2, confirmedLeave: true };
+}
+
 try {
   const base = await start();
+  const controlsCase = 'Student footer focus and confirmed leave';
+  if (!caseFilter || controlsCase.includes(caseFilter)) {
+    for (const mobile of [true, false]) {
+      const room = await session(base, mobile, { width: 393, height: 852 });
+      await check(room, controlsCase, () => checkStudentControls(room), room.student);
+      await room.context.close();
+    }
+  }
   const selectionCase = 'Student Select restores picture movement after drawing and erasing';
   if (!caseFilter || selectionCase.includes(caseFilter)) {
     for (const [width, height] of [[1440, 900], [768, 1024], [393, 852], [740, 390]]) {

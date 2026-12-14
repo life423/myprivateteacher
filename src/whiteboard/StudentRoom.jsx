@@ -17,7 +17,7 @@ import { HandsTool, ToolButton, ToolRail } from './Toolbar.jsx';
 import PicturesPanel, { PictureDrawer } from './PicturesPanel.jsx';
 import { pictureUrl } from './pictures.js';
 import { useVideoCall } from './useVideoCall.js';
-import { FocusButton, MessageScreen, StageNotice, StatusPill, TopBar } from './ui.jsx';
+import { MessageScreen, StageNotice, StatusPill, TopBar } from './ui.jsx';
 import BridgeBoard from '../bridge/BridgeBoard.jsx';
 import PhonemeBoard from '../phoneme-pop/components/PhonemeBoard.jsx';
 import { fromWire } from '../../shared/phoneme.js';
@@ -31,6 +31,35 @@ const ENDINGS = {
   closed: ['The session is over', 'Your tutor ended the session. Great work!'],
   replaced: ['Open somewhere else', 'This session is now running in another tab or window.'],
 };
+
+function LeaveLesson({ code, onLeave }) {
+  const dialog = useRef(null);
+  return (
+    <>
+      <button type='button' aria-haspopup='dialog' onClick={() => dialog.current.showModal()}
+        className='min-h-11 rounded-full border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-violet-600'>
+        Leave
+      </button>
+      <dialog ref={dialog} aria-labelledby='leave-title' aria-describedby='leave-description'
+        onKeyDown={event => event.stopPropagation()}
+        onClick={event => { if (event.target === event.currentTarget) dialog.current.close(); }}
+        className='m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/40'>
+        <div className='p-5 sm:p-6'>
+          <h2 id='leave-title' className='text-lg font-bold'>Leave this lesson?</h2>
+          <p id='leave-description' className='mt-2 text-sm leading-6 text-slate-600'>
+            You can rejoin with code <strong className='text-slate-900'>{code}</strong> while the lesson is open.
+          </p>
+          <div className='mt-5 grid grid-cols-2 gap-3 text-sm font-semibold'>
+            <button type='button' onClick={() => dialog.current.close()}
+              className='min-h-11 rounded-xl bg-violet-600 px-2 text-white hover:bg-violet-700 focus-visible:outline-offset-2 focus-visible:outline-violet-600'>Stay</button>
+            <button type='button' onClick={onLeave}
+              className='min-h-11 rounded-xl border border-slate-300 px-2 text-slate-700 hover:bg-slate-50 focus-visible:outline-violet-600'>Leave lesson</button>
+          </div>
+        </div>
+      </dialog>
+    </>
+  );
+}
 
 export default function StudentRoom({ code }) {
   const storageKey = `wb-student-${code}`;
@@ -238,13 +267,14 @@ export default function StudentRoom({ code }) {
     navigate('/whiteboard');
   };
 
-  let pill = <StatusPill tone='good'>Connected to your tutor</StatusPill>;
+  let pill = <StatusPill tone='good' compactLabel='Connected'>Connected to your tutor</StatusPill>;
   if (status !== 'open' || phase === 'rejoining') {
-    pill = <StatusPill tone={joined.current ? 'bad' : 'wait'}>{joined.current ? 'Reconnecting…' : 'Connecting…'}</StatusPill>;
+    const connection = joined.current ? 'Reconnecting…' : 'Connecting…';
+    pill = <StatusPill tone={joined.current ? 'bad' : 'wait'} compactLabel={connection}>{connection}</StatusPill>;
   } else if (phase === 'joining') {
-    pill = <StatusPill tone='wait'>Joining…</StatusPill>;
+    pill = <StatusPill tone='wait' compactLabel='Joining…'>Joining…</StatusPill>;
   } else if (!tutorHere) {
-    pill = <StatusPill tone='wait'>Waiting for your tutor</StatusPill>;
+    pill = <StatusPill tone='wait' compactLabel='Waiting'>Waiting for your tutor</StatusPill>;
   }
 
   const markers = [tutorMarker && { key: 'tutor', ...tutorMarker }, myMarker && { key: 'me', ...myMarker }].filter(Boolean);
@@ -267,16 +297,7 @@ export default function StudentRoom({ code }) {
       header={
         <TopBar
           title='Alphabet Whiteboard'
-          menu={<FocusButton onClick={() => layout.current?.setFocus(true)} />}
-          end={
-            <button
-              type='button'
-              onClick={leave}
-              className='shrink-0 rounded-full bg-slate-800 px-4 py-2 text-sm font-bold text-white hover:bg-slate-900'
-            >
-              Leave
-            </button>
-          }
+          end={<LeaveLesson code={code} onLeave={leave} />}
         >
           <span className='shrink-0 text-base font-semibold text-slate-700'>Room {code}</span>
           {pill}
@@ -293,20 +314,29 @@ export default function StudentRoom({ code }) {
           </ToolRail>
         )
       }
-      board={
-        game?.kind === 'phoneme' ? (
-          <div className='flex h-full min-h-0 flex-col'><div className='min-h-0 flex-1'>
-            <PhonemeBoard state={fromWire(game)} total={game.total} onIntent={(intent) => pageSend({ t: 'game:act', act: intent })} />
-          </div><div className='flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50'><BoardPageIndicator pages={wb.pages} pageId={wb.pageId} /></div></div>
-        ) : game ? (
-          <div className='flex h-full min-h-0 flex-col'><div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-2'>
-            <BridgeBoard game={game} selected={selected} onSelect={setSelected} onPlace={placeLetter} />
-          </div><div className='flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50'><BoardPageIndicator pages={wb.pages} pageId={wb.pageId} /></div></div>
+      renderBoard={focusControl =>
+        game ? (
+          <div className='flex h-full min-h-0 flex-col'>
+            {game.kind === 'phoneme' ? (
+              <div className='min-h-0 flex-1'>
+                <PhonemeBoard state={fromWire(game)} total={game.total} onIntent={(intent) => pageSend({ t: 'game:act', act: intent })} />
+              </div>
+            ) : (
+              <div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-2'>
+                <BridgeBoard game={game} selected={selected} onSelect={setSelected} onPlace={placeLetter} />
+              </div>
+            )}
+            <div data-board-footer className='flex h-11 shrink-0 items-center justify-between border-t border-slate-200 bg-slate-50 px-1'>
+              <BoardPageIndicator pages={wb.pages} pageId={wb.pageId} />
+              {focusControl}
+            </div>
+          </div>
         ) : (
         <>
           <Stage
             key={`${wb.pageId}:${wb.pageEpoch}`}
             pageControls={<BoardPageIndicator pages={wb.pages} pageId={wb.pageId} />}
+            focusControl={focusControl}
             board={wb.board}
             me='student'
             strip={wb.strip}

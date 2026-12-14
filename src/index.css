@@ -21,6 +21,37 @@ body {
   }
 }
 
+/* The board can be narrower than the screen when the tools are alongside it.
+   Keep the action names and 44px touch targets as the footer gets smaller. */
+.student-board-footer {
+  container: student-footer / inline-size;
+}
+@container student-footer (max-width: 27rem) {
+  [data-board-zoom] button { padding-inline: 0.25rem; }
+  [data-board-focus], [data-board-fit] { flex-direction: column; gap: 0; }
+  [data-board-fit] svg { margin: 0; }
+  [data-board-focus] { width: 4.25rem; }
+  [data-board-page-indicator] { padding-inline: 0.5rem 0.25rem; }
+  [data-picture-layers-control] { position: static; }
+  [data-picture-layers-control] > button {
+    flex-direction: column;
+    gap: 0;
+    min-width: 3rem;
+    padding: 0 !important;
+    background: transparent;
+    border-color: transparent;
+  }
+  [data-layer-count] { display: none; }
+  [data-picture-layers-control] > section { left: 0.25rem; max-width: calc(100% - 0.5rem); }
+}
+@container student-footer (max-width: 21rem) {
+  [data-board-page-indicator] { padding-inline: 0.25rem 0; word-spacing: -0.15rem; }
+  [data-board-zoom] button { padding-inline: 0; }
+  [data-board-focus] { width: 3rem; }
+  [data-board-focus='exit'] svg { display: none; }
+  [data-picture-layers-control] > button { min-width: 2.75rem; }
+}
+
 /* In-page links on the home page glide to their section. */
 html {
   scroll-behavior: smooth;
