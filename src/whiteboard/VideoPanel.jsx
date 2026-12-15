@@ -6,7 +6,7 @@ import './videoPanel.css';
 function showStream(video, stream) {
   const measure = () => {
     if (video.videoWidth && video.videoHeight) {
-      video.style.setProperty('--camera-ratio', video.videoWidth / video.videoHeight);
+      video.parentElement?.style.setProperty('--camera-ratio', video.videoWidth / video.videoHeight);
     }
   };
   video.addEventListener('resize', measure);
@@ -17,23 +17,44 @@ function showStream(video, stream) {
 
 // Only the original incoming video plays sound. Reattach that same element
 // synchronously if a rotation switches between a floating and docked panel.
-function CallPlayer({ stream, player }) {
+function CallPlayer({ stream, player, preview }) {
   const host = useRef(null);
   useLayoutEffect(() => {
     const video = player.current ??= document.createElement('video');
     video.autoplay = true;
     video.playsInline = true;
     video.className = 'rounded-xl';
-    host.current.append(video);
+    host.current.prepend(video);
     return showStream(video, stream);
   }, [player, stream]);
-  return <div ref={host} className="camera-frame h-full w-full" />;
+  return <div ref={host} className="camera-frame h-full w-full">{preview}</div>;
 }
 
-function StreamVideo({ stream, mirrored = false, className = '' }) {
+function StreamVideo({ stream, className = '' }) {
   const ref = useRef(null);
   useEffect(() => showStream(ref.current, stream), [stream]);
-  return <video ref={ref} autoPlay playsInline muted className={`${mirrored ? '-scale-x-100' : ''} ${className}`} />;
+  return <video ref={ref} autoPlay playsInline muted className={className} />;
+}
+
+// Only this browser sees the corner choice. The camera and mic are already
+// running, so attaching the local preview must never ask for them again.
+export function SelfPreview({ stream, left, onMove }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    const video = ref.current;
+    video.defaultMuted = true;
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    return () => { video.srcObject = null; };
+  }, [stream]);
+  const label = left ? 'Move your video to the right' : 'Move your video to the left';
+  return <div className="camera-inset">
+    <button type="button" aria-label={label} title={label} onClick={onMove}
+      className="lesson-self-preview" data-corner={left ? 'left' : 'right'}>
+      <video ref={ref} autoPlay playsInline muted aria-hidden="true" />
+    </button>
+  </div>;
 }
 
 // The call player owns audio. A popup can show the same incoming stream in
@@ -126,7 +147,7 @@ function RetryVideo({ call, compact = false }) {
 
 // The original player continues to own the audio. Keep this view above the
 // different board layouts so rotating the device doesn't close it.
-export function FaceToFace({ call, peerName, following, onReturn }) {
+export function FaceToFace({ call, peerName, following, onReturn, preview }) {
   const dialog = useRef(null);
   const [size, setSize] = useState(100);
   const [fill, setFill] = useState(false);
@@ -144,7 +165,10 @@ export function FaceToFace({ call, peerName, following, onReturn }) {
         {call.problem ? <div className="flex h-full flex-col items-center justify-center gap-3">
           <p role="status" className="text-center font-semibold text-slate-700">{call.problem}</p>
           <RetryVideo call={call} />
-        </div> : call.remoteStream ? <StreamVideo stream={call.remoteStream} className="rounded-2xl shadow-lg" />
+        </div> : call.remoteStream ? <>
+          <StreamVideo stream={call.remoteStream} className="rounded-2xl shadow-lg" />
+          {preview}
+        </>
           : <p role="status" className="grid h-full place-items-center text-center font-semibold text-slate-700">Waiting for {peerName} to rejoin video…</p>}
       </div>
     </div>
@@ -169,7 +193,6 @@ export function FaceToFace({ call, peerName, following, onReturn }) {
         </button>
       </div>
       <div className="flex items-center gap-1">
-        {call.camOn && <span className="camera-frame lesson-self-preview mr-2 h-11 w-16"><StreamVideo stream={call.localStream} mirrored className="rounded-lg" /></span>}
         <CallActions call={call} />
       </div>
     </div>
@@ -181,7 +204,7 @@ const activeStatuses = new Set(['starting', 'waiting', 'connecting', 'connected'
 
 // Idle video takes one compact row. Opening or hiding the picture never changes the call;
 // the same remote media element stays mounted so audio also continues while minimized.
-export default function VideoPanel({ call, player, peerName, floating = false, collapse = false, onExpand }) {
+export default function VideoPanel({ call, player, preview, peerName, floating = false, collapse = false, onExpand }) {
   const on = Boolean(call.localStream);
   const connected = call.status === 'connected';
   const active = on || Boolean(call.remoteStream) || activeStatuses.has(call.status);
@@ -229,7 +252,8 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
     const host = element.closest(floating ? '[data-video-boundary]' : '[data-workspace-sidebar]');
     if (!host) return;
     const measure = () => {
-      const reserve = floating ? 0 : 280;
+      // Short laptop windows still need room for both cameras and controls.
+      const reserve = floating ? 0 : Math.min(280, Math.max(0, host.clientHeight - 168));
       setBudget(Math.max(60, host.clientHeight - reserve));
     };
     const observer = new ResizeObserver(measure);
@@ -261,6 +285,9 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
   const slim = incoming && budget < 220;
   const tiny = floating && on && budget < (needsRetry ? 140 : 112);
   const folded = tiny && !incoming;
+  // The short floating layout has only an 80–96px-wide picture beside the
+  // buttons. Keep it unobscured. Expanding video restores the self-view.
+  const inset = expandedPicture && !tiny && !(slim && floating) ? preview : null;
   // In a single compact row only the padding surrounds the picture.
   // A second row needs another 44px for actions and an 8px gap.
   const padding = floating ? 16 : 24;
@@ -299,7 +326,6 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
             {connected && <span className='h-2 w-2 shrink-0 rounded-full bg-emerald-500' role='img' aria-label='Connected' />}
           </span>
         )}
-        {expandedPicture && !slim && !folded && on && call.camOn && <span className="camera-frame ml-auto h-8 w-10"><StreamVideo stream={call.localStream} mirrored className="rounded-md" /></span>}
         {!open && !floating && startButton}
         {!needsRetry && <button
           type='button'
@@ -317,9 +343,10 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
         style={slim ? { height: previewHeight } : undefined}
         className={expandedPicture && !folded ? 'camera-frame col-start-1 row-start-1 aspect-[4/3] min-h-0 w-full overflow-hidden rounded-xl' : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'}>
         {call.remoteStream ? (
-          <CallPlayer player={player} stream={call.remoteStream} />
+          <CallPlayer player={player} stream={call.remoteStream} preview={inset} />
         ) : expandedPicture ? (
           <div className={`flex h-full items-center justify-center bg-slate-900 p-3 text-center font-semibold text-slate-300 ${floating ? 'text-xs' : 'text-sm'}`}>
+            {inset}
             <p className='min-w-0 break-words'>{message}</p>
           </div>
         ) : null}

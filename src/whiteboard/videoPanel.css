@@ -46,7 +46,8 @@
   position: relative;
   container-type: size;
 }
-.camera-frame > video {
+.camera-frame > video,
+.camera-frame > .camera-inset {
   position: absolute;
   inset: 0;
   margin: auto;
@@ -54,10 +55,54 @@
   height: min(100cqh, 100cqw / var(--camera-ratio, 1.33333));
   object-fit: contain;
 }
-[data-video-stage="fill"] > video {
+[data-video-stage="fill"] > video,
+[data-video-stage="fill"] > .camera-inset {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Follow the displayed picture even when Fit leaves space on either side.
+   Only the preview itself takes taps. The remaining picture stays draggable. */
+.camera-inset {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  min-width: min(100%, 112px);
+  min-height: min(100%, 90px);
+  pointer-events: none;
+  container-type: size;
+}
+.camera-inset + p { align-self: end; }
+.lesson-self-preview {
+  --inset: clamp(4px, 3cqmin, 12px);
+  position: absolute;
+  top: var(--inset);
+  right: var(--inset);
+  width: clamp(60px, 30cqw, 100px);
+  aspect-ratio: 4 / 3;
+  min-height: 44px;
+  border: 2px solid white;
+  background: #1e293b;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px #0f172a40;
+  pointer-events: auto;
+  overflow: hidden;
+}
+.lesson-self-preview[data-corner="left"] { left: var(--inset); right: auto; }
+.lesson-self-preview:focus-visible { outline: 3px solid #7c3aed; outline-offset: 1px; }
+.lesson-self-preview > video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  pointer-events: none;
+}
+.lesson-video .lesson-self-preview { width: clamp(60px, min(24cqw, 30cqh), 176px); }
+@container (max-height: 80px) or (max-width: 100px) {
+  .camera-inset > .lesson-self-preview { display: none; }
 }
 
 .lesson-video {
@@ -96,7 +141,6 @@
   .lesson-video-sizing { order: 1; flex-basis: 100%; }
 }
 @container (max-width: 24rem) or (32rem < width <= 40rem) {
-  .lesson-self-preview { display: none; }
   .lesson-video-bar > button { padding-inline: 6px; }
 }
 

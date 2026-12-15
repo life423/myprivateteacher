@@ -58,7 +58,7 @@ async function audioReading(page) {
     const players = [...document.querySelectorAll('video,audio')].filter(v => v.srcObject && !v.muted && !v.paused && v.volume > 0);
     return {
       packets: audio?.packetsReceived, energy: audio?.totalAudioEnergy, frames: video?.framesDecoded,
-      players: players.length, combined: players[0]?.matches('[data-video-media] video'),
+      players: players.length, combined: players[0]?.matches('[data-video-media] .camera-frame > video'),
     };
   });
 }
@@ -76,7 +76,7 @@ async function checkMedia(page, { muted = false } = {}) {
       (muted ? energy >= 0 && energy < 0.00001 : energy > 0) && after.frames > (before.frames || 0);
   }, { timeout: 8000, message: 'Expected two-way audio and video with one combined player' }).toBe(true);
   await page.waitForFunction(() => {
-    const player = document.querySelector('[data-video-stage] video') || document.querySelector('[data-video-media] video');
+    const player = document.querySelector('[data-video-stage] > video') || document.querySelector('[data-video-media] .camera-frame > video');
     if (!player || player.paused || !player.videoWidth) return false;
     const frames = player.getVideoPlaybackQuality().totalVideoFrames;
     const last = player.lastTestFrame;
@@ -244,7 +244,7 @@ async function verify(page, fill) {
       Math.abs(r.width - (fill ? a.width : Math.min(a.width, a.height * ratio))) <= 1 &&
       Math.abs(r.height - (fill ? a.height : Math.min(a.height, a.width / ratio))) <= 1 &&
       getComputedStyle(video).objectFit === (fill ? 'cover' : 'contain') &&
-      [...stage.closest('dialog').querySelectorAll('button,input')].every(control => {
+      [...stage.closest('dialog').querySelectorAll('.lesson-video-bar button,input')].every(control => {
         const b = control.getBoundingClientRect();
         return b.width >= 44 && b.height >= 44 && (b.top >= r.bottom - 1 || b.bottom <= r.top + 1) && b.bottom <= innerHeight + 1 &&
           b.left >= -1 && b.right <= innerWidth + 1 && control.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
@@ -275,7 +275,7 @@ export async function checkEdgeCall({ base, browser, out, instrument }) {
     await student.keyboard.press('Escape');
     await expect(student.locator('[data-video-stage]')).toBeVisible();
     await Promise.all(pages.map(page => checkMedia(page)));
-    await Promise.all(pages.map(p => p.evaluate(() => { window.firstConnection = window.connection; window.firstPlayer = document.querySelector('[data-video-media] video'); })));
+    await Promise.all(pages.map(p => p.evaluate(() => { window.firstConnection = window.connection; window.firstPlayer = document.querySelector('[data-video-media] .camera-frame > video'); })));
     let count = 0;
     for (const [index, [w, h]] of screens.entries()) {
       const [width, height] = laptops[index % laptops.length];
@@ -284,11 +284,11 @@ export async function checkEdgeCall({ base, browser, out, instrument }) {
         await student.setViewportSize(portrait ? { width: w, height: h } : { width: h, height: w });
         await student.evaluate(portrait => window.rotateCamera(portrait), portrait);
         await tutor.waitForFunction(portrait => {
-          const v = document.querySelector('[data-video-stage] video');
+          const v = document.querySelector('[data-video-stage] > video');
           return Math.abs(v.videoWidth / v.videoHeight - (portrait ? 9 / 16 : 16 / 9)) < 0.02;
         }, portrait);
         for (const p of pages) {
-          assert(await p.evaluate(() => window.firstPlayer === document.querySelector('[data-video-media] video') &&
+          assert(await p.evaluate(() => window.firstPlayer === document.querySelector('[data-video-media] .camera-frame > video') &&
             !window.firstPlayer.paused && !window.firstPlayer.muted), 'Original player must keep playing across rotations');
         }
         const fill = !portrait;
@@ -330,7 +330,7 @@ export async function checkEdgeCall({ base, browser, out, instrument }) {
     }
     for (const p of pages) {
       assert(await p.evaluate(() => window.firstConnection === window.connection &&
-        window.firstPlayer === document.querySelector('[data-video-media] video')));
+        window.firstPlayer === document.querySelector('[data-video-media] .camera-frame > video')));
     }
     await checkRecovery(tutor, student);
     return { teacher: browser.version(), studentEdge: edge.version(), screens, laptops, orientations: count, sound, seconds, samples, cycles: 10, recovery: true };

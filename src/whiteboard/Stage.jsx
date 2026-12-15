@@ -932,7 +932,7 @@ export default function Stage({
         onClear={dismissSelection}
       />}
       </div>
-      <div data-board-footer className={`relative z-50 flex h-11 shrink-0 items-center justify-between border-t border-slate-200/70 bg-slate-50 ${focusControl ? 'student-board-footer' : 'gap-1 px-1'}`}>
+      <div data-board-footer className={`relative z-50 flex h-11 shrink-0 items-center justify-between border-t border-slate-200/70 bg-slate-50 ${focusControl ? 'student-board-footer' : 'teacher-board-footer gap-1 px-1'}`}>
         <div className='flex min-w-0 items-center gap-1'>
           {pageControls}
           {pieceActions && <PictureLayers
