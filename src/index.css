@@ -21,6 +21,29 @@ body {
   }
 }
 
+/* A separate gutter keeps the resize target clear of the board and call. */
+.teacher-sidebar {
+  --grip-width: 24px;
+  margin-left: calc(var(--grip-width) - 16px);
+}
+.teacher-sidebar .sidebar-grip {
+  width: var(--grip-width);
+  left: calc(-1 * var(--grip-width));
+}
+@media (any-pointer: coarse) {
+  .teacher-sidebar { --grip-width: 44px; }
+}
+.teacher-sidebar [data-video-state] { container: video-panel / inline-size; }
+@container video-panel (max-width: 248px) {
+  .video-start-icon { display: none; }
+}
+.teacher-sidebar [data-video-media].camera-frame:not(.fixed) {
+  max-height: min(28dvh, 17rem);
+}
+.teacher-sidebar [aria-label="Letter choices"] {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+
 /* The board can be narrower than the screen when the tools are alongside it.
    Keep the action names and 44px touch targets as the footer gets smaller. */
 .student-board-footer {

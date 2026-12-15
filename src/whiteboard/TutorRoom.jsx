@@ -4,7 +4,7 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Crosshair, Eraser, Eye, EyeOff, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { BookOpen, Crosshair, Eraser, Eye, EyeOff, FileText, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
 import BridgeBoard from '../bridge/BridgeBoard.jsx';
 import TutorGamesPanel from './TutorGamesPanel.jsx';
 import MaterialsWorkspace from './MaterialsWorkspace.jsx';
@@ -27,7 +27,7 @@ import { isLineSize } from '../../shared/lines.js';
 import TileBar from './TileBar.jsx';
 import PicturesPanel, { PictureDrawer } from './PicturesPanel.jsx';
 import { newPictureId, pictureUrl } from './pictures.js';
-import { cleanPictureLibraryView, loadPictureLibraryView, savePictureLibraryView } from './pictureLibraryView.js';
+import { cleanPictureLibraryView, emptyPictureLibraryView, loadPictureLibraryView, savePictureLibraryView } from './pictureLibraryView.js';
 import { LessonGate } from '../account/TeachGate.jsx';
 import { useVideoCall } from './useVideoCall.js';
 import { PopupVideo } from './VideoPanel.jsx';
@@ -136,7 +136,19 @@ export default function TutorRoom() {
   const myView = useRef(null);
   const stageApi = useRef(null);
   const barApi = useRef(null); // the phone alphabet bar, for hands dragged between it and the board
-  const [browsing, setBrowsing] = useState(false); // the picture library slide-out
+  const [browsing, setBrowsing] = useState(null); // picture or worksheet
+  const [worksheetView, setWorksheetView] = useState(emptyPictureLibraryView);
+  const [recent, setRecent] = useState([]);
+  const worksheets = browsing === 'worksheet';
+  const rememberMaterial = id => {
+    if (id) setRecent(previous => [id, ...previous.filter(item => item !== id)].slice(0, 32));
+  };
+  const browse = material => {
+    clearPreparedMaterial();
+    setPictureOpenRequest(null);
+    setPicturePreviewOpen(false);
+    setBrowsing(material);
+  };
   const [picturePreviewOpen, setPicturePreviewOpen] = useState(false);
   const [pictureOpenRequest, setPictureOpenRequest] = useState(null);
   const [preparedMaterial, setPreparedMaterial] = useState(null);
@@ -151,14 +163,16 @@ export default function TutorRoom() {
     // The footer launcher returns after the docked guide releases its space.
     if (!guideTrigger.current) requestAnimationFrame(() => plansTrigger.current?.focus({ preventScroll: true }));
   };
-  const openPicture = (request) => { clearPreparedMaterial(); setPictureOpenRequest({ ...request, n: Date.now() }); setBrowsing(true); };
+  const openPicture = (request) => { clearPreparedMaterial(); setPictureOpenRequest({ ...request, n: Date.now() }); setBrowsing(wb.pictures.find(p => p.id === request.id)?.material === 'worksheet' ? 'worksheet' : 'picture'); };
   const [pictureLibraryView, setPictureLibraryView] = useState(loadPictureLibraryView);
   const updatePictureLibraryView = useCallback((patch) => setPictureLibraryView((current) => {
     const next = cleanPictureLibraryView({ ...current, ...patch });
     return Object.keys(next).every((key) => next[key] === current[key]) ? current : next;
   }), []);
   useEffect(() => { savePictureLibraryView(pictureLibraryView); }, [pictureLibraryView]);
-  const closePictureLibrary = () => { clearPreparedMaterial(); setBrowsing(false); setPicturePreviewOpen(false); setPictureOpenRequest(null); };
+  const catalog = worksheets ? worksheetView : pictureLibraryView;
+  const updateCatalog = worksheets ? patch => setWorksheetView(current => cleanPictureLibraryView({ ...current, ...patch })) : updatePictureLibraryView;
+  const closePictureLibrary = () => { clearPreparedMaterial(); setBrowsing(null); setPicturePreviewOpen(false); setPictureOpenRequest(null); };
   const [studentBrowse, setStudentBrowse] = useState({ open: false, pic: null }); // where the student is browsing
   const [guidePic, setGuidePic] = useState(null); // the picture this tutor is pointing at
   // The picture library, which this tutor's live room can draw from.
@@ -240,7 +254,7 @@ export default function TutorRoom() {
           stageApi.current?.cancelInteractions('authority');
           setSelectedTileId(null); setStudentMarker(null); setMyMarker(null);
           setStudentView(null); myView.current = null;
-          setGuidePic(null); setPictureOpenRequest(null); setPicturePreviewOpen(false); setBrowsing(false);
+          setGuidePic(null); setPictureOpenRequest(null); setPicturePreviewOpen(false); setBrowsing(null);
           clearPreparedMaterial();
           setTool('none');
         }
@@ -350,7 +364,7 @@ export default function TutorRoom() {
     if (ticket !== materialRequest.current || !materialDestinationCurrent(destination)) throw new Error('The board changed. Choose the material again.');
     const prepared = { ...destination, id: source.id, w: asset.w, h: asset.h, src: source.src, blob: source.blob, parts: source.parts, selectionParts: source.selectionParts, title: 'Lesson material' };
     preparedMaterialRef.current = prepared;
-    setPreparedMaterial(prepared); setPictureOpenRequest(null); setPicturePreviewOpen(true); setBrowsing(true);
+    setPreparedMaterial(prepared); setPictureOpenRequest(null); setPicturePreviewOpen(true); setBrowsing('picture');
   };
   const addPreparedSource = async (source) => {
     if (preparedMaterialRef.current !== source || !materialDestinationCurrent(source)) return { error: 'The board changed. Choose the material again.' };
@@ -511,7 +525,6 @@ export default function TutorRoom() {
     onAddFile: (file, options) => wb.addPicture(file, status === 'open' ? confirmedRoom : null, options),
     onAddPreparedPicture: (image, options) => wb.addPreparedPicture(image, status === 'open' ? confirmedRoom : null, options),
     pdfWriteContext: status === 'open' && confirmedRoom ? wb.pictureWriteContext : null,
-    onClear: wb.clearPictures,
     library,
     libraryState,
     onRetryLibrary: retryLibrary,
@@ -531,6 +544,16 @@ export default function TutorRoom() {
     },
     peerPic: studentHere && studentBrowse.open ? studentBrowse.pic : null,
   };
+  const libraryTab = (material, label) => ({
+    id: material + 's', label, browse: () => browse(material),
+    actions: <SessionImageActions popupVideo={popupVideo} key={`${wb.pageId}:${wb.pageEpoch}:${material}`}
+      count={wb.pictures.length} onClear={wb.clearPictures} label={material === 'worksheet' ? 'Worksheet options' : 'Picture options'}
+      disabled={!pictureProps.uploadsReady} />,
+    content: () => <PicturesPanel {...pictureProps} embedded material={material} recent={recent}
+      browseOnly={Boolean(browsing) || gamesOpen || lessonOpen} onViewPicture={openPicture}
+      onShow={() => layout.current?.show('materials')}
+      onPlaced={({ id }) => { rememberMaterial(id); layout.current?.closeSheet(); }} />,
+  });
   const studentPicTitle = wb.pictures.find((p) => p.id === studentBrowse.pic)?.title;
   const studentBrowsing = studentHere && studentBrowse.open;
   const browseText = studentPicTitle ? `Your student is looking at ${studentPicTitle}.` : 'Your student opened the picture library.';
@@ -543,9 +566,9 @@ export default function TutorRoom() {
       aria-label='Picture library'
       title='Open picture library'
       aria-haspopup='dialog'
-      aria-expanded={browsing}
+      aria-expanded={browsing === 'picture'}
       aria-controls='tutor-picture-library'
-      onClick={() => { clearPreparedMaterial(); setPictureOpenRequest(null); setBrowsing(true); }}
+      onClick={() => browse('picture')}
       className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-sm font-bold text-violet-800 hover:border-violet-400 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${compact ? 'gap-1.5 px-2' : 'gap-2 px-3'}`}
     >
       <LayoutGrid className='h-5 w-5' aria-hidden='true' />
@@ -597,7 +620,7 @@ export default function TutorRoom() {
             {room.code && <span className={lessonRunner.lesson ? 'max-[359px]:hidden' : ''}><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span>}
           </div>
           <span className={lessonRunner.lesson ? 'max-md:sr-only' : 'contents'}>{pill}</span>
-          {pictureLibraryShortcut(true)}
+          {(!activePanel || gamesOpen || lessonOpen) && pictureLibraryShortcut(true)}
           {guideShortcut()}
         </TopBar>
         {joinHelp.hintVisible && <StudentJoinHint code={room.code} site={window.location.host} onDismiss={joinHelp.dismissHint} />}
@@ -694,8 +717,8 @@ export default function TutorRoom() {
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
         content: <MaterialsWorkspace shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
           { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || !wb.pageReady || wb.pagePending || Boolean(bridge.game) || phoneme.active} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!bridge.game && !phoneme.active ? () => stageApi.current?.showSoundBoxes() : null} /> },
-          { id: 'pictures', label: 'Pictures', actions: <SessionImageActions popupVideo={popupVideo} key={`${wb.pageId}:${wb.pageEpoch}:pictures`} count={wb.pictures.length} onClear={wb.clearPictures} label='Picture options' disabled={!pictureProps.uploadsReady} />, content: (query) => <PicturesPanel {...pictureProps} embedded searchQuery={query} showLibrary onViewPicture={openPicture} onBrowse={() => setBrowsing(true)} onShow={() => layout.current?.show('materials')} onPlaced={(options) => { if (!options?.keepOpen) layout.current?.closeSheet(); }} /> },
-          { id: 'worksheets', label: 'Worksheets', actions: <SessionImageActions popupVideo={popupVideo} key={`${wb.pageId}:${wb.pageEpoch}:worksheets`} count={wb.pictures.length} onClear={wb.clearPictures} label='Worksheet options' disabled={!pictureProps.uploadsReady} />, content: (query) => <PicturesPanel {...pictureProps} embedded material='worksheet' searchQuery={query} onViewPicture={openPicture} onShow={() => layout.current?.show('materials')} onPlaced={(options) => { if (!options?.keepOpen) layout.current?.closeSheet(); }} /> },
+          libraryTab('picture', 'Pictures'),
+          libraryTab('worksheet', 'Worksheets'),
         ]} lesson={{ trigger: plansTrigger, open: false, onOpen: () => setLessonOpen(true), title: lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans', detail: lessonRunner.lesson ? `${lessonRunner.lesson.title}${lessonRunner.index >= 0 ? ` · ${lessonRunner.index + 1}/${lessonRunner.lesson.activities.length}` : ''}` : null, content: null }} activity={{
           open: gamesOpen,
           onOpen: () => setGamesOpen(true),
@@ -711,7 +734,11 @@ export default function TutorRoom() {
     <TutorGuide popupVideo={popupVideo} title={lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans'} open={lessonOpen} onClose={closeGuide} returnFocusRef={guideTrigger} actions={room.code && lessonRunner.lesson ? <span className='min-[360px]:hidden'><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span> : null}>
       <LessonPanel runner={lessonRunner} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={openLessonMaterial} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || Boolean(bridge.game) || phoneme.active} />
     </TutorGuide>
-    <PictureDrawer fromLeft popupVideo={popupVideo} id='tutor-picture-library' title={preparedMaterial ? 'Choose teaching pieces' : 'Picture library'} open={browsing} onClose={closePictureLibrary} previewOpen={picturePreviewOpen} catalogReady={libraryState.status === 'ready'} catalogScrollTop={pictureLibraryView.scrollTop} onCatalogScroll={(scrollTop) => updatePictureLibraryView({ scrollTop })}>
+    <PictureDrawer fromLeft popupVideo={popupVideo} id="tutor-picture-library" icon={worksheets ? FileText : LayoutGrid}
+      title={preparedMaterial ? 'Choose teaching pieces' : worksheets ? 'Worksheet library' : 'Picture library'}
+      open={Boolean(browsing)} onClose={closePictureLibrary} previewOpen={picturePreviewOpen}
+      catalogReady={worksheets || libraryState.status === 'ready'} catalogScrollTop={catalog.scrollTop}
+      onCatalogScroll={scrollTop => updateCatalog({ scrollTop })}>
       <PicturesPanel
         {...pictureProps}
         openPictureRequest={pictureOpenRequest}
@@ -723,13 +750,20 @@ export default function TutorRoom() {
         onCropPiece={wb.pieceActions.crop}
         onCancelCrop={() => setPictureOpenRequest(null)}
         layout='drawer'
-        browseOnly
-        catalogView={pictureLibraryView}
-        onCatalogViewChange={updatePictureLibraryView}
+        material={worksheets ? 'worksheet' : 'picture'}
+        browseOnly={Boolean(preparedMaterial)}
+        catalogView={catalog}
+        onCatalogViewChange={updateCatalog}
         onViewerChange={setPicturePreviewOpen}
         showLibrary
-        notice={studentBrowsing ? { text: browseText, tone: 'violet' } : { text: 'Add a library card to the board, or open a session picture to show your student.', tone: 'sky' }}
-        onPlaced={(options) => { if (!options?.keepOpen) closePictureLibrary(); }}
+        notice={studentBrowsing ? { text: browseText, tone: 'violet' } : null}
+        onPlaced={({ keepOpen, id }) => {
+          if (!preparedMaterial) rememberMaterial(id);
+          if (!keepOpen) {
+            closePictureLibrary();
+            layout.current?.closeSheet();
+          }
+        }}
       />
     </PictureDrawer>
     </>

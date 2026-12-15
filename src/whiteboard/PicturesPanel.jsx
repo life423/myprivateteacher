@@ -3,7 +3,6 @@ import { ArrowLeft, BoxSelect, Check, ChevronDown, Eye, Gift, LayoutGrid, Plus, 
 import { mergePictureRegions, regionAt } from './regions.js';
 import { pictureRegions } from './pictures.js';
 import PdfWorksheetImport from './PdfWorksheetImport.jsx';
-import SessionImageActions from './SessionImageActions.jsx';
 import { isFacePiece, MAX_PICTURES, nativePieceMetrics, pieceSize, startingWidth } from '../../shared/pieces.js';
 import { TILE_HEIGHT, tileWidth } from '../../shared/tiles.js';
 import Tile from './Tile.jsx';
@@ -156,7 +155,6 @@ export default function PicturesPanel({
   onGuide, // tutor: show a picture on the student's screen, or stop (null)
   onOpenChange, // told which picture is open (or null)
   notice = null, // a line at the top: { text, tone: 'violet' | 'sky', action?: { label, onClick } }
-  onClear,
   onPlace,
   onPlaced,
   onOffer,
@@ -168,6 +166,7 @@ export default function PicturesPanel({
   material = 'picture',
   searchQuery,
   embedded = false,
+  recent = null, // teacher sidebar, ordered by use on this device
   openPictureRequest,
   onViewPicture,
   onCropPiece,
@@ -240,7 +239,7 @@ export default function PicturesPanel({
   const worksheet = material === 'worksheet';
   const panelTitle = worksheet ? 'Worksheets' : 'Pictures';
   const visiblePictures = student ? pictures.filter(picture => picture.material !== 'lesson-source') : pictures;
-  const scopedPictures = layout === 'drawer' && searchQuery === undefined ? visiblePictures : matchingMaterials(visiblePictures, material, searchQuery || '');
+  const scopedPictures = student && layout === 'drawer' && searchQuery === undefined ? visiblePictures : matchingMaterials(visiblePictures, material, recent ? '' : catalogQuery);
   const catalogVisible = canAdd && showLibrary && !worksheet;
   const catalogReady = libraryState.status === 'ready';
   const catalogIds = useMemo(() => new Set(library.map((item) => item.id)), [library]);
@@ -369,7 +368,7 @@ export default function PicturesPanel({
     stageApi?.current?.reportPlacement?.(status);
     setPlacedNote({ id: picture.id, text: `${title} added to the board. Drag to move it; drag the corner or use Size to resize.` });
     backToCatalog();
-    onPlaced?.({ keepOpen });
+    onPlaced?.({ keepOpen, id: picture.id });
     return true;
   };
 
@@ -390,7 +389,7 @@ export default function PicturesPanel({
       if (result?.error) setNote(result.error);
       else if (result?.id) {
         const picture = { ...pictures.find((p) => p.id === result.id), ...result };
-        if (!placePicture(picture)) {
+        if (!placePicture(picture, picture.title, { keepOpen: view.keepOpen })) {
           setOpenId(result.id);
           setNote('Picture uploaded. Add it to the board below, or choose a part.');
         }
@@ -476,7 +475,7 @@ export default function PicturesPanel({
 
   // Pasting an image anywhere on the page adds it (tutor only).
   useEffect(() => {
-    if (!canAdd || !uploadsReady || browseOnly || pdfFile) return undefined;
+    if (!canAdd || !uploadsReady || browseOnly || pdfFile || pic) return undefined;
     const onPaste = (event) => {
       const file = [...(event.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
       if (!file) return;
@@ -543,7 +542,7 @@ export default function PicturesPanel({
         : 'Added to the board. Drag to move it; drag the corner or use Size to resize.');
       if (preparedPicture) setSelection(null);
       else backToCatalog();
-      onPlaced?.({ keepOpen: Boolean(preparedPicture || options.keepOpen) });
+      onPlaced?.({ keepOpen: Boolean(preparedPicture || options.keepOpen), id: picture.id });
       if (student) setSelection(null);
       return true;
     } catch (error) {
@@ -689,7 +688,7 @@ export default function PicturesPanel({
           className='flex min-h-11 items-center gap-1 self-start rounded-lg px-2 text-sm font-semibold text-violet-700 hover:bg-violet-50'
         >
           <ArrowLeft className='h-4 w-4' aria-hidden='true' />
-          {preparedPicture ? 'Back to tutor guide' : 'All pictures'}
+          {preparedPicture ? 'Back to tutor guide' : worksheet ? 'All worksheets' : 'All pictures'}
         </button>
         {student && guidePic && guidePic !== pic.id && (
           <div role='status' className='flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800'>
@@ -828,6 +827,34 @@ export default function PicturesPanel({
     );
   }
 
+  if (recent) {
+    const order = id => recent.includes(id) ? recent.indexOf(id) : recent.length;
+    const items = [...scopedPictures].reverse().sort((a, b) => order(a.id) - order(b.id)).slice(0, 8);
+    return <>
+      {note && <p role="status" className="mb-2 text-sm text-amber-800">{note}</p>}
+      {placedNote && <p role="status" className="sr-only">{placedNote.text}</p>}
+      {items.length ? <ul aria-label={`Recent ${panelTitle.toLowerCase()}`} className="grid grid-cols-[repeat(auto-fill,minmax(min(6rem,100%),1fr))] gap-2">
+        {items.map(item => {
+          const crop = libraryFaceCrop(item);
+          const name = item.title || (worksheet ? 'Worksheet' : 'Picture');
+          return <li key={item.id} className={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-white ${guidePic === item.id ? 'border-sky-500' : 'border-slate-200'}`}>
+            <button type="button" aria-label={`Choose a part of ${name}`} title={name} onClick={() => onViewPicture({ id: item.id })}
+              className="hover:bg-slate-50 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
+              <img src={srcFor(item.id)} alt="" loading="lazy" className="aspect-square w-full object-contain p-1" />
+              <span className="block truncate px-2 pb-2 text-left text-xs font-bold text-slate-800">{name}</span>
+            </button>
+            <button type="button" aria-label={crop ? `Add face from ${name}` : `Add ${name} to board`}
+              onClick={() => { setNote(null); placePicture(item, name, { crop }); }}
+              className="flex min-h-11 items-center justify-center gap-1 border-t border-violet-100 bg-violet-50 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
+              <Plus size={14} aria-hidden="true" />{crop ? 'Add face' : 'Add'}
+            </button>
+            {guidePic === item.id && <button type="button" onClick={() => onGuide(null)} className="min-h-11 bg-sky-50 text-xs font-bold text-sky-800">Stop showing</button>}
+          </li>;
+        })}
+      </ul> : <p className="text-sm leading-relaxed text-slate-600">{panelTitle} you add to this page will appear here.</p>}
+    </>;
+  }
+
   return (
     <section aria-label={panelTitle} data-library-view='catalog' aria-busy={busy || (catalogVisible && libraryState.status === 'loading')} className={embedded ? 'flex flex-col gap-3' : card}>
       {pdfFile && worksheet && canAdd && !browseOnly && <PdfWorksheetImport popupVideo={popupVideo} file={pdfFile} uploadCount={uploads} writeContext={pdfWriteContext} returnFocusRef={uploadTrigger} onClose={() => setPdfFile(null)} onImportPage={async (prepared, options) => {
@@ -840,48 +867,31 @@ export default function PicturesPanel({
         return result;
       }} />}
 
-      <div className={`flex items-center justify-between ${browseOnly ? 'hidden' : ''}`}>
-        <h2 className='text-sm font-bold text-slate-700'>{panelTitle}</h2>
-        {!student && <div className='flex items-center gap-2'>
-          <span className='text-xs font-semibold text-slate-500'>
-            {uploads}/{MAX_PICTURES} uploads
-          </span>
-          {!embedded && !browseOnly && <SessionImageActions count={pictures.length} onClear={onClear} label={worksheet ? 'Worksheet options' : 'Picture options'} disabled={busy || !uploadsReady} />}
-        </div>}
-      </div>
-      {!student && !worksheet && layout === 'side' && onBrowse && (
-        <button type='button' onClick={onBrowse} className={secondary}>
-          <LayoutGrid className='h-4 w-4' aria-hidden='true' />
-          Open picture library
-        </button>
-      )}
-      {canAdd && !browseOnly && (
-        <>
-          <button
-            ref={uploadTrigger}
-            type='button'
-            disabled={busy || !uploadsReady || uploads >= MAX_PICTURES}
-            onClick={() => fileRef.current?.click()}
-            className={primary}
-          >
-            <Plus className='h-4 w-4' aria-hidden='true' />
-            {busy ? 'Adding…' : worksheet ? 'Upload worksheet' : 'Upload picture'}
+      {canAdd && !browseOnly && <>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {worksheet && <input type="search" aria-label="Search worksheets" placeholder="Search worksheets" autoComplete="off"
+            value={catalogQuery} onChange={event => setCatalogQuery(event.target.value)}
+            className="min-h-11 min-w-0 flex-1 basis-44 rounded-xl border border-slate-300 px-3 text-sm focus-visible:outline-violet-600" />}
+          <button ref={uploadTrigger} type="button" aria-label={worksheet ? 'Upload worksheet' : 'Upload picture'} disabled={busy || !uploadsReady || uploads >= MAX_PICTURES}
+            onClick={() => fileRef.current?.click()} className={primary}>
+            <Plus size={16} aria-hidden="true" />
+            {busy ? 'Adding…' : <span>Upload<span className="max-[399px]:sr-only">{worksheet ? ' worksheet' : ' picture'}</span></span>}
           </button>
-          <input
-            ref={fileRef}
-            type='file'
-            accept={worksheet ? 'application/pdf,.pdf,image/*' : 'image/*'}
-            className='hidden'
-            onChange={(event) => {
+          <input ref={fileRef} type="file" accept={worksheet ? 'application/pdf,.pdf,image/*' : 'image/*'} className="hidden"
+            onChange={event => {
               const file = event.target.files?.[0];
               event.target.value = '';
               addFile(file);
-            }}
-          />
-          <p className='-mt-1 text-xs leading-relaxed text-slate-500'>{worksheet ? 'Choose a PDF to select its pages, or upload a worksheet image. Selected pages stay for this session.' : 'Upload or paste to add straight to the board. Choose a part afterwards if you need it. Pictures stay for this session only.'}</p>
-          {!uploadsReady && <p role='status' className='text-xs font-semibold text-slate-600'>Reconnect to your lesson to upload {worksheet ? 'worksheets' : 'pictures'}.</p>}
-        </>
-      )}
+            }} />
+          {uploads > 0 && <span className="text-xs font-semibold text-slate-600">{uploads}/{MAX_PICTURES}<span className="max-sm:sr-only"> uploads</span></span>}
+          <label className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+            <input type="checkbox" checked={view.keepOpen} onChange={event => updateView({ keepOpen: event.target.checked })} className="h-4 w-4 accent-violet-600" />
+            <span>Keep<span className="max-sm:sr-only"> library</span> open</span>
+          </label>
+        </div>
+        <p className="text-xs leading-relaxed text-slate-600">{worksheet ? 'Add PDF pages or an image to the board for this session.' : 'Upload or paste to add to the board for this session.'}</p>
+        {!uploadsReady && <p role="status" className="text-xs font-semibold text-slate-600">Reconnect to your lesson to upload {worksheet ? 'worksheets' : 'pictures'}.</p>}
+      </>}
       {placedNote && !catalogVisible && (
         <div role='status' className='rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900'>
           <p className='flex items-start gap-2'><Check className='mt-0.5 h-4 w-4 shrink-0' aria-hidden='true' />{placedNote.text}</p>
@@ -906,35 +916,19 @@ export default function PicturesPanel({
               <button type='button' onClick={onRetryLibrary} className='mt-2 inline-flex min-h-11 items-center rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-bold hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700'>Retry picture library</button>
             </div>
           )}
-          {!embedded && <><div className='flex items-center justify-between gap-2'>
-            <h3 className='text-xs font-bold uppercase tracking-wide text-slate-500'>Library</h3>
-            {onGiveAll && (
-              <button
-                type='button'
-                disabled={busy || !catalogReady || !filteredLibrary.length || filteredLibrary.every(inSession)}
-                onClick={giveAll}
-                className='inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'
-              >
-                <Gift className='h-3.5 w-3.5' aria-hidden='true' />
-                {busy ? 'Adding…' : `Give all ${filteredLibrary.length} to student`}
-              </button>
-            )}
-          </div>
-          <div className='flex flex-wrap items-center justify-between gap-x-3'><label className='inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700'><input type='checkbox' checked={view.keepOpen} onChange={(event) => updateView({ keepOpen: event.target.checked })} className='h-4 w-4 accent-violet-600' />Keep library open</label><span className='text-[11px] text-slate-500'>Ctrl/⌘-click keeps it open</span></div>
-          </>}
           {searchQuery === undefined && <div data-catalog-filters className='min-w-0'>
             <div className='flex min-h-11 flex-wrap items-center gap-1.5'>
               <input ref={catalogSearch} type='search' aria-label='Search picture library'
-                placeholder='Search sound or name' value={catalogQuery}
+                placeholder='Search pictures' value={catalogQuery}
                 onChange={(event) => { setCatalogQuery(event.target.value); setLibraryNote(null); }}
                 autoComplete='off' spellCheck={false}
-                className='min-h-11 min-w-0 flex-auto basis-44 rounded-xl border border-slate-300 px-3 text-sm text-slate-800 focus-visible:outline-violet-500' />
+                className='min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm text-slate-800 focus-visible:outline-violet-500' />
               <button ref={filtersTrigger} type='button' onClick={toggleFilters} aria-expanded={filtersOpen} aria-controls={filtersId}
                 className={`inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${filtersActive ? 'border-violet-200 bg-violet-50 text-violet-800' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
-                <span className='truncate'>{activeCollection ? collectionLabel(activeCollection) : 'Collection'}</span>
+                <span className='truncate'>{activeCollection ? collectionLabel(activeCollection) : 'Filter & share'}</span>
                 <ChevronDown className={`h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 ${filtersOpen ? 'rotate-180' : ''}`} aria-hidden='true' />
               </button>
-              {catalogReady && <p role='status' aria-label={`${filteredLibrary.length} of ${library.length} cards`} className='ml-auto shrink-0 text-[11px] text-slate-500'>{filtersActive ? `${filteredLibrary.length}/${library.length}` : library.length} cards</p>}
+              {catalogReady && <p role='status' aria-label={`${filteredLibrary.length} of ${library.length} cards`} className='ml-auto shrink-0 text-xs text-slate-600 max-sm:sr-only'>{filtersActive ? `${filteredLibrary.length}/${library.length}` : library.length} cards</p>}
               {filtersActive && <button type='button' onClick={clearFilters} aria-label='Clear filters' title='Clear filters' className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'><X className='h-4 w-4' aria-hidden='true' /></button>}
             </div>
             <div id={filtersId} aria-hidden={!filtersOpen} inert={filtersOpen ? undefined : ''} className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${filtersOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
@@ -952,6 +946,17 @@ export default function PicturesPanel({
                     {collections.map((name) => <option key={name} value={name}>{collectionLabel(name)}</option>)}
                   </select>
                 </label>
+                {onGiveAll && (
+                  <button
+                    type='button'
+                    disabled={busy || !catalogReady || !filteredLibrary.length || filteredLibrary.every(inSession)}
+                    onClick={giveAll}
+                    className='inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'
+                  >
+                    <Gift className='h-3.5 w-3.5' aria-hidden='true' />
+                    {busy ? 'Adding…' : `Give all ${filteredLibrary.length} to student`}
+                  </button>
+                )}
                 </div>
               </div>
             </div>
@@ -961,7 +966,7 @@ export default function PicturesPanel({
               {libraryNote}
             </p>
           )}
-          <ul aria-label='Library cards' className={embedded ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-1 gap-3 min-[350px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4'}>
+          <ul aria-label='Library cards' className='grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4'>
             {filteredLibrary.map((item) => {
               const existing = pictures.find((picture) => picture.library === item.id);
               const showing = existing?.id === guidePic;
@@ -969,11 +974,11 @@ export default function PicturesPanel({
                 <li key={item.id} data-library-card={item.id} className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white ${showing ? 'border-sky-400' : existing?.id === peerPic ? 'border-violet-400 ring-2 ring-violet-200' : 'border-slate-200'}`}>
                   <LibraryPhoto card={item} loadImage={loadLibraryImage} disabled={!catalogReady} onOpen={() => viewCard(item)} />
                   <h3 className='border-t border-slate-100 px-2 py-1 text-[13px] font-bold leading-snug text-slate-800'>{item.title}</h3>
-                  <div data-card-actions className='mt-auto grid grid-cols-2 border-t border-slate-100'>
+                  <div data-card-actions className='mt-auto grid grid-cols-1 border-t border-slate-100 min-[420px]:grid-cols-2'>
                     <button type='button' disabled={pendingCards.has(item.id) || !catalogReady} aria-label={`${libraryFaceCrop(item) ? 'Add face from' : 'Add'} ${item.title}`} onPointerDown={facePointerDown} onClick={(event) => activateFace(item, event)} onContextMenu={(event) => activateFace(item, event)} className='flex min-h-11 min-w-0 items-center justify-center gap-1 bg-violet-600 px-1.5 py-2 text-[11px] font-bold text-white hover:bg-violet-700 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-300'>
                       <Plus className='h-3 w-3 shrink-0' aria-hidden='true' /> {pendingCards.has(item.id) ? 'Adding…' : libraryFaceCrop(item) ? 'Add face' : 'Add'}
                     </button>
-                    <button type='button' disabled={!catalogReady} aria-label={`View ${item.title}`} onClick={() => viewCard(item)} className='flex min-h-11 min-w-0 items-center justify-center border-l border-slate-200 px-1.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'>View card</button>
+                    <button type='button' disabled={!catalogReady} aria-label={`View ${item.title}`} onClick={() => viewCard(item)} className='hidden min-h-11 min-w-0 items-center justify-center border-l border-slate-200 min-[420px]:flex px-1.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'>View card</button>
                   </div>
                 </li>
               );
@@ -1010,7 +1015,7 @@ export default function PicturesPanel({
       )}
       {sessionPictures.length === 0 ? (catalogVisible ? null : (
         <p className='text-sm text-slate-500'>
-          {searchQuery ? 'No materials match your search.' : worksheet ? (student ? 'Your tutor hasn’t added any worksheets yet.' : 'Upload a worksheet image to view it, add it to the board, or choose a part with Magic Select.') : student ? 'Your tutor hasn’t added any pictures yet.' : 'Pick a library picture or upload your own. It appears on the board, ready to move and resize.'}
+          {catalogQuery ? 'No materials match your search.' : worksheet ? (student ? 'Your tutor hasn’t added any worksheets yet.' : 'Choose a page to add the whole worksheet or select a part with Magic Select.') : student ? 'Your tutor hasn’t added any pictures yet.' : 'Pick a library picture or upload your own. It appears on the board, ready to move and resize.'}
         </p>
       )) : (
         <ul aria-label='Session pictures' className={layout === 'drawer' ? 'grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3' : embedded ? 'flex flex-col gap-2' : '-mx-1 flex max-h-[45vh] flex-col gap-2 overflow-y-auto px-1'}>
@@ -1067,7 +1072,7 @@ export default function PicturesPanel({
                   aria-label={`Add ${p.title || `picture ${i + 1}`} to board`}
                   onClick={() => {
                     setNote(null);
-                    placePicture(p, p.title || `Picture ${i + 1}`);
+                    placePicture(p, p.title || `Picture ${i + 1}`, { keepOpen: view.keepOpen });
                   }}
                   className='flex min-h-11 items-center justify-center gap-2 border-t border-violet-100 bg-violet-50 px-3 py-2 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'
                 >
@@ -1148,6 +1153,8 @@ export function PictureDrawer({ id, open, onClose, fromLeft = false, popupVideo,
     returnFocus.current = document.activeElement;
     closeButton.current?.focus({ preventScroll: true });
     const onKey = (event) => {
+      const owner = event.target.closest?.('dialog, [role="dialog"]');
+      if (event.defaultPrevented || (owner && owner !== dialog.current)) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         closeRef.current();
@@ -1181,12 +1188,12 @@ export function PictureDrawer({ id, open, onClose, fromLeft = false, popupVideo,
           open ? 'translate-x-0' : fromLeft ? '-translate-x-full' : 'translate-x-full'
         }`}
       >
-        <header className='picture-library-header flex shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-5 py-4'>
+        <header className='picture-library-header flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:gap-3 sm:px-5 sm:py-4'>
           {open && popupVideo}
           <span className={popupVideo ? 'hidden' : 'flex h-10 w-10 items-center justify-center rounded-xl bg-violet-600 text-white'}>
             <Icon className='h-5 w-5' aria-hidden='true' />
           </span>
-          <h2 className='text-lg font-extrabold text-slate-900'>{title}</h2>
+          <h2 className='min-w-0 break-words text-base font-extrabold text-slate-900 sm:text-lg'>{title}</h2>
           <button
             ref={closeButton}
             type='button'
@@ -1197,7 +1204,7 @@ export function PictureDrawer({ id, open, onClose, fromLeft = false, popupVideo,
             Close
           </button>
         </header>
-        <div ref={scrollArea} data-picture-library-scroll className='min-h-0 flex-1 overflow-y-auto p-4' onPointerDown={backgroundDown} onPointerMove={backgroundMove} onPointerUp={backgroundUp} onPointerCancel={() => { backgroundPress.current = null; }} onScroll={() => {
+        <div ref={scrollArea} data-picture-library-scroll className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-4' onPointerDown={backgroundDown} onPointerMove={backgroundMove} onPointerUp={backgroundUp} onPointerCancel={() => { backgroundPress.current = null; }} onScroll={() => {
           const area = scrollArea.current;
           if (backgroundPress.current && area.scrollTop !== backgroundPress.current.scroll) backgroundPress.current.cancelled = true;
           if (open && !previewOpen && !restoringScroll.current) scrollCallback.current?.(area.scrollTop);

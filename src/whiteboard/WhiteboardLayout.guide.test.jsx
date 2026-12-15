@@ -3,6 +3,7 @@ const hooks = vi.hoisted(() => ({ current: null }));
 vi.mock('react', async original => ({ ...await original(), useState: value => hooks.current.useState(value), useRef: value => hooks.current.useRef(value), useEffect: (fn, deps) => hooks.current.useEffect(fn, deps), useLayoutEffect: (fn, deps) => hooks.current.useEffect(fn, deps), useId: () => 'guide-layout' }));
 vi.mock('./VideoPanel.jsx', () => ({ default: () => null }));
 import WhiteboardLayout, { DesktopTools } from './WhiteboardLayout.jsx';
+import SidebarResize from './SidebarResize.jsx';
 import { TUTOR_GUIDE_WIDTH } from '../lessons/guideLayout.js';
 const mounted = [], listeners = new Map();
 function mount(initial) {
@@ -25,6 +26,32 @@ const props = { board, tools, panels: [{ id: 'materials', label: 'Materials', co
 beforeEach(() => { listeners.clear(); vi.stubGlobal('window', { innerWidth: 1440, innerHeight: 900, addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) }); vi.stubGlobal('requestAnimationFrame', () => 1); vi.stubGlobal('cancelAnimationFrame', vi.fn()); });
 afterEach(() => { mounted.splice(0).forEach(hook => hook.unmount()); vi.unstubAllGlobals(); });
 describe('tutor desktop guide reservation and tools', () => {
+  it('remembers the teacher width without sharing it with students or overwriting it on smaller screens', () => {
+    const storage = { getItem: vi.fn(() => '464'), setItem: vi.fn() };
+    vi.stubGlobal('localStorage', storage);
+    const student = mount({ ...props, guideOpen: undefined }).render();
+    expect(sidebar(student).props.style).toBeUndefined();
+    expect(storage.getItem).not.toHaveBeenCalled();
+    const tutor = mount(props);
+    const handle = () => find(tutor.render(), item => item.type === SidebarResize);
+    expect(handle().props.width).toBe(464);
+    window.innerWidth = 1024;
+    listeners.get('resize')();
+    expect(handle()).toBeUndefined(); // Tall tablet layout uses the bottom sheet.
+    window.innerHeight = 720;
+    listeners.get('resize')();
+    expect(handle().props.width).toBeLessThanOrEqual(1024 * 0.35);
+    window.innerWidth = 1440;
+    listeners.get('resize')();
+    expect(handle().props.width).toBe(464);
+    handle().props.change(350, false);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    handle().props.change(350);
+    expect(storage.setItem).toHaveBeenCalledWith('mpt.teacher.sidebarWidth', '350');
+    expect(sidebar(tutor.render()).props.style.width).toBe(350);
+    tutor.render({ ...props, guideOpen: true });
+    expect(handle()).toBeUndefined();
+  });
   it('replaces the sidebar space without removing its media node or remounting the board provider', () => {
     const hook = mount(props), closed = hook.render(), opened = hook.render({ ...props, guideOpen: true });
     expect(sidebar(closed).props.hidden).toBe(false); expect(sidebar(opened).props.hidden).toBe(true); expect(sidebar(opened).props.inert).toBe('');

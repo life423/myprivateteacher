@@ -43,7 +43,7 @@ async function start() {
   const bytes = readFileSync(join(root, 'src/whiteboard/fixtures/lip-biter-240.jpg'));
   const cards = Array.from({ length: 28 }, (_, index) => ({ id: `smoke-card-${index + 1}`,
     title: `Smoke card ${String(index + 1).padStart(2, '0')}`, collection: 'Smoke fixtures', w: 240, h: 240,
-    regions: [{ name: 'Photo', kind: 'photo', x: 0, y: 0, w: 240, h: 240 }] }));
+    regions: [{ id: 'mouth', name: 'Photo', kind: 'photo', x: 12, y: 48, w: 132, h: 152 }] }));
   const words = Object.fromEntries(WORD_LEVELS.map(({ level }) => [level,
     WORD_BANK.filter(item => item.level === level).map(({ word, phonemes, display }) => ({ word, phonemes, display }))]));
   const bank = { levels: WORD_LEVELS.map(item => ({ ...item, count: words[item.level].length })), words };
@@ -192,6 +192,11 @@ function assertNoSidebarOverlap(geometry) {
     assert(control.reachable, `${control.label} must receive a click at its visible center`);
     assert(control.x >= -1 && control.y >= -1 && control.x + control.width <= geometry.viewportWidth + 1 && control.y + control.height <= geometry.viewportHeight + 1, `${control.label} must fit in the viewport`);
   }
+}
+async function dismissLibrary(page) {
+  const drawer = page.locator('#tutor-picture-library');
+  await drawer.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(drawer.locator('[data-library-view]')).toHaveCount(0);
 }
 async function materials(page, tab) {
   const back = page.locator('[data-materials-workspace]').getByRole('button', { name: 'Return to materials', exact: true });
@@ -389,6 +394,28 @@ async function checkVideo(room) {
     await pause(350);
     await page.screenshot({ path: join(out, page === tutor ? 'video-desktop.png' : 'video-phone.png') });
   }
+  const handle = tutor.getByRole('separator', { name: 'Resize lesson sidebar' });
+  const studentView = async () => student.evaluate(() => ({
+    camera: document.querySelector('[data-video-media] video').getBoundingClientRect().toJSON(),
+    board: document.querySelector('[data-board-surface]').getBoundingClientRect().toJSON(),
+    view: document.querySelector('[data-board-surface] svg[role="img"]').getAttribute('viewBox'),
+  }));
+  const original = await studentView();
+  for (const key of ['End', 'Home']) {
+    await handle.press(key);
+    await pause(200);
+    await live(tutor, '[data-video-media] video');
+    await live(student, '[data-video-media] video');
+    assert.deepEqual(await studentView(), original);
+    await tutor.screenshot({ path: join(out, 'teacher-live-' + key + '.png') });
+    await materials(tutor, 'Pictures');
+    await pause(350);
+    await tutor.screenshot({ path: join(out, 'teacher-library-live-' + key + '.png') });
+    assert.deepEqual(await studentView(), original);
+    await dismissLibrary(tutor);
+    await materials(tutor, 'Letters');
+  }
+  await handle.dblclick();
   await expand(tutor).click();
   await expect(stage(student)).toHaveCount(0);
   const verify = async (page, name, fill = false) => {
@@ -553,6 +580,15 @@ async function checkVideo(room) {
 
 try {
   const base = await start();
+  const sidebarCase = 'Teacher sidebar stays private across screen sizes';
+  if (!caseFilter || sidebarCase.includes(caseFilter)) {
+    const { checkSidebar } = await import('./check-sidebar.mjs');
+    for (const mobile of [false, true]) {
+      const room = await session(base, mobile);
+      await check(room, sidebarCase, () => checkSidebar(room, { out, drag, activate, materials, sizes: lessonSizes(mobile) }));
+      await room.context.close();
+    }
+  }
   // Opt-in because the rotating student uses a separately installed Edge.
   if (caseFilter === 'Edge call') {
     const { checkEdgeCall } = await import('./edge-call.mjs');
@@ -764,11 +800,12 @@ try {
       await materials(tutor, 'Letters');
       await tutor.getByRole('searchbox', { name: 'Search letters', exact: true }).fill('sh');
       await materials(tutor, 'Pictures');
-      await tutor.getByRole('searchbox', { name: 'Search pictures', exact: true }).fill('Smoke card');
+      await tutor.getByRole('searchbox', { name: 'Search picture library', exact: true }).fill('Smoke card');
       await tutor.getByRole('list', { name: 'Library cards', exact: true }).locator('> li').first().waitFor();
       assert.equal(await tutor.getByRole('list', { name: 'Library cards', exact: true }).locator('> li').count(), 28);
       if (mobile) await settleSheet(tutor);
-      const scroll = tutor.locator('[data-materials-scroll]');
+      await pause(350);
+      const scroll = tutor.locator('#tutor-picture-library [data-picture-library-scroll]');
       if (room.cdp) {
         const bounds = await scroll.boundingBox();
         assert(bounds && bounds.height >= 80, 'Material results need a usable touch-scroll area');
@@ -784,7 +821,7 @@ try {
           await room.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - distance * step / 10, id: 1 }] });
         }
         await room.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-        await tutor.waitForFunction(() => document.querySelector('[data-materials-scroll]').scrollTop > 0);
+        await tutor.waitForFunction(() => document.querySelector('#tutor-picture-library [data-picture-library-scroll]').scrollTop > 0);
         room.materialTouchScroll = await scroll.evaluate(async element => {
           let last = element.scrollTop, stable = 0;
           for (let frame = 0; frame < 180; frame++) {
@@ -797,21 +834,25 @@ try {
       }
       await scroll.evaluate(element => { element.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true })); element.scrollTop = 420; });
       room.scrollCheckpoint = 'initial 420px scroll';
-      await tutor.waitForFunction(() => document.querySelector('[data-materials-scroll]').scrollTop >= 400);
+      await tutor.waitForFunction(() => document.querySelector('#tutor-picture-library [data-picture-library-scroll]').scrollTop >= 400);
       room.initialScrollGeometry = await scroll.evaluate(element => ({tag:element.tagName,clientHeight:element.clientHeight,scrollHeight:element.scrollHeight,scrollTop:element.scrollTop}));
       room.pictureScroll = await scroll.evaluate(element => element.scrollTop);
       room.scrollCheckpoint = 'switching away from scrolled Pictures';
+      await dismissLibrary(tutor);
       await materials(tutor, 'Worksheets');
       await tutor.getByRole('searchbox', { name: 'Search worksheets', exact: true }).fill('short a');
+      await dismissLibrary(tutor);
       await materials(tutor, 'Letters');
       assert.equal(await tutor.getByRole('searchbox', { name: 'Search letters', exact: true }).inputValue(), 'sh');
       await materials(tutor, 'Worksheets');
       assert.equal(await tutor.getByRole('searchbox', { name: 'Search worksheets', exact: true }).inputValue(), 'short a');
+      await dismissLibrary(tutor);
       await materials(tutor, 'Pictures');
-      assert.equal(await tutor.getByRole('searchbox', { name: 'Search pictures', exact: true }).inputValue(), 'Smoke card');
+      assert.equal(await tutor.getByRole('searchbox', { name: 'Search picture library', exact: true }).inputValue(), 'Smoke card');
       room.scrollCheckpoint = 'restoring after tab changes';
-      await tutor.waitForFunction(expected => Math.abs(document.querySelector('[data-materials-scroll]').scrollTop - expected) <= 1, room.pictureScroll);
+      await tutor.waitForFunction(expected => Math.abs(document.querySelector('#tutor-picture-library [data-picture-library-scroll]').scrollTop - expected) <= 1, room.pictureScroll);
       await tutor.screenshot({ path: join(out, `${mobile ? 'phone' : 'desktop'}-materials.png`) });
+      await dismissLibrary(tutor);
       return { trustedTouchScroll:room.materialTouchScroll, initialScrollGeometry:room.initialScrollGeometry, independentSearches: true, pictureScrollRestored: room.pictureScroll, localCatalogCards: 28 };
     });
     await check(room, 'Games stays inline, exposes level controls, and restores Materials', async () => {
@@ -834,11 +875,13 @@ try {
       // Returning keeps the active game running and recovers the exact browsing context.
       await activate(room, games.getByRole('button', { name: 'Return to materials', exact: true }));
       assert.equal(await tutor.getByRole('tab', { name: 'Pictures', exact: true }).getAttribute('aria-selected'), 'true');
-      assert.equal(await tutor.getByRole('searchbox', { name: 'Search pictures', exact: true }).inputValue(), 'Smoke card');
-      await tutor.waitForFunction(expected => Math.abs(document.querySelector('[data-materials-scroll]').scrollTop - expected) <= 1, room.pictureScroll);
       const reopen = tutor.getByRole('button', { name: 'Games', exact: true });
       await reopen.waitFor();
       assert.equal(await reopen.evaluate(element => document.activeElement === element), true, 'Return should restore focus to the game launcher');
+      await materials(tutor, 'Pictures');
+      assert.equal(await tutor.getByRole('searchbox', { name: 'Search picture library', exact: true }).inputValue(), 'Smoke card');
+      await expect.poll(() => tutor.locator('#tutor-picture-library [data-picture-library-scroll]').evaluate(el => el.scrollTop)).toBe(room.pictureScroll);
+      await dismissLibrary(tutor);
       await activate(room, reopen);
       await activate(room, games.getByRole('button', { name: 'Put Phoneme Pop away', exact: true }));
       await activate(room, games.getByRole('button', { name: 'Return to materials', exact: true }));
@@ -856,7 +899,8 @@ try {
       assert.equal(await draft.inputValue(), 'sh i p', 'Unsubmitted letter entry must survive the activity switch');
       assert.equal(await tutor.evaluate(() => window.smokeSent.filter(message => message.t === 'tile:add').length), before, 'Browsing Games must not submit the tile draft');
       await materials(tutor, 'Pictures');
-      await tutor.waitForFunction(expected => Math.abs(document.querySelector('[data-materials-scroll]').scrollTop - expected) <= 1, room.pictureScroll);
+      await tutor.waitForFunction(expected => Math.abs(document.querySelector('#tutor-picture-library [data-picture-library-scroll]').scrollTop - expected) <= 1, room.pictureScroll);
+      await dismissLibrary(tutor);
       return { draftPreserved: true, previousTabAndQuery: true, noTilesSubmitted: true };
     });
     if (mobile) await check(room, 'Phone Materials closes with one explicit tap', async () => {
@@ -869,7 +913,9 @@ try {
       await settleSheet(tutor);
       await tutor.screenshot({ path: join(out, 'phone-materials-closed.png') });
       await activate(room, tutor.getByRole('button', { name: 'Materials', exact: true }));
-      assert.equal(await tutor.getByRole('searchbox', { name: 'Search pictures', exact: true }).inputValue(), 'Smoke card');
+      await materials(tutor, 'Pictures');
+      assert.equal(await tutor.getByRole('searchbox', { name: 'Search picture library', exact: true }).inputValue(), 'Smoke card');
+      await dismissLibrary(tutor);
       return { input: browserName === 'webkit' ? 'mouse' : 'trusted touch', explicitClose: true, searchSurvivesReopen: true, touchTarget: { width: bounds.width, height: bounds.height } };
     });
     if (mobile) await check(room, 'Short landscape keeps explicit panel controls and Escape focus return', async () => {
@@ -905,9 +951,11 @@ try {
       await activate(room, openTools.getByRole('button', { name: 'Close drawing tools', exact: true }));
       // In a constrained-height panel the whole Materials section is the scroller,
       // so its header must move with the cards instead of consuming the entire pane.
+      await materials(tutor, 'Letters');
       const owner = tutor.locator('[data-materials-scroll]');
       await owner.evaluate(element => { element.dispatchEvent(new Event('wheel')); element.scrollTop = 0; });
-      const search = tutor.getByRole('searchbox', { name: 'Search pictures', exact: true });
+      const search = tutor.getByRole('searchbox', { name: 'Search letters', exact: true });
+      await search.fill('');
       const headerBefore = await search.evaluate(element => element.getBoundingClientRect().top);
       await owner.evaluate(element => { element.dispatchEvent(new Event('wheel')); element.scrollTop = 80; });
       await tutor.waitForFunction(() => document.querySelector('[data-materials-scroll]').scrollTop >= 60);
@@ -919,9 +967,8 @@ try {
       await activate(room, trigger);
       await settleSheet(tutor);
       await tutor.waitForFunction(expected => Math.abs(document.querySelector('[data-materials-scroll]').scrollTop - expected) <= 1, landscapeScroll);
-      assert.equal(await search.inputValue(), 'Smoke card');
-      assert.equal(await tutor.getByRole('searchbox', { name: 'Search pictures', exact: true }).inputValue(), 'Smoke card');
-      await tutor.getByRole('searchbox', { name: 'Search pictures', exact: true }).focus();
+      assert.equal(await search.inputValue(), '');
+      await tutor.getByRole('searchbox', { name: 'Search letters', exact: true }).focus();
       await tutor.keyboard.press('Escape');
       await tutor.waitForFunction(() => { const button = [...document.querySelectorAll('[data-panel-sheet] button')].find(item => item.textContent.trim() === 'Materials'); return button?.getAttribute('aria-expanded') === 'false' && document.activeElement === button; });
       assert.equal(await tutor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, 'Short landscape must not introduce horizontal page overflow');

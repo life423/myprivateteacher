@@ -1,3 +1,4 @@
+import SidebarResize, { useSidebarWidth } from './SidebarResize.jsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Pencil, X } from 'lucide-react';
 import { BOARD_SHAPE } from './stage.js';
@@ -356,6 +357,9 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   // Opening the guide never switches branches or remounts Stage/an active call.
   const tutorDesktop = guideOpen !== undefined && canDockTutorGuide(viewportWidth, viewportHeight);
   const arrangement = view.arrangement;
+  const teacher = guideOpen !== undefined;
+  const sidebar = useSidebarWidth(teacher, viewportWidth);
+  const resizable = teacher && sidebar.maximum > 280;
   const guideDocked = tutorDesktop && guideOpen;
   const [railOpen, setRailOpen] = useState(() => !guideOpen);
   const railBeforeGuide = useRef(guideOpen ? true : null);
@@ -494,11 +498,13 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
         {!focus && banner}
         <div className='relative flex min-h-0 flex-1 items-start justify-center gap-4 p-4'>
           {tools && (tutorDesktop ? <DesktopTools tools={tools} open={railOpen} onToggle={() => setRailOpen(was => !was)} /> : tools)}
-          <main className='wb-board relative isolate min-w-0 rounded-2xl bg-slate-100 shadow' style={BOARD_SHAPE}>
+          <main className={`wb-board relative isolate min-w-0 rounded-2xl bg-slate-100 shadow ${resizable && !focus && !guideDocked ? 'mx-auto' : ''}`} style={BOARD_SHAPE}>
             <BoardFit.Provider value={guideDocked ? SIDE_GUIDE : SIDE}>{board}</BoardFit.Provider>
           </main>
           {guideDocked && <div data-tutor-guide-reservation aria-hidden='true' style={{ width: TUTOR_GUIDE_WIDTH }} className='h-full shrink-0' />}
-          <aside data-workspace-sidebar aria-label='Lesson tools' hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`-m-1 flex h-full min-h-0 w-64 shrink-0 flex-col gap-2 overflow-hidden p-1 xl:w-72 ${focus || guideDocked ? 'hidden' : ''}`}>
+          <aside data-workspace-sidebar id="lesson-sidebar" aria-label='Lesson tools'
+            style={resizable ? { width: sidebar.width } : undefined} hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`flex h-full min-h-0 shrink-0 flex-col gap-2 ${resizable ? 'teacher-sidebar relative' : '-m-1 w-64 overflow-hidden p-1 xl:w-72'} ${focus || guideDocked ? 'hidden' : ''}`}>
+            {resizable && !guideDocked && !focus && <SidebarResize {...sidebar} />}
             <VideoPanel call={call} peerName={peerName} onExpand={expandVideo} />
             {panels.length > 1 && (
               <div role='tablist' aria-label='Things for the board' className='sticky top-0 z-10 grid shrink-0 grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow'>
