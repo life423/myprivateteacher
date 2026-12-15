@@ -50,7 +50,7 @@ export function ToolButton({ icon: Icon, label, description, pressed, expanded, 
 }
 
 // This disclosure configures the two shared gloves without changing the drawing tool.
-export function HandsTool({ hands, children }) {
+export function HandsTool({ hands, children, popupVideo }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef(null);
   const panel = useRef(null);
@@ -126,6 +126,7 @@ export function HandsTool({ hands, children }) {
       }}>
       <div className='mb-1 flex items-center justify-between gap-2'>
         <span className='text-sm font-semibold text-slate-700'>Pointing hands</span>
+        {popupVideo}
         <label className='flex items-center gap-1 text-xs text-slate-600'>
           Size
           <select aria-label='Hand size' value={hands.size} onChange={(event) => hands.resize(event.target.value)}

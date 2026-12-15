@@ -30,6 +30,7 @@ import { newPictureId, pictureUrl } from './pictures.js';
 import { cleanPictureLibraryView, loadPictureLibraryView, savePictureLibraryView } from './pictureLibraryView.js';
 import { LessonGate } from '../account/TeachGate.jsx';
 import { useVideoCall } from './useVideoCall.js';
+import { TutorPopupVideo } from './VideoPanel.jsx';
 import { CopyButton, FocusButton, MessageScreen, StatusPill, TopBar } from './ui.jsx';
 import { clearStudentJoinHistory, StudentJoinHint, StudentJoinInstructions, useStudentJoinHelp } from './StudentJoinHelp.jsx';
 import { loadTeachingSession, saveTeachingSession, TEACHING_SESSION_KEY } from './teachingSession.js';
@@ -126,6 +127,7 @@ export default function TutorRoom() {
   const [gated, setGated] = useState(null); // why the server won't start a lesson ('sign-in', 'plan')
   const [selectedTileId, setSelectedTileId] = useState(null); // clicked, ready to change
   const [activePanel, setActivePanel] = useState(null);
+  const [shortcutSlot, setShortcutSlot] = useState(null);
   const layout = useRef(null); // the shared layout: open a panel, focus mode
   // Zoom and pan are each screen's own. This outlines what the student's screen shows, and
   // 'Show my view to student' brings their screen to the part of the board shown here.
@@ -143,6 +145,12 @@ export default function TutorRoom() {
   const [gamesOpen, setGamesOpen] = useState(false);
   const [lessonOpen, setLessonOpen] = useState(() => Boolean(new URLSearchParams(window.location.search).get('lesson')));
   const guideTrigger = useRef(null);
+  const plansTrigger = useRef(null);
+  const closeGuide = () => {
+    setLessonOpen(false);
+    // The footer launcher returns after the docked guide releases its space.
+    if (!guideTrigger.current) requestAnimationFrame(() => plansTrigger.current?.focus({ preventScroll: true }));
+  };
   const openPicture = (request) => { clearPreparedMaterial(); setPictureOpenRequest({ ...request, n: Date.now() }); setBrowsing(true); };
   const [pictureLibraryView, setPictureLibraryView] = useState(loadPictureLibraryView);
   const updatePictureLibraryView = useCallback((patch) => setPictureLibraryView((current) => {
@@ -493,7 +501,9 @@ export default function TutorRoom() {
     }
     return id;
   };
+  const popupVideo = call.remoteStream && <TutorPopupVideo stream={call.remoteStream} />;
   const pictureProps = {
+    popupVideo,
     pictures: wb.pictures,
     srcFor: (id) => pictureUrl(room.code, id),
     canAdd: true,
@@ -525,7 +535,7 @@ export default function TutorRoom() {
   const studentBrowsing = studentHere && studentBrowse.open;
   const browseText = studentPicTitle ? `Your student is looking at ${studentPicTitle}.` : 'Your student opened the picture library.';
 
-  const pageControls = <BoardPages pages={wb.pages} pageId={wb.pageId} actions={wb.pageActions} ready={wb.pageReady} pending={wb.pagePending} error={wb.pageError} onRetry={() => wb.restore(studentToolsRef.current, roomRef.current)} />;
+  const pageControls = <BoardPages popupVideo={popupVideo} pages={wb.pages} pageId={wb.pageId} actions={wb.pageActions} ready={wb.pageReady} pending={wb.pagePending} error={wb.pageError} onRetry={() => wb.restore(studentToolsRef.current, roomRef.current)} />;
 
   const pictureLibraryShortcut = (compact = false) => (
     <button
@@ -553,6 +563,7 @@ export default function TutorRoom() {
       header={
         <div data-tutor-header>
         <TopBar
+          popupVideo={popupVideo}
           title='Alphabet Whiteboard'
           menuSummary={<span className={`rounded-md px-2 py-1 text-xs font-semibold ${studentTools ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-600'}`}>Student tools {studentTools ? 'on' : 'off'}</span>}
           menu={<TutorLessonControls
@@ -595,7 +606,7 @@ export default function TutorRoom() {
       tools={!(bridge.game || phoneme.active) && (
         <ToolRail label='Your tools'>
           <ToolButton icon={MousePointer2} label='Select' pressed={tool === 'none'} onClick={() => chooseTool('none')} />
-          <HandsTool hands={hands}>
+          <HandsTool hands={hands} popupVideo={popupVideo}>
             {(activity || pointing) && <p role='status' aria-live='off' className='mt-2 text-xs leading-5 text-slate-600'>
               {activity || <>Pointing at <strong className='text-violet-700'>{pointing}</strong></>}
             </p>}
@@ -631,6 +642,8 @@ export default function TutorRoom() {
           <Stage
             key={`${wb.pageId}:${wb.pageEpoch}`}
             pageControls={pageControls}
+            shortcutSlot={<div ref={setShortcutSlot} className='flex min-w-0 flex-1 justify-center overflow-clip' />}
+            popupVideo={popupVideo}
             board={wb.board}
             me='tutor'
             strip={wb.strip}
@@ -679,11 +692,11 @@ export default function TutorRoom() {
       onPanelChange={setActivePanel}
       panels={[{
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
-        content: <MaterialsWorkspace key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
+        content: <MaterialsWorkspace shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
           { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || !wb.pageReady || wb.pagePending || Boolean(bridge.game) || phoneme.active} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!bridge.game && !phoneme.active ? () => stageApi.current?.showSoundBoxes() : null} /> },
-          { id: 'pictures', label: 'Pictures', actions: <SessionImageActions key={`${wb.pageId}:${wb.pageEpoch}:pictures`} count={wb.pictures.length} onClear={wb.clearPictures} label='Picture options' disabled={!pictureProps.uploadsReady} />, content: (query) => <PicturesPanel {...pictureProps} embedded searchQuery={query} showLibrary onViewPicture={openPicture} onBrowse={() => setBrowsing(true)} onShow={() => layout.current?.show('materials')} onPlaced={(options) => { if (!options?.keepOpen) layout.current?.closeSheet(); }} /> },
-          { id: 'worksheets', label: 'Worksheets', actions: <SessionImageActions key={`${wb.pageId}:${wb.pageEpoch}:worksheets`} count={wb.pictures.length} onClear={wb.clearPictures} label='Worksheet options' disabled={!pictureProps.uploadsReady} />, content: (query) => <PicturesPanel {...pictureProps} embedded material='worksheet' searchQuery={query} onViewPicture={openPicture} onShow={() => layout.current?.show('materials')} onPlaced={(options) => { if (!options?.keepOpen) layout.current?.closeSheet(); }} /> },
-        ]} lesson={{ open: false, onOpen: () => setLessonOpen(true), title: lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans', detail: lessonRunner.lesson ? `${lessonRunner.lesson.title}${lessonRunner.index >= 0 ? ` · ${lessonRunner.index + 1}/${lessonRunner.lesson.activities.length}` : ''}` : null, content: null }} activity={{
+          { id: 'pictures', label: 'Pictures', actions: <SessionImageActions popupVideo={popupVideo} key={`${wb.pageId}:${wb.pageEpoch}:pictures`} count={wb.pictures.length} onClear={wb.clearPictures} label='Picture options' disabled={!pictureProps.uploadsReady} />, content: (query) => <PicturesPanel {...pictureProps} embedded searchQuery={query} showLibrary onViewPicture={openPicture} onBrowse={() => setBrowsing(true)} onShow={() => layout.current?.show('materials')} onPlaced={(options) => { if (!options?.keepOpen) layout.current?.closeSheet(); }} /> },
+          { id: 'worksheets', label: 'Worksheets', actions: <SessionImageActions popupVideo={popupVideo} key={`${wb.pageId}:${wb.pageEpoch}:worksheets`} count={wb.pictures.length} onClear={wb.clearPictures} label='Worksheet options' disabled={!pictureProps.uploadsReady} />, content: (query) => <PicturesPanel {...pictureProps} embedded material='worksheet' searchQuery={query} onViewPicture={openPicture} onShow={() => layout.current?.show('materials')} onPlaced={(options) => { if (!options?.keepOpen) layout.current?.closeSheet(); }} /> },
+        ]} lesson={{ trigger: plansTrigger, open: false, onOpen: () => setLessonOpen(true), title: lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans', detail: lessonRunner.lesson ? `${lessonRunner.lesson.title}${lessonRunner.index >= 0 ? ` · ${lessonRunner.index + 1}/${lessonRunner.lesson.activities.length}` : ''}` : null, content: null }} activity={{
           open: gamesOpen,
           onOpen: () => setGamesOpen(true),
           onClose: () => setGamesOpen(false),
@@ -695,10 +708,10 @@ export default function TutorRoom() {
       }]}
 
     />
-    <TutorGuide title={lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans'} open={lessonOpen} onClose={() => setLessonOpen(false)} returnFocusRef={guideTrigger} actions={room.code && lessonRunner.lesson ? <span className='min-[360px]:hidden'><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span> : null}>
+    <TutorGuide popupVideo={popupVideo} title={lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans'} open={lessonOpen} onClose={closeGuide} returnFocusRef={guideTrigger} actions={room.code && lessonRunner.lesson ? <span className='min-[360px]:hidden'><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span> : null}>
       <LessonPanel runner={lessonRunner} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={openLessonMaterial} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || Boolean(bridge.game) || phoneme.active} />
     </TutorGuide>
-    <PictureDrawer id='tutor-picture-library' title={preparedMaterial ? 'Choose teaching pieces' : 'Picture library'} open={browsing} onClose={closePictureLibrary} previewOpen={picturePreviewOpen} catalogReady={libraryState.status === 'ready'} catalogScrollTop={pictureLibraryView.scrollTop} onCatalogScroll={(scrollTop) => updatePictureLibraryView({ scrollTop })}>
+    <PictureDrawer fromLeft popupVideo={popupVideo} id='tutor-picture-library' title={preparedMaterial ? 'Choose teaching pieces' : 'Picture library'} open={browsing} onClose={closePictureLibrary} previewOpen={picturePreviewOpen} catalogReady={libraryState.status === 'ready'} catalogScrollTop={pictureLibraryView.scrollTop} onCatalogScroll={(scrollTop) => updatePictureLibraryView({ scrollTop })}>
       <PicturesPanel
         {...pictureProps}
         openPictureRequest={pictureOpenRequest}

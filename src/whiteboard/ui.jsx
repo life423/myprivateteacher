@@ -6,7 +6,7 @@ import { lessonControlsPosition } from './lessonControlsPosition.js';
 
 // A stable, labelled entry keeps lesson controls discoverable at every width.
 // The floating surface scrolls independently without taking space from the board.
-export function TopBar({ back, title, children, menu, menuSummary, end }) {
+export function TopBar({ back, title, children, menu, menuSummary, end, popupVideo }) {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [placement, setPlacement] = useState(null);
@@ -127,6 +127,7 @@ export function TopBar({ back, title, children, menu, menuSummary, end }) {
       >
         <div className='flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-2'>
           <h2 className='text-base font-bold text-slate-900'>Lesson controls</h2>
+          {popupVideo}
           <button type='button' aria-label='Close lesson controls' onClick={() => closeOptions(true)} className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-600 transition-colors duration-150 hover:bg-slate-100 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'><X className='h-5 w-5' aria-hidden='true' /></button>
         </div>
         <div data-lesson-controls-body className='min-h-0 overflow-y-auto overscroll-contain p-4 [&_.hide-inline]:inline [&_button]:min-h-11'>{menu}</div>

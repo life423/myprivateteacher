@@ -9,6 +9,59 @@ function StreamVideo({ stream, muted = false, mirrored = false, className = '' }
   return <video ref={ref} autoPlay playsInline muted={muted} className={`${mirrored ? '-scale-x-100' : ''} ${className}`} />;
 }
 
+// The call player owns audio. A popup can show the same incoming stream in
+// its own layer (including a native modal) without moving or restarting it.
+export function TutorPopupVideo({ stream }) {
+  const anchor = useRef(null);
+  const [covered, setCovered] = useState(false);
+  useLayoutEffect(() => {
+    const popup = anchor.current.closest('dialog, [role="dialog"], [data-tutor-guide], section');
+    const drawer = popup.id === 'tutor-picture-library';
+    let media;
+    const check = () => {
+      const current = document.querySelector('[data-video-media]');
+      if (media !== current) {
+        if (media) {
+          media.removeAttribute('data-beside-drawer');
+          observer.unobserve(media);
+        }
+        media = current;
+        if (media) observer.observe(media);
+      }
+      const rect = media?.getBoundingClientRect();
+      const expanded = rect?.width > 1 && rect.height > 1;
+      if (drawer) {
+        // Keep the original picture above the scrim when the left drawer
+        // leaves it clear. The backdrop still owns clicks outside the dialog.
+        const beside = expanded && media.closest('[data-workspace-sidebar]') && rect.left >= popup.offsetWidth;
+        media?.toggleAttribute('data-beside-drawer', Boolean(beside));
+        setCovered(!beside);
+      } else {
+        const bounds = popup.getBoundingClientRect();
+        setCovered(!expanded || popup.tagName === 'DIALOG' ||
+          (bounds.left < rect.right && bounds.right > rect.left && bounds.top < rect.bottom && bounds.bottom > rect.top));
+      }
+    };
+    const observer = new ResizeObserver(check);
+    observer.observe(popup);
+    check();
+    window.addEventListener('resize', check);
+    document.addEventListener('transitionend', check);
+    document.addEventListener('animationend', check);
+    return () => {
+      if (drawer) media?.removeAttribute('data-beside-drawer');
+      observer.disconnect();
+      window.removeEventListener('resize', check);
+      document.removeEventListener('transitionend', check);
+      document.removeEventListener('animationend', check);
+    };
+  }, []);
+  return <span ref={anchor} data-student-preview aria-label="Student video" role="img"
+    className={covered ? 'pointer-events-none block aspect-[4/3] w-[min(22vw,15dvh,8rem)] max-w-[35%] shrink-0 overflow-hidden rounded-lg bg-slate-900' : 'hidden'}>
+    {covered && <StreamVideo stream={stream} muted className="h-full w-full object-contain" />}
+  </span>;
+}
+
 function RoundButton({ onClick, label, tone = 'plain', children }) {
   const tones = {
     plain: 'bg-slate-100 text-slate-800 hover:bg-slate-200',

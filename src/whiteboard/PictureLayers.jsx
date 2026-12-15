@@ -37,6 +37,7 @@ export function pictureNames(pieces, pictures) {
 // The list stays available even when another picture completely covers the one wanted.
 // Selecting a row does not change the stack; Front and Back are deliberate tutor actions.
 export default function PictureLayers({
+  popupVideo,
   pieces, pictures, selected, me, srcFor, onSelect, onClear, onOpenChange,
   onLayer, onSizeStart, onSizeChange, onSizeEnd, canResize, resizeCorner, resizeLocked = false,
   height = 500, topOffset = 8, overlapState: suppliedOverlap, inline = false, above = false, open: externalOpen,
@@ -100,6 +101,7 @@ export default function PictureLayers({
           <section id={id} aria-label='Board layers' className={`pointer-events-auto flex w-72 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ${inline ? `${above ? 'absolute left-0 bottom-full mb-1' : 'absolute right-0 top-full mt-1'} max-w-[calc(100vw-2rem)]` : 'mt-2 max-w-full'}`} style={{ maxHeight: Math.max(44, Math.min(380, availableHeight - (inline ? 4 : 60))) }}>
             <div className='flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-3 py-2'>
               <div><h3 className='text-sm font-bold text-slate-800'>Objects on the board</h3><p className='text-xs text-slate-500'>Front to back</p></div>
+              {popupVideo}
               <button type='button' aria-label='Close layers' onClick={quiet} className={`${control} shrink-0 px-2`}><X className='h-4 w-4' aria-hidden='true' /></button>
             </div>
             {availableHeight >= 240 && <p className='shrink-0 border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600'>{overlapping ? 'Amber edges mark overlapping pictures. Select a covered picture here, then use Front to reveal it. ' : ''}Photos sit below writing and tiles. Text and spelling marks sit above tiles.</p>}

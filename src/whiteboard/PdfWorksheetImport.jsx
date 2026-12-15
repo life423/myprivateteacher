@@ -62,7 +62,7 @@ function PagePreview({ document, page }) {
 
 // PDF bytes and previews stay in this browser. Only an explicit import sends
 // selected, rasterized pages through the existing worksheet-image upload path.
-export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext = null, onImportPage, onClose, returnFocusRef }) {
+export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext = null, onImportPage, onClose, returnFocusRef, popupVideo }) {
   const dialog = useRef(null);
   const headingId = useId(), slotsId = useId();
   const closeRef = useRef(onClose);
@@ -220,6 +220,7 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
     <div className='pdf-import-content'>
       <header className='pdf-import-header'>
         <div className='min-w-0'><h2 id={headingId} className='flex items-center gap-2 text-base font-bold'><FileText className='h-5 w-5 shrink-0 text-violet-600' aria-hidden='true' />Import PDF pages</h2><p className='mt-0.5 truncate text-xs text-slate-600' title={file.name}>{file.name}</p></div>
+        {popupVideo}
         <button type='button' aria-label='Close PDF import' onClick={onClose} className={`${button} h-11 w-11 shrink-0 px-0 text-slate-600 hover:bg-slate-100`}><X className='h-5 w-5' aria-hidden='true' /></button>
       </header>
       <div data-pdf-import-body className={`pdf-import-body ${previewPage ? 'pdf-import-preview' : ''}`}>

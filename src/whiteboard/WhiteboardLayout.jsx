@@ -59,7 +59,7 @@ function FloatingTools({ tools, focus, docked = false }) {
   useEffect(() => {
     if (!open) return undefined;
     const escape = (event) => {
-      if (event.key === 'Escape' && !event.target.closest?.('[role="dialog"], [role="menu"]')) {
+      if (event.key === 'Escape' && !event.target.closest?.('dialog, [role="dialog"], [role="menu"]')) {
         event.preventDefault();
         close();
       }
@@ -211,7 +211,7 @@ export function PanelSheet({ panels, active, state, onState, onTab, hidden, pane
       aria-labelledby={titleId}
       style={landscape && open ? { top: landscapeTop, bottom: 0, width: landscapeWidth } : { height: '100%' }}
       onKeyDown={(event) => {
-        if (!open || event.defaultPrevented || event.key !== 'Escape' || event.target.closest?.('[role="dialog"], [role="menu"]')) return;
+        if (!open || event.defaultPrevented || event.key !== 'Escape' || event.target.closest?.('dialog, [role="dialog"], [role="menu"]')) return;
         event.preventDefault();
         close();
       }}
@@ -360,9 +360,10 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   const revealFrame = useRef(null);
   const current = panels.some((p) => p.id === active) ? active : panels[0]?.id;
   const visiblePanel = !guideDocked && !focus && (arrangement === 'side' || sheet !== 'closed') ? current : null;
-  useEffect(() => {
-    onPanelChange?.(visiblePanel);
-  }, [onPanelChange, visiblePanel]);
+  useLayoutEffect(() => {
+    // A landscape sheet sits over the board footer. Keep launchers inside it.
+    onPanelChange?.(shortLandscape ? null : visiblePanel);
+  }, [onPanelChange, visiblePanel, shortLandscape]);
   useEffect(() => () => cancelAnimationFrame(revealFrame.current), []);
   const showPanel = (id) => {
     if (!panels.some((panel) => panel.id === id)) return;

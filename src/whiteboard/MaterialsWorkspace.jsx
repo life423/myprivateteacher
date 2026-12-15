@@ -1,10 +1,44 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowLeft, BookOpen, Gamepad2, Search, X } from 'lucide-react';
 import { cleanMaterialsView, loadMaterialsView, saveMaterialsView } from './materials.js';
 
 const destination = 'flex min-h-11 w-full min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-2 text-sm font-bold leading-5 text-violet-900 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-600';
 
-function TeachingNavigation({ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid }) {
+function TeachingNavigation({ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid, slot }) {
+  const row = useRef(null);
+  const [fits, setFits] = useState(false);
+  // Measure only the space left by pages, Layers and zoom. Keep the original
+  // panel shortcuts whenever the complete labelled pair can't fit.
+  useLayoutEffect(() => {
+    if (!slot) return;
+    const buttons = row.current;
+    const measure = () => setFits(buttons.offsetWidth <= slot.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(slot);
+    observer.observe(buttons);
+    return () => observer.disconnect();
+  }, [slot]);
+  const inFooter = slot && fits;
+  const shortcut = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-600';
+  return <>
+    {slot && createPortal(
+      <nav ref={row} aria-label="Teaching tools" className={`flex w-max shrink-0 items-center gap-1 whitespace-nowrap ${fits ? '' : 'invisible'}`}>
+        <section aria-label="Lesson shortcuts">
+          <button type="button" ref={fits ? lessonTrigger : null} aria-label={lesson.title} title={lesson.detail || lesson.title} onClick={lesson.onOpen} className={shortcut}>
+            <BookOpen className="h-4 w-4" aria-hidden="true" />{lesson.title}
+          </button>
+        </section>
+        <button type="button" ref={fits ? activityTrigger : null} aria-controls={uid + '-games'} aria-expanded={false} onClick={onOpenGames} className={shortcut}>
+          <Gamepad2 className="h-4 w-4" aria-hidden="true" />Games
+        </button>
+      </nav>, slot)}
+    {!inFooter && !activity?.open && <PanelShortcuts {...{ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid }} />}
+  </>;
+}
+
+function PanelShortcuts({ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid }) {
   const gameDetail = [activity?.current, activity?.detail].filter(Boolean).join(' · ');
   return (
     <nav data-workspace-shortcuts aria-labelledby={uid + '-tools-heading'} className="shrink-0 rounded-2xl border border-slate-200 bg-white p-2 max-md:border-0 max-md:bg-transparent max-md:p-0 [@media(max-height:540px)]:border-0 [@media(max-height:540px)]:p-0">
@@ -43,7 +77,7 @@ function TeachingNavigation({ lesson, activity, lessonTrigger, activityTrigger, 
 
 // Search and scroll belong to each materials tab. The content can unmount safely;
 // changing a tab never overwrites another tab's saved browsing position.
-export default function MaterialsWorkspace({ scope, tabs, activity, lesson }) {
+export default function MaterialsWorkspace({ scope, tabs, activity, lesson, shortcutSlot }) {
   const [view, setView] = useState(() => loadMaterialsView(scope));
   const area = useRef(null), buttons = useRef({}), restoring = useRef(false);
   const frame = useRef(null);
@@ -121,11 +155,12 @@ export default function MaterialsWorkspace({ scope, tabs, activity, lesson }) {
   };
   return (
     <div data-materials-workspace data-workspace-view={activityOpen ? 'games' : 'materials'} className='flex h-full min-h-0 flex-1 flex-col gap-2'>
-      {!lessonOpen && !activityOpen && (lesson || activity) && (
+      {!lessonOpen && (lesson || activity) && (
         <TeachingNavigation
+          slot={activityOpen ? null : shortcutSlot}
           lesson={lesson}
           activity={activity}
-          lessonTrigger={lessonTrigger}
+          lessonTrigger={lesson?.trigger || lessonTrigger}
           activityTrigger={activityTrigger}
           onOpenGames={openActivity}
           uid={uid}

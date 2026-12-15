@@ -12,7 +12,7 @@ export function BoardPageIndicator({ pages = [], pageId }) {
 
 // Page navigation shares the existing board footer. The larger chooser opens above
 // it without resizing the board or requiring a horizontal thumbnail carousel.
-export default function BoardPages({ pages = [], pageId, actions, ready = true, pending = false, error = null, onRetry }) {
+export default function BoardPages({ pages = [], pageId, actions, ready = true, pending = false, error = null, onRetry, popupVideo }) {
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState(null);
   const [target, setTarget] = useState(null);
@@ -99,7 +99,7 @@ export default function BoardPages({ pages = [], pageId, actions, ready = true, 
       event.preventDefault(); event.stopPropagation();
       if (target && !deleting) cancelDelete(); else close();
     }} style={{ position: 'fixed', ...place, visibility: place ? 'visible' : 'hidden' }} className='lesson-controls-enter z-[80] flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl'>
-      <header className='flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-2'><h2 className='min-w-0 break-words text-base font-bold text-slate-900'>{target ? `Delete “${target.title}”?` : 'Board pages'}</h2><button type='button' aria-label='Close board pages' onClick={close} className={control}><X className='h-4 w-4' aria-hidden='true' /></button></header>
+      <header className='flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 px-4 py-2'><h2 className='min-w-0 break-words text-base font-bold text-slate-900'>{target ? `Delete “${target.title}”?` : 'Board pages'}</h2>{popupVideo}<button type='button' aria-label='Close board pages' onClick={close} className={control}><X className='h-4 w-4' aria-hidden='true' /></button></header>
       {target ? <>
         <div className='min-h-0 overflow-y-auto px-4 py-3 text-sm leading-relaxed text-slate-600'>
           <p>This page and its board work will be deleted. This cannot be undone.</p>

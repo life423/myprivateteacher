@@ -7,7 +7,7 @@ const action = 'inline-flex min-h-11 items-center justify-center rounded-lg px-3
 
 // Session cleanup is a secondary action, reachable from the pinned materials
 // header without putting a destructive button beside every teaching material.
-export default function SessionImageActions({ count = 0, onClear, label = 'Picture options', disabled = false }) {
+export default function SessionImageActions({ count = 0, onClear, label = 'Picture options', disabled = false, popupVideo }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [placement, setPlacement] = useState(null);
@@ -77,6 +77,7 @@ export default function SessionImageActions({ count = 0, onClear, label = 'Pictu
     {open && createPortal(<section ref={panel} id={id} role='dialog' aria-label={confirming ? 'Remove this page’s images?' : label} data-session-image-actions
       style={{ position: 'fixed', ...placement, visibility: placement ? 'visible' : 'hidden' }}
       className='z-[70] overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl'>
+      {popupVideo}
       {confirming ? <>
         <h3 className='px-2 pt-1 text-sm font-bold text-slate-900'>Remove this page’s images?</h3>
         <p className='px-2 py-2 text-sm leading-relaxed text-slate-600'>This page’s session images and their board pieces will be removed. Other pages, saved lessons and the picture library stay available.</p>

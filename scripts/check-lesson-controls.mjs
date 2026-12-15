@@ -123,6 +123,36 @@ async function runViewport(base, viewport) {
     await context.close(); return;
   }
 
+  await check(viewport, 'Teacher shortcuts fit between pages and zoom or stay in Materials', async () => {
+    const footer = tutor.locator('[data-board-footer]');
+    const surface = tutor.locator('[data-board-surface]');
+    const button = name => tutor.getByRole('button', { name, exact: true });
+    if (!await button('Lesson plans').isVisible()) await button('Materials').click();
+    if (await tutor.locator('[data-panel-sheet]').count()) await settle(tutor.locator('[data-panel-sheet-slot]'));
+    const before = await surface.boundingBox();
+    const inFooter = await footer.getByRole('button', { name: 'Lesson plans' }).isVisible();
+    if (viewport.width === 1440) assert(inFooter);
+    for (const name of ['Lesson plans', 'Games']) {
+      const launcher = button(name);
+      assert.equal(await launcher.count(), 1);
+      assert(await launcher.evaluate(node => {
+        const r = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), name + ' must be reachable');
+    }
+    await button('Lesson plans').click();
+    await button('Close lesson plans').click();
+    await tutor.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Lesson plans');
+    await button('Games').click();
+    await button('Return to materials').click();
+    assert.deepEqual(await surface.boundingBox(), before);
+    if (await button('Close Materials').isVisible()) {
+      await button('Close Materials').click();
+      await settle(tutor.locator('[data-panel-sheet-slot]'));
+    }
+    return { inFooter };
+  }, tutor);
+
   await check(viewport, 'Labeled trigger, bounded grouped panel, readable controls and minimum targets', async () => {
     const text = await trigger(tutor).innerText();
     assert(/controls/i.test(text), 'The dropdown needs a visible Controls label');
@@ -254,17 +284,23 @@ async function runViewport(base, viewport) {
   }, tutor);
 
   await check(viewport, 'Student controls never expose tutor permissions, including after tools are enabled', async () => {
-    await student.bringToFront(); await open(student);
-    assert.equal(await dialog(student).getByRole('switch', { name: 'Student tools' }).count(), 0);
-    assert.equal(await dialog(student).getByRole('switch', { name: 'Alphabet strip' }).count(), 0);
-    assert.equal(await dialog(student).getByRole('button', { name: /writing lines$/i }).count(), 0);
-    assert.equal(await dialog(student).getByRole('button', { name: 'Left hand', exact: true }).count(), 0);
-    await close(student).click();
+    // The student no longer has a Lesson controls popup. Check the whole
+    // screen, including the footer, both before and after granting tools.
+    const checkStudent = async () => {
+      await student.locator('[data-board-footer]').waitFor();
+      assert.equal(await trigger(student).count(), 0);
+      assert.equal(await student.getByRole('switch', { name: /Student tools|Alphabet strip/ }).count(), 0);
+      assert.equal(await student.getByRole('button', { name: /writing lines$|^(Lesson plans|Tutor guide|Games)$/i }).count(), 0);
+      assert.equal(await student.locator('[data-board-footer] nav, [data-workspace-shortcuts]').count(), 0);
+    };
+    await checkStudent();
+    assert.equal(await student.getByRole('button', { name: 'Left hand', exact: true }).count(), 0);
     await tutor.bringToFront(); await open(tutor);
     const control = dialog(tutor).getByRole('switch', { name: 'Student tools', exact: true });
     if (await control.getAttribute('aria-checked') !== 'true') await control.click();
     await student.waitForFunction(() => window.controlMessages.some(message => message.t === 'tools' && message.on));
     await student.bringToFront(); await openHands(student);
+    await checkStudent();
     assert(await handsPanel(student).getByRole('button', { name: 'Left hand', exact: true }).isVisible());
     const studentHands = [];
     for (const name of ['Left hand', 'Right hand']) {

@@ -4,7 +4,7 @@ import { TUTOR_GUIDE_WIDTH, canDockTutorGuide } from './guideLayout.js';
 
 // A single mounted guide docks in the tutor's reserved desktop column and
 // overlays smaller screens. It never locks the page or discards private drafts.
-export default function TutorGuide({ open, onClose, returnFocusRef, children, actions, title = 'Tutor guide', id = 'tutor-guide' }) {
+export default function TutorGuide({ open, onClose, returnFocusRef, children, actions, popupVideo, title = 'Tutor guide', id = 'tutor-guide' }) {
   const [docked, setDocked] = useState(() => canDockTutorGuide(window.innerWidth, window.innerHeight));
   const [overlayTop, setOverlayTop] = useState(8);
   useEffect(() => {
@@ -63,6 +63,7 @@ export default function TutorGuide({ open, onClose, returnFocusRef, children, ac
   >
     <header className='flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-violet-50/70 px-4 py-2'>
       <h2 className='text-base font-bold text-slate-900'>{title}</h2>
+      {open && popupVideo}
       <div className='flex shrink-0 items-center gap-2'>{actions}<button ref={closeButton} type='button' aria-label={'Close ' + title.toLowerCase()} onClick={close} className='inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold text-slate-700 transition-colors hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 motion-reduce:transition-none'><X className='h-5 w-5' aria-hidden='true' /><span>Close</span></button></div>
     </header>
     <div className='min-h-0 flex-1'>{children}</div>

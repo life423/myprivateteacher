@@ -1,3 +1,8 @@
+[data-video-media][data-beside-drawer] {
+  z-index: 51;
+  pointer-events: none;
+}
+
 /* A short landscape screen gives the complete card one column and keeps its
    selection tools and Add action visible in the other column. */
 @media (max-height: 500px) and (min-width: 640px) {

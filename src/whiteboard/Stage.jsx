@@ -134,6 +134,8 @@ export default function Stage({
   onCropPiece = null, // tutor: open this session picture in the existing Magic Select editor
   stageApi = null,
   pageControls = null,
+  shortcutSlot = null,
+  popupVideo = null,
   focusControl = null,
   onView = null, // told which part of the board this screen shows
   peerView = null, // the part of the board the other person can see, outlined
@@ -935,6 +937,7 @@ export default function Stage({
           {pageControls}
           {pieceActions && <PictureLayers
             inline above
+            popupVideo={popupVideo}
             open={layersOpen}
             pieces={pieces}
             pictures={pictures}
@@ -953,6 +956,7 @@ export default function Stage({
             overlapState={overlapState}
           />}
         </div>
+        {shortcutSlot}
         <div data-board-zoom role='group' aria-label={focusControl ? 'Board view' : 'Board zoom'} className='flex shrink-0'>
           <button type='button' aria-label='Zoom out' disabled={layout.scale <= layout.fit * 1.02} onClick={() => zoomAroundCentre(layout.scale / 1.25)} className={zoomControl}><Minus className='h-4 w-4' aria-hidden='true' /></button>
           <button type='button' aria-label='Zoom to 100%' onClick={() => zoomAroundCentre(1)} className={`${zoomControl} ${pageControls ? 'min-w-11 sm:min-w-14' : 'min-w-14'}`}><span>{Math.round(layout.scale * 100)}%</span></button>
