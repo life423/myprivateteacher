@@ -44,6 +44,21 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
 }
 
+/* The teacher can widen the sidebar without narrowing the browser. Trim
+   decoration first so the two labelled shortcuts stay in the board footer. */
+.teacher-board-footer { container: teacher-footer / inline-size; }
+@container teacher-footer (max-width: 47rem) {
+  [data-board-pages] > button[aria-haspopup] > span:first-child,
+  [data-picture-layers-control] [data-layer-count],
+  [data-board-fit] > svg { display: none; }
+  [data-board-zoom] > button { min-width: 2.75rem; padding-inline: 0.25rem; }
+  [data-teaching-shortcuts] button { padding-inline: 0.25rem; min-width: 2.75rem; }
+}
+@container teacher-footer (max-width: 42rem) {
+  [data-teaching-shortcuts] svg,
+  [data-picture-layers-control] > button > svg { display: none; }
+}
+
 /* The board can be narrower than the screen when the tools are alongside it.
    Keep the action names and 44px touch targets as the footer gets smaller. */
 .student-board-footer {

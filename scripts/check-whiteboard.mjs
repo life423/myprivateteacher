@@ -4,36 +4,54 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, expect, webkit } from '@playwright/test';
+import { chromium, expect, firefox, webkit } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
 import { DEFAULT_HAND_SIZE, HAND_SCALES } from '../shared/handSizes.js';
 import { WORD_BANK, WORD_LEVELS } from '../server/wordBank.js';
 
 // Isolated smoke coverage: real browser, HTTP upload, tutor/student sockets, and
-// in-memory fixture services. Never connects to a user's running app or cloud account.
-let dev = false, browserName = 'chrome', output, caseFilter = '';
+// in-memory fixture services. Only the explicit Relay call uses an external service.
+let dev = false, browserName = 'chrome', studentBrowser, output, caseFilter = '';
 const args = process.argv.slice(2);
 for (let index = 0; index < args.length; index += 1) {
   if (args[index] === '--dev') dev = true;
+  else if (args[index] === '--student-browser') studentBrowser = args[++index];
   else if (args[index] === '--browser') browserName = args[++index];
   else if (args[index] === '--output') output = args[++index];
   else if (args[index] === '--filter') caseFilter = args[++index];
   else if (args[index] === '--help') {
-    console.log('Usage: node scripts/check-whiteboard.mjs [--dev] [--browser chrome|chromium|webkit] [--output DIRECTORY] [--filter CASE-NAME-SUBSTRING]');
+    console.log('Usage: node scripts/check-whiteboard.mjs [--dev] [--browser chrome|chromium|webkit|msedge|firefox] [--student-browser chrome|msedge|firefox] [--output DIRECTORY] [--filter CASE-NAME-SUBSTRING]');
     process.exit(0);
   } else throw new Error(`Unknown option: ${args[index]}`);
 }
-assert(['chrome', 'chromium', 'webkit'].includes(browserName), 'Unsupported browser');
+const layoutCase = 'Camera corners and teaching shortcuts';
+assert(['chrome', 'chromium', 'webkit', 'msedge', 'firefox'].includes(browserName), 'Unsupported browser');
+if (studentBrowser || ['msedge', 'firefox'].includes(browserName)) {
+  assert(browserName !== 'webkit' && (!studentBrowser || ['chrome', 'msedge', 'firefox'].includes(studentBrowser)));
+  assert(!caseFilter || layoutCase.includes(caseFilter), 'Use the camera and shortcuts scenario for paired desktop browsers');
+  caseFilter = layoutCase;
+}
 const root = fileURLToPath(new URL('../', import.meta.url));
 assert(dev || existsSync(join(root, 'dist/index.html')), 'Run npm run build first, or pass --dev.');
 const out = output ? resolve(output) : mkdtempSync(join(tmpdir(), 'mpt-whiteboard-'));
 mkdirSync(out, { recursive: true });
-const report = { browser: browserName, frontend: dev ? 'isolated Vite' : 'production build', fixtureServices: true,
+const report = { browser: browserName, studentBrowser: studentBrowser || browserName, frontend: dev ? 'isolated Vite' : 'production build', fixtureServices: true,
   caseFilter: caseFilter || null, realWebSockets: true, cloudServices: false, actualUserSession: false, cases: [], pageErrors: [],
-  limitations: ['Chromium calls use simulated devices. Physical cameras, microphones, Google sign-in, billing, and cloud storage are not exercised.', 'WebKit phone checks use mouse input; Chrome phone checks use trusted touch.'] };
-let server, vite, realtime, browser, devTransport;
+  limitations: ['Chrome, Edge and Firefox use simulated devices. WebKit uses stand-in tracks for layout only. Physical devices, Google sign-in, billing and cloud storage are not exercised.'] };
+let server, vite, realtime, browser, peerBrowser, devTransport;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function launchBrowser(name) {
+  if (name === 'webkit') return webkit.launch();
+  if (name === 'firefox') return firefox.launch({
+    firefoxUserPrefs: { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true },
+  });
+  return chromium.launch({
+    channel: name === 'chromium' ? undefined : name,
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  });
+}
 
 async function start() {
   const allowedOrigins = new Set();
@@ -79,10 +97,8 @@ async function start() {
   await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
   const base = `http://127.0.0.1:${server.address().port}`;
   allowedOrigins.add(base);
-  browser = await (browserName === 'webkit' ? webkit : chromium).launch({
-    channel: browserName === 'chrome' ? 'chrome' : undefined,
-    args: browserName === 'webkit' ? [] : ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
-  });
+  browser = await launchBrowser(browserName);
+  if (studentBrowser) peerBrowser = await launchBrowser(studentBrowser);
   return base;
 }
 
@@ -105,7 +121,9 @@ async function instrument(page) {
 async function session(base, mobile, studentViewport) {
   const context = await browser.newContext({ viewport: mobile ? { width: 393, height: 852 } : { width: 1440, height: 900 }, hasTouch: mobile, isMobile: mobile });
   context.setDefaultTimeout(12_000);
-  const tutor = await context.newPage(), student = await context.newPage();
+  const tutor = await context.newPage();
+  const student = peerBrowser ? await peerBrowser.newPage({ viewport: { width: 1440, height: 900 } }) : await context.newPage();
+  student.setDefaultTimeout(12_000);
   if (studentViewport) {
     await tutor.setViewportSize({ width: 1440, height: 900 });
     await student.setViewportSize(studentViewport);
@@ -392,7 +410,7 @@ async function checkVideo(room) {
   // Check the decoded image on the receiving side. A disabled camera sends
   // black frames, while Chromium's fake camera sends a bright moving pattern.
   const expectCamera = (page, enabled) => page.waitForFunction(enabled => {
-    const video = document.querySelector('[data-video-media] video');
+    const video = document.querySelector('[data-video-media] .camera-frame > video');
     if (!video || video.readyState < 2) return false;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 8;
@@ -403,7 +421,7 @@ async function checkVideo(room) {
   await tutor.getByRole('button', { name: 'Start video' }).click();
   await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
   for (const page of [tutor, student]) {
-    await live(page, '[data-video-media] video');
+    await live(page, '[data-video-media] .camera-frame > video');
     await expectCamera(page, true);
     await expect(expand(page)).toBeVisible();
     await pause(350);
@@ -411,7 +429,7 @@ async function checkVideo(room) {
   }
   const handle = tutor.getByRole('separator', { name: 'Resize lesson sidebar' });
   const studentView = async () => student.evaluate(() => ({
-    camera: document.querySelector('[data-video-media] video').getBoundingClientRect().toJSON(),
+    camera: document.querySelector('[data-video-media] .camera-frame > video').getBoundingClientRect().toJSON(),
     board: document.querySelector('[data-board-surface]').getBoundingClientRect().toJSON(),
     view: document.querySelector('[data-board-surface] svg[role="img"]').getAttribute('viewBox'),
   }));
@@ -419,8 +437,8 @@ async function checkVideo(room) {
   for (const key of ['End', 'Home']) {
     await handle.press(key);
     await pause(200);
-    await live(tutor, '[data-video-media] video');
-    await live(student, '[data-video-media] video');
+    await live(tutor, '[data-video-media] .camera-frame > video');
+    await live(student, '[data-video-media] .camera-frame > video');
     assert.deepEqual(await studentView(), original);
     await tutor.screenshot({ path: join(out, 'teacher-live-' + key + '.png') });
     await materials(tutor, 'Pictures');
@@ -431,16 +449,21 @@ async function checkVideo(room) {
     await materials(tutor, 'Letters');
   }
   await handle.dblclick();
+  await student.locator('.lesson-self-preview').tap();
+  await expect(student.locator('.lesson-self-preview')).toHaveAttribute('data-corner', 'left');
+  await expect(tutor.locator('.lesson-self-preview')).toHaveAttribute('data-corner', 'right');
   await expand(tutor).click();
   await expect(stage(student)).toBeVisible();
+  await expect(student.locator('dialog .lesson-self-preview')).toHaveAttribute('data-corner', 'left');
+  await student.locator('dialog .lesson-self-preview').tap();
   await expect(student.getByRole('button', { name: 'Back to board' })).toHaveCount(0);
   await student.keyboard.press('Escape');
   await expect(stage(student)).toBeVisible();
   const verify = async (page, name, fill = false) => {
-    await live(page, '[data-video-stage] video');
+    await live(page, '[data-video-stage] > video');
     await page.screenshot({ path: join(out, 'video-' + name + '.png') });
     const errors = await page.locator('.lesson-video').evaluate((dialog, fill) => {
-      const video = dialog.querySelector('[data-video-stage] video');
+      const video = dialog.querySelector('[data-video-stage] > video');
       const errors = [];
       const r = video.getBoundingClientRect();
       const area = video.parentElement.getBoundingClientRect();
@@ -454,7 +477,7 @@ async function checkVideo(room) {
           Math.abs(dialog.clientWidth - innerWidth) > 1) errors.push('off-center');
       if (getComputedStyle(video.parentElement).backgroundColor !== 'rgba(0, 0, 0, 0)') errors.push('matte');
       if ([...document.querySelectorAll('video,audio')].filter(v => v.srcObject && !v.muted && !v.paused).length !== 1) errors.push('audio');
-      for (const node of [video, ...dialog.querySelectorAll('button, input')]) {
+      for (const node of [video, ...dialog.querySelectorAll('.lesson-video-bar button, input')]) {
         const b = node.getBoundingClientRect();
         if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1 || b.width < 44 || b.height < 44 ||
           !node.contains(document.elementFromPoint(b.x + b.width/2, b.y + b.height/2)) || (node !== video && b.top < r.bottom)) errors.push(node.outerHTML.slice(0, 120));
@@ -527,13 +550,13 @@ async function checkVideo(room) {
     await page.screenshot({ path: join(out, name + '.png') });
     const missed = await page.locator('[data-video-state]').evaluate(panel => {
       const errors = [];
-      for (const node of panel.querySelectorAll('[data-video-media] video, button')) {
+      for (const node of panel.querySelectorAll('[data-video-media] .camera-frame > video, button')) {
         const r = node.getBoundingClientRect();
         if (node.tagName === 'VIDEO' && Math.abs(r.width - r.height * node.videoWidth / node.videoHeight) > 1) errors.push('camera aspect ratio');
         if (r.width < 44 || r.height < 44) errors.push([node.tagName, r.width, r.height]);
         for (const [x, y] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.85], [0.85, 0.15], [0.15, 0.85], [0.5, 0.97], [0.5, 0.03]]) {
           const hit = document.elementFromPoint(r.x + r.width * x, r.y + r.height * y);
-          if (!node.contains(hit)) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName]); break; }
+          if (!node.contains(hit) && !(node.tagName === 'VIDEO' && hit?.closest('.lesson-self-preview'))) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName]); break; }
         }
       }
       return errors;
@@ -557,7 +580,7 @@ async function checkVideo(room) {
     await tutor.setViewportSize({ width, height });
     await checkSmall(tutor, 'teacher-' + width);
     if (width === 393) {
-      const video = tutor.locator('[data-video-media] video');
+      const video = tutor.locator('[data-video-media] .camera-frame > video');
       const frame = await video.boundingBox();
       await drag(room, { x: frame.x + 40, y: frame.y + 40 }, { x: 140, y: height - 10 });
       assert((await video.boundingBox()).y > frame.y + 50, 'The video follows a touch drag');
@@ -578,7 +601,7 @@ async function checkVideo(room) {
   await tutor.setViewportSize({ width: 1440, height: 900 });
   assert.deepEqual(failures, []);
   await student.setViewportSize({ width: 1366, height: 768 });
-  await live(student, '[data-video-media] video');
+  await live(student, '[data-video-media] .camera-frame > video');
   await expect(expand(student)).toBeVisible();
   await materials(tutor, 'Pictures');
   await tutor.locator('input[type="file"][accept="image/*"]').first().setInputFiles(join(root, 'src/whiteboard/fixtures/lip-biter-240.jpg'));
@@ -604,7 +627,7 @@ async function checkVideo(room) {
     });
     await page.waitForFunction(rooms => window.smokeReceived.filter(m => m.t === 'room').length > rooms, rooms);
     await expect(student.getByText('Tutor-led video')).toBeVisible();
-    for (const side of [student, tutor]) await live(side, '[data-video-stage] video');
+    for (const side of [student, tutor]) await live(side, '[data-video-stage] > video');
   }
   await student.getByRole('button', { name: 'Leave video' }).tap();
   await expect(tutor.getByText(/Waiting for your student to rejoin/)).toBeVisible();
@@ -614,7 +637,7 @@ async function checkVideo(room) {
   await tutor.getByRole('button', { name: 'Back to board' }).click();
   await expect(stage(student)).toHaveCount(0);
   for (const page of [student, tutor]) {
-    await live(page, '[data-video-media] video');
+    await live(page, '[data-video-media] .camera-frame > video');
     await expectCamera(page, true);
     await expect(expand(page)).toBeVisible();
   }
@@ -623,7 +646,7 @@ async function checkVideo(room) {
 
 // The Windows WebKit binary has no media stack. Exercise only dialog behavior,
 // layout and real room messages with stand-in tracks. Never count this as a call.
-async function checkVideoControls({ tutor, student }) {
+async function stubWebKitMedia({ tutor, student }) {
   for (const page of [tutor, student]) {
     await page.evaluate(() => {
       const stream = () => {
@@ -645,6 +668,10 @@ async function checkVideoControls({ tutor, student }) {
       };
     });
   }
+}
+
+async function checkVideoControls({ tutor, student }) {
+  await stubWebKitMedia({ tutor, student });
   const button = (page, name) => page.getByRole('button', { name, exact: true });
   await button(tutor, 'Start video').click();
   await student.getByRole('button', { name: /Start video|Join .* on video/ }).click();
@@ -674,6 +701,13 @@ async function checkVideoControls({ tutor, student }) {
 
 try {
   const base = await start();
+  if (!caseFilter || layoutCase.includes(caseFilter)) {
+    const room = await session(base, false);
+    if (browserName === 'webkit') await stubWebKitMedia(room);
+    const { checkCameraCorners } = await import('./check-camera-corners.mjs');
+    await check(room, layoutCase, () => checkCameraCorners(room, { out, materials, media: browserName !== 'webkit' }));
+    await room.context.close();
+  }
   const retryCase = 'Retry video after a blocked connection';
   if (browserName !== 'webkit' && (!caseFilter || retryCase.includes(caseFilter))) {
     const { checkRetry } = await import('./edge-call.mjs');
@@ -805,6 +839,7 @@ try {
     }
   }
   for (const mobile of [false, true]) {
+    if (caseFilter && layoutCase.includes(caseFilter)) break;
     const room = await session(base, mobile), { tutor, student } = room;
     await check(room, 'Alphabet remains a reference strip and creates no tiles', async () => {
       let start;
@@ -1128,7 +1163,7 @@ try {
   }
 } catch (error) { report.fatal = error.stack; }
 finally {
-  await browser?.close(); realtime?.close(); await vite?.close();
+  await peerBrowser?.close(); await browser?.close(); realtime?.close(); await vite?.close();
   if (devTransport?.listening) await new Promise(resolve => devTransport.close(resolve));
   if (server?.listening) await new Promise(resolve => server.close(resolve));
   report.passed = !report.fatal && !report.pageErrors.length && report.cases.length > 0 && report.cases.every(item => item.passed);

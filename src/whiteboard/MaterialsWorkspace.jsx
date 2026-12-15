@@ -24,7 +24,7 @@ function TeachingNavigation({ lesson, activity, lessonTrigger, activityTrigger, 
   const shortcut = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-violet-800 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-violet-600';
   return <>
     {slot && createPortal(
-      <nav ref={row} aria-label="Teaching tools" className={`flex w-max shrink-0 items-center gap-1 whitespace-nowrap ${fits ? '' : 'invisible'}`}>
+      <nav ref={row} data-teaching-shortcuts aria-label="Teaching tools" className={`flex w-max shrink-0 items-center gap-1 whitespace-nowrap ${fits ? '' : 'invisible'}`}>
         <section aria-label="Lesson shortcuts">
           <button type="button" ref={fits ? lessonTrigger : null} aria-label={lesson.title} title={lesson.detail || lesson.title} onClick={lesson.onOpen} className={shortcut}>
             <BookOpen className="h-4 w-4" aria-hidden="true" />{lesson.title}
