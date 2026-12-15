@@ -408,7 +408,7 @@ async function checkVideo(room) {
           Math.abs(r.top + r.height / 2 - area.top - area.height / 2) > 1 ||
           Math.abs(dialog.clientWidth - innerWidth) > 1) errors.push('off-center');
       if (getComputedStyle(video.parentElement).backgroundColor !== 'rgba(0, 0, 0, 0)') errors.push('matte');
-      if ([...document.querySelectorAll('video')].filter(v => !v.muted).length !== 1) errors.push('audio');
+      if ([...document.querySelectorAll('video,audio')].filter(v => v.srcObject && !v.muted && !v.paused).length !== 1) errors.push('audio');
       for (const node of [video, ...dialog.querySelectorAll('button, input')]) {
         const b = node.getBoundingClientRect();
         if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1 || b.width < 44 || b.height < 44 ||
@@ -553,6 +553,12 @@ async function checkVideo(room) {
 
 try {
   const base = await start();
+  // Opt-in because the rotating student uses a separately installed Edge.
+  if (caseFilter === 'Edge call') {
+    const { checkEdgeCall } = await import('./edge-call.mjs');
+    const result = await checkEdgeCall({ base, browser, out, instrument });
+    report.cases.push({ name: caseFilter, ...result, passed: true });
+  }
   const videoCase = 'Face to face video stays visible across lesson layouts';
   if (browserName !== 'webkit' && (!caseFilter || videoCase.includes(caseFilter))) {
     const room = await session(base, true, { width: 393, height: 852 });

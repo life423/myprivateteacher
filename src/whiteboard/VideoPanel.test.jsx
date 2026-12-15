@@ -129,7 +129,8 @@ describe('compact video panel', () => {
   });
 
   it('keeps remote playback and call controls available after minimizing an active call', () => {
-    const panel = mount({ call: activeCall() });
+    const setChecking = vi.fn();
+    const panel = mount({ call: { ...activeCall(), sound: { setChecking } } });
     expect(state(panel)).toBe('expanded');
     const frame = panel.tree.props.children[1];
     const player = frame.props.children;
@@ -140,9 +141,10 @@ describe('compact video panel', () => {
     expect(hiddenFrame.props['aria-hidden']).toBe(true);
     expect(hiddenFrame.props.children.type).toBe(player.type);
     expect(hiddenFrame.props.children.props.stream).toBe(player.props.stream);
-    expect(hiddenFrame.props.children.props.muted).not.toBe(true);
     const controls = nodes(panel.tree).filter((node) => typeof node.type === 'function' && node.type.name === 'RoundButton');
-    expect(controls.map((node) => node.props.label)).toEqual(['Mute microphone', 'Turn camera off', 'Leave video']);
+    expect(controls.map((node) => node.props.label)).toEqual(['Mute microphone', 'Turn camera off', 'Sound check', 'Leave video']);
+    controls[2].props.onClick();
+    expect(setChecking).toHaveBeenCalledWith(true);
     controls[0].props.onClick(); controls[1].props.onClick();
     expect(panel.call.toggleMic).toHaveBeenCalledOnce(); expect(panel.call.toggleCam).toHaveBeenCalledOnce();
     expect(panel.call.stop).not.toHaveBeenCalled();
