@@ -79,10 +79,14 @@ async function instrument(page) {
   page.on('pageerror', error => report.pageErrors.push(error.message));
   await page.addInitScript(() => {
     window.smokeSent = []; window.smokeReceived = [];
+    const Peer = window.RTCPeerConnection;
+    if (Peer) window.RTCPeerConnection = class extends Peer {
+      constructor(...args) { super(...args); window.connection = this; }
+    };
     document.addEventListener('pointerdown', event => { window.smokePointerId = event.pointerId; }, true);
     const Native = window.WebSocket;
     window.WebSocket = class extends Native {
-      constructor(...args) { super(...args); this.addEventListener('message', event => { try { window.smokeReceived.push(JSON.parse(event.data)); } catch {} }); }
+      constructor(...args) { super(...args); if (this.url.endsWith('/ws')) window.smokeSocket = this; this.addEventListener('message', event => { try { window.smokeReceived.push(JSON.parse(event.data)); } catch {} }); }
       send(data) { try { window.smokeSent.push(JSON.parse(data)); } catch {} super.send(data); }
     };
   });
@@ -417,7 +421,10 @@ async function checkVideo(room) {
   }
   await handle.dblclick();
   await expand(tutor).click();
-  await expect(stage(student)).toHaveCount(0);
+  await expect(stage(student)).toBeVisible();
+  await expect(student.getByRole('button', { name: 'Back to board' })).toHaveCount(0);
+  await student.keyboard.press('Escape');
+  await expect(stage(student)).toBeVisible();
   const verify = async (page, name, fill = false) => {
     await live(page, '[data-video-stage] video');
     await page.screenshot({ path: join(out, 'video-' + name + '.png') });
@@ -465,6 +472,8 @@ async function checkVideo(room) {
   assert((await stage(tutor).boundingBox()).width < full.width / 2);
   await tutor.keyboard.press('Escape');
   await expect(expand(tutor)).toBeFocused();
+  await expect(stage(student)).toHaveCount(0);
+  assert.deepEqual(await studentView(), original);
   await tutor.getByRole('button', { name: /Lesson controls/ }).first().click();
   await pause(300);
   await tutor.screenshot({ path: join(out, 'video-controls.png') });
@@ -474,11 +483,13 @@ async function checkVideo(room) {
   await tutor.screenshot({ path: join(out, 'video-guide.png') });
   await tutor.locator('[data-tutor-guide] [data-call-preview]').click();
   await verify(tutor, 'from-guide');
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
   assert.deepEqual(await stage(tutor).boundingBox(), full, 'The guide does not shift or shrink expanded video');
   await tutor.keyboard.press('Escape');
   await expect(tutor.locator('[data-tutor-guide] [data-call-preview]')).toBeVisible();
   await tutor.keyboard.press('Escape');
   await expand(student).tap();
+  await expect(stage(tutor)).toHaveCount(0);
   const slider = student.getByRole('slider', { name: 'Video size' });
   const track = await slider.boundingBox();
   await slider.tap({ position: { x: track.width / 3, y: 22 } });
@@ -566,10 +577,31 @@ async function checkVideo(room) {
   await verify(student, 'from-library');
   await student.keyboard.press('Escape');
   await student.keyboard.press('Escape');
+  await expand(student).tap();
+  await expect(student.getByRole('button', { name: 'Back to board' })).toBeVisible();
   await expand(tutor).click();
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
+  await expect(student.getByRole('button', { name: 'Back to board' })).toHaveCount(0);
+  await tutor.getByRole('button', { name: 'Back to board' }).click();
+  await expect(stage(student)).toHaveCount(0);
+  await expand(tutor).click();
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
+  for (const page of [student, tutor]) {
+    const rooms = await page.evaluate(() => {
+      window.smokeSocket.close();
+      return window.smokeReceived.filter(m => m.t === 'room').length;
+    });
+    await page.waitForFunction(rooms => window.smokeReceived.filter(m => m.t === 'room').length > rooms, rooms);
+    await expect(student.getByText('Tutor-led video')).toBeVisible();
+    for (const side of [student, tutor]) await live(side, '[data-video-stage] video');
+  }
   await student.getByRole('button', { name: 'Leave video' }).tap();
-  await expect(stage(tutor)).toHaveCount(0);
+  await expect(tutor.getByText(/Waiting for your student to rejoin/)).toBeVisible();
+  await expect(stage(student)).toHaveCount(0);
   await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
+  await tutor.getByRole('button', { name: 'Back to board' }).click();
+  await expect(stage(student)).toHaveCount(0);
   for (const page of [student, tutor]) {
     await live(page, '[data-video-media] video');
     await expectCamera(page, true);
@@ -578,8 +610,72 @@ async function checkVideo(room) {
   return { sizes, simulatedMedia: true, cameraToggleReceived: true, rejoined: true };
 }
 
+// The Windows WebKit binary has no media stack. Exercise only dialog behavior,
+// layout and real room messages with stand-in tracks. Never count this as a call.
+async function checkVideoControls({ tutor, student }) {
+  for (const page of [tutor, student]) {
+    await page.evaluate(() => {
+      const stream = () => {
+        const tracks = ['audio', 'video'].map(kind => ({ kind, enabled: true, stop() {} }));
+        return { getTracks: () => tracks, getAudioTracks: () => [tracks[0]], getVideoTracks: () => [tracks[1]] };
+      };
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => stream() } });
+      Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', { writable: true, value: null });
+      window.RTCPeerConnection = class {
+        addTrack(track) {
+          if (track.kind === 'video') {
+            this.ontrack({ streams: [stream()] });
+            this.connectionState = 'connected';
+            this.onconnectionstatechange();
+          }
+        }
+        close() {}
+        async getStats() { return new Map(); }
+      };
+    });
+  }
+  const button = (page, name) => page.getByRole('button', { name, exact: true });
+  await button(tutor, 'Start video').click();
+  await student.getByRole('button', { name: /Start video|Join .* on video/ }).click();
+  await button(tutor, 'Expand video').click();
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
+  await student.keyboard.press('Escape');
+  await expect(button(student, 'Back to board')).toHaveCount(0);
+  for (const [width, height] of lessonSizes(true)) {
+    await student.setViewportSize({ width, height });
+    await button(student, 'Fill video area').click();
+    await button(student, 'Fit full video').click();
+    assert(await student.locator('.lesson-video').evaluate(el =>
+      [...el.querySelectorAll('button, input')].every(node => {
+        const rect = node.getBoundingClientRect();
+        return rect.left >= -1 && rect.top >= -1 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight + 1 &&
+          rect.width >= 44 && rect.height >= 44 && node.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      })), 'Video control overflow at ' + width);
+  }
+  await button(student, 'Mute microphone').click();
+  await button(student, 'Turn camera off').click();
+  await button(tutor, 'Back to board').click();
+  await expect(student.locator('[data-video-stage]')).toHaveCount(0);
+  await expect(button(student, 'Unmute microphone')).toBeVisible();
+  await expect(button(student, 'Turn camera on')).toBeVisible();
+  return { layouts: lessonSizes(true).length, media: 'UI only, stub tracks' };
+}
+
 try {
   const base = await start();
+  const controlsOnly = 'Video controls with stand-in tracks';
+  if (browserName === 'webkit' && (!caseFilter || controlsOnly.includes(caseFilter))) {
+    const room = await session(base, true, { width: 393, height: 852 });
+    await check(room, controlsOnly, () => checkVideoControls(room), room.student);
+    await room.context.close();
+  }
+  const reconnect = 'Call reconnect keeps teacher-led video';
+  if (browserName !== 'webkit' && (!caseFilter || reconnect.includes(caseFilter))) {
+    const { checkReconnect } = await import('./edge-call.mjs');
+    const room = await session(base, true, { width: 390, height: 844 });
+    await check(room, reconnect, () => checkReconnect(room));
+    await room.context.close();
+  }
   const sidebarCase = 'Teacher sidebar stays private across screen sizes';
   if (!caseFilter || sidebarCase.includes(caseFilter)) {
     const { checkSidebar } = await import('./check-sidebar.mjs');

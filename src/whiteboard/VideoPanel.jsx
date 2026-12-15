@@ -119,7 +119,7 @@ function CallActions({ call }) {
 
 // The original player continues to own the audio. Keep this view above the
 // different board layouts so rotating the device doesn't close it.
-export function FaceToFace({ call, peerName, onReturn }) {
+export function FaceToFace({ call, peerName, following, onReturn }) {
   const dialog = useRef(null);
   const [size, setSize] = useState(100);
   const [fill, setFill] = useState(false);
@@ -129,17 +129,19 @@ export function FaceToFace({ call, peerName, onReturn }) {
     return () => node.close();
   }, []);
   return <dialog ref={dialog} aria-label={`Video with ${peerName}`} className="lesson-video"
-    onCancel={event => { event.preventDefault(); onReturn(); }}
+    onCancel={event => { event.preventDefault(); if (!following) onReturn(); }}
     onKeyDown={event => event.stopPropagation()}>
     <div className="flex min-h-0 flex-1 items-center justify-center">
       <div data-video-stage={fill ? 'fill' : 'fit'} style={{ width: size + '%', height: size + '%' }} className="camera-frame">
-        <StreamVideo stream={call.remoteStream} className="rounded-2xl shadow-lg" />
+        {call.remoteStream ? <StreamVideo stream={call.remoteStream} className="rounded-2xl shadow-lg" />
+          : <p role="status" className="grid h-full place-items-center text-center font-semibold text-slate-700">Waiting for {peerName} to rejoin video…</p>}
       </div>
     </div>
     <div className="lesson-video-bar rounded-2xl bg-white p-2 shadow-lg">
+      {following ? <span role="status" className="px-2 text-sm font-semibold text-slate-600">Tutor-led video</span> :
       <button type="button" onClick={onReturn} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-violet-50 px-3 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
         <ArrowLeft aria-hidden="true" size={18} />Back to board
-      </button>
+      </button>}
       <div className="lesson-video-sizing flex min-w-0 items-center justify-center gap-2">
         <label className="flex min-w-0 max-w-64 flex-1 items-center gap-3 whitespace-nowrap px-2 text-xs font-semibold text-slate-700">
           Video size

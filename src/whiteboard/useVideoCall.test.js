@@ -157,6 +157,37 @@ afterEach(() => {
 });
 
 describe('a video call recovering its room connection', () => {
+  it('shares view changes without starting a device or rebuilding a connection, and restores the choice on rejoin', async () => {
+    const { instances, getUserMedia } = browser();
+    const tutor = mountCall('tutor');
+    const student = mountCall('student');
+    student.call.handle({ t: 'rtc:view', expanded: true });
+    expect(student.call.teacherView).toBe(true);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(student.call.localStream).toBeNull();
+    student.call.leadView(false);
+    expect(student.send).not.toHaveBeenCalled();
+    expect(student.call.teacherView).toBe(true);
+    student.call.peerGone();
+    expect(student.call.teacherView).toBe(false);
+
+    await startCall(tutor);
+    tutor.send.mockClear();
+    tutor.call.leadView(true);
+    tutor.call.handle({ t: 'rtc:view', expanded: false });
+    expect(tutor.call.teacherView).toBe(true);
+    expect(tutor.send).toHaveBeenCalledExactlyOnceWith({ t: 'rtc:view', expanded: true });
+    expect(instances).toHaveLength(1);
+    tutor.call.peerGone();
+    expect(tutor.call.teacherView).toBe(true);
+    tutor.send.mockClear();
+    tutor.call.handle({ t: 'rtc:ready', id: 'returning-student' });
+    expect(tutor.send).toHaveBeenCalledWith({ t: 'rtc:view', expanded: true });
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    tutor.call.stop();
+    expect(tutor.call.teacherView).toBe(false);
+  });
+
   it.each(['tutor', 'student'])('reannounces %s media once after confirmed rejoin, retaining mute and camera settings', async (role) => {
     const { instances, getUserMedia } = browser();
     const hook = mountCall(role);
@@ -272,13 +303,15 @@ describe('a video call recovering its room connection', () => {
     const firstPc = instances[1];
     await firstPc.onnegotiationneeded();
     await secondPc.onnegotiationneeded();
-    first.call.handle({ t: 'rtc:description', description: secondPc.localDescription });
-    second.call.handle({ t: 'rtc:description', description: firstPc.localDescription });
-    await first.flush();
-    await second.flush();
     const tutorPc = firstRole === 'tutor' ? firstPc : secondPc;
     const studentPc = firstRole === 'student' ? firstPc : secondPc;
     const tutorHook = firstRole === 'tutor' ? first : second;
+    const studentHook = firstRole === 'student' ? first : second;
+    expect(studentPc.setLocalDescription).not.toHaveBeenCalled();
+    expect(tutorPc.localDescription.type).toBe('offer');
+    studentHook.call.handle({ t: 'rtc:description', description: tutorPc.localDescription });
+    await studentHook.flush();
+    expect(studentPc.localDescription.type).toBe('answer');
     tutorHook.call.handle({ t: 'rtc:description', description: studentPc.localDescription });
     await tutorHook.flush();
     expect(tutorPc.signalingState).toBe('stable');
@@ -436,12 +469,13 @@ describe('a video call recovering its room connection', () => {
     expect(getUserMedia).toHaveBeenCalledOnce();
   });
 
-  it('keeps the polite-student collision rollback and the tutor offer intact', async () => {
+  it('keeps collision rollback for a legacy tutor without a readiness ID', async () => {
     const { instances } = browser();
     const tutor = mountCall('tutor');
     const student = mountCall('student');
     await startCall(tutor);
-    await startCall(student);
+    student.call.handle({ t: 'rtc:ready' });
+    await startCall(student, null);
     const [tutorPc, studentPc] = instances;
     await tutorPc.onnegotiationneeded();
     await studentPc.onnegotiationneeded();

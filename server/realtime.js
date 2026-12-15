@@ -1257,6 +1257,13 @@ export function attachRealtime(server, options = {}) {
       relayRtc(ws, { t: 'rtc:ready', ...(id ? { id } : {}) });
     },
 
+    // The teacher leads the in-app video view. Never forward student requests,
+    // media settings, or browser fullscreen commands.
+    'rtc:view'(ws, msg) {
+      if (!isTutor(ws) || typeof msg.expanded !== 'boolean') return;
+      send(ws.room.student, { t: 'rtc:view', expanded: msg.expanded });
+    },
+
     'rtc:leave'(ws) {
       relayRtc(ws, { t: 'rtc:leave' });
     },

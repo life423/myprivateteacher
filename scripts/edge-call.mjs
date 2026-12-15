@@ -13,10 +13,6 @@ const laptops = [[1024, 768], [1280, 720], [1366, 768], [1440, 900], [1536, 864]
 // Keep the real browser's synthetic microphone. A canvas track can switch
 // camera dimensions mid-call independently of the emulated screen dimensions.
 function setup(student) {
-  const Native = window.RTCPeerConnection;
-  window.RTCPeerConnection = class extends Native {
-    constructor(...args) { super(...args); window.connection = this; }
-  };
   if (!student) return;
   const devices = navigator.mediaDevices;
   const get = devices.getUserMedia.bind(devices);
@@ -69,12 +65,15 @@ async function audioReading(page) {
 
 // Check real inbound media and displayed frames, including when the call
 // player is hidden by an expanded view. These probes run only in this test.
-async function checkMedia(page) {
+async function checkMedia(page, { muted = false } = {}) {
+  // The decoder may generate a little comfort noise on a silent stream.
+  if (muted) await page.waitForTimeout(350);
   const before = await audioReading(page);
   await expect.poll(async () => {
     const after = await audioReading(page);
+    const energy = after.energy - (before.energy || 0);
     return after.players === 1 && after.combined && after.packets > (before.packets || 0) &&
-      after.energy > (before.energy || 0) && after.frames > (before.frames || 0);
+      (muted ? energy >= 0 && energy < 0.00001 : energy > 0) && after.frames > (before.frames || 0);
   }, { timeout: 8000, message: 'Expected two-way audio and video with one combined player' }).toBe(true);
   await page.waitForFunction(() => {
     const player = document.querySelector('[data-video-stage] video') || document.querySelector('[data-video-media] video');
@@ -87,6 +86,43 @@ async function checkMedia(page) {
 }
 
 const action = (page, name) => page.getByRole('button', { name, exact: true });
+export async function checkReconnect({ tutor, student }) {
+  const pages = [tutor, student];
+  await action(tutor, 'Start video').click();
+  await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
+  await action(tutor, 'Expand video').click();
+  const reconnects = Number(process.env.MPT_RECONNECTS || 8);
+  let mutedReconnects = 0;
+  for (let n = 0; n <= reconnects; n++) {
+    try {
+      const muted = n > 0 && (n - 1) % 4 >= 2;
+      if (muted) mutedReconnects++;
+      if (n % 4 === 3) await action(student, 'Mute microphone').tap();
+      if (n > 1 && n % 4 === 1) await action(student, 'Unmute microphone').tap();
+      if (n) {
+        const page = pages[n % 2];
+        await page.evaluate(() => { window.dropped = window.connection; window.smokeSocket.close(); });
+        await page.waitForFunction(() => window.connection !== window.dropped);
+      }
+      await expect(student.getByText('Tutor-led video')).toBeVisible();
+      await expect(action(student, muted ? 'Unmute microphone' : 'Mute microphone')).toBeVisible();
+      await Promise.all([checkMedia(tutor, { muted }), checkMedia(student)]);
+      assert.equal(await student.evaluate(() => window.smokeSent.some(m => m.description?.type === 'offer')),
+        false, 'Only the tutor should initiate a fresh connection with current clients');
+    } catch (error) {
+      const states = await Promise.all(pages.map(p => p.evaluate(() => ({
+        pc: window.connection?.connectionState,
+        ice: window.connection?.iceConnectionState,
+        players: [...document.querySelectorAll('video')].map(v => [v.muted, v.paused, v.readyState]),
+        signal: [window.smokeSent, window.smokeReceived].map(list => list.filter(m => m.t.startsWith('rtc:')).slice(-18).map(m => m.description?.type || m.t)),
+      }))));
+      const media = await Promise.all(pages.map(audioReading));
+      throw new Error('Call attempt ' + n + ' ' + JSON.stringify({ states, media }) + ' ' + error.message);
+    }
+  }
+  return { reconnects, mutedReconnects };
+}
+
 async function checkRecovery(tutor, student) {
   await action(student, 'Mute microphone').tap();
   await checkMedia(student);
@@ -100,9 +136,13 @@ async function checkRecovery(tutor, student) {
   for (const page of [student, tutor]) {
     await action(page, 'Leave video').click();
     if (page === student) await student.evaluate(() => window.stopDrawing());
-    for (const p of [student, tutor]) await expect(p.locator('[data-video-stage]')).toHaveCount(0);
+    await expect(student.locator('[data-video-stage]')).toHaveCount(0);
+    if (page === student) await expect(tutor.getByText(/Waiting for your student to rejoin/)).toBeVisible();
+    else await expect(tutor.locator('[data-video-stage]')).toHaveCount(0);
     await page.getByRole('button', { name: /Start video|Join .* on video/ }).click();
-    await Promise.all([student, tutor].map(checkMedia));
+    if (page === student) await expect(student.getByText('Tutor-led video')).toBeVisible();
+    else await expect(action(tutor, 'Expand video')).toBeVisible();
+    await Promise.all([student, tutor].map(page => checkMedia(page)));
   }
 }
 
@@ -143,8 +183,12 @@ export async function checkEdgeCall({ base, browser, out, instrument }) {
     await student.goto(base + '/whiteboard/' + code);
     await action(tutor, 'Start video').click();
     await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
-    await Promise.all(pages.map(p => action(p, 'Expand video').click()));
-    await Promise.all(pages.map(checkMedia));
+    await action(tutor, 'Expand video').click();
+    await expect(student.getByText('Tutor-led video')).toBeVisible();
+    await expect(action(student, 'Back to board')).toHaveCount(0);
+    await student.keyboard.press('Escape');
+    await expect(student.locator('[data-video-stage]')).toBeVisible();
+    await Promise.all(pages.map(page => checkMedia(page)));
     await Promise.all(pages.map(p => p.evaluate(() => { window.firstConnection = window.connection; window.firstPlayer = document.querySelector('[data-video-media] video'); })));
     let count = 0;
     for (const [index, [w, h]] of screens.entries()) {
@@ -175,14 +219,35 @@ export async function checkEdgeCall({ base, browser, out, instrument }) {
         count++;
       }
     }
-    await Promise.all(pages.map(checkMedia));
+    await Promise.all(pages.map(page => checkMedia(page)));
     for (const page of pages) {
       assert(await page.evaluate(() => window.firstConnection === window.connection), 'Call restarted during rotation');
     }
     const sound = await Promise.all(pages.map(audioReading));
     assert.equal(count, screens.length * 2);
+    await student.setViewportSize({ width: 390, height: 844 });
+    await student.evaluate(() => window.rotateCamera(true));
+    for (let n = 0; n < 10; n++) {
+      await action(tutor, 'Back to board').click();
+      await expect(student.locator('[data-video-stage]')).toHaveCount(0);
+      await action(tutor, 'Expand video').click();
+      await expect(student.getByText('Tutor-led video')).toBeVisible();
+      await Promise.all(pages.map(page => checkMedia(page)));
+    }
+    const seconds = Number(process.env.MPT_CALL_SECONDS || 0);
+    const started = Date.now();
+    let samples = 0;
+    while (Date.now() - started < seconds * 1000) {
+      await Promise.all(pages.map(page => checkMedia(page)));
+      samples++;
+      await tutor.waitForTimeout(1200);
+    }
+    for (const p of pages) {
+      assert(await p.evaluate(() => window.firstConnection === window.connection &&
+        window.firstPlayer === document.querySelector('[data-video-media] video')));
+    }
     await checkRecovery(tutor, student);
-    return { teacher: browser.version(), studentEdge: edge.version(), screens, laptops, orientations: count, sound, recovery: true };
+    return { teacher: browser.version(), studentEdge: edge.version(), screens, laptops, orientations: count, sound, seconds, samples, cycles: 10, recovery: true };
   } catch (error) {
     for (const p of pages) console.log(await p.evaluate(() => ({
       state: window.connection?.connectionState,

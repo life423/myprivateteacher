@@ -634,6 +634,20 @@ describe('letter tiles', () => {
 });
 
 describe('video call setup', () => {
+  it('only forwards a teacher’s boolean video view to their own student', async () => {
+    const { tutor, code } = await openRoom();
+    const { student } = await joinRoom(code);
+    const other = await openRoom();
+    const outsider = await joinRoom(other.code);
+    student.send({ t: 'rtc:view', expanded: true });
+    tutor.send({ t: 'rtc:view', expanded: 'yes' });
+    for (const expanded of [true, false]) {
+      tutor.send({ t: 'rtc:view', expanded, extra: 'ignored' });
+      expect(await student.take('rtc:view')).toEqual({ t: 'rtc:view', expanded });
+    }
+    await Promise.all([nothing(tutor, 'rtc:view'), nothing(outsider.student, 'rtc:view'), nothing(student, 'rtc:view')]);
+  });
+
   it('passes call setup between the two people in a room, and nobody else', async () => {
     const { tutor, code } = await openRoom();
     const { student } = await joinRoom(code);

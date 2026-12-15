@@ -384,13 +384,17 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
     if (callPlayer.current) callPlayer.current.srcObject = null;
     callPlayer.current = null;
   }, [call?.remoteStream]);
-  const [faceToFace, setFaceToFace] = useState(false);
-  const expandVideo = () => setFaceToFace(true);
+  const [localVideo, setLocalVideo] = useState(false);
+  const expandVideo = () => teacher ? call.leadView(true) : setLocalVideo(true);
+  const following = !teacher && call?.teacherView;
   useEffect(() => {
-    if (!call?.remoteStream) setFaceToFace(false);
-  }, [call?.remoteStream]);
-  const enlarged = faceToFace && call?.remoteStream && (
-    <FaceToFace call={call} peerName={peerName} onReturn={() => setFaceToFace(false)} />
+    // A teacher taking over an already enlarged student view also owns its exit.
+    if (!call?.remoteStream || following) setLocalVideo(false);
+  }, [call?.remoteStream, following]);
+  const showVideo = teacher ? call?.teacherView && call.localStream : (following || localVideo) && call?.remoteStream;
+  const enlarged = showVideo && (
+    <FaceToFace call={call} peerName={peerName} following={following}
+      onReturn={teacher ? () => call.leadView(false) : () => setLocalVideo(false)} />
   );
   // A board with its own focus toggle keeps the exit in the same place, clear of the paper.
   const board = renderBoard
