@@ -1,12 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronRight, Maximize2, Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Maximize2, Mic, MicOff, Minimize2, PhoneOff, Video, VideoOff } from 'lucide-react';
 import './ObjectSizeControl.css';
 import './videoPanel.css';
 
 function StreamVideo({ stream, muted = false, mirrored = false, className = '' }) {
   const ref = useRef(null);
   useEffect(() => {
-    if (ref.current && ref.current.srcObject !== stream) ref.current.srcObject = stream || null;
+    const video = ref.current;
+    // WebRTC can change resolution or orientation without changing streams.
+    const measure = () => {
+      if (video.videoWidth && video.videoHeight) {
+        video.style.setProperty('--camera-ratio', video.videoWidth / video.videoHeight);
+      }
+    };
+    video.addEventListener('resize', measure);
+    if (video.srcObject !== stream) video.srcObject = stream || null;
+    measure();
+    return () => video.removeEventListener('resize', measure);
   }, [stream]);
   return <video ref={ref} autoPlay playsInline muted={muted} className={`${mirrored ? '-scale-x-100' : ''} ${className}`} />;
 }
@@ -60,8 +70,8 @@ export function PopupVideo({ stream, peer, onExpand }) {
   }, []);
   return <button ref={anchor} type="button" data-call-preview={peer} aria-label={`Expand ${peer} video`} title={`Expand ${peer} video`}
     onClick={onExpand} aria-haspopup="dialog"
-    className={covered ? 'block aspect-[4/3] min-h-11 min-w-11 w-[min(22vw,15dvh,8rem)] max-w-[35%] shrink-0 overflow-hidden rounded-lg bg-slate-900 focus-visible:outline-violet-600' : 'hidden'}>
-    {covered && <StreamVideo stream={stream} muted className="pointer-events-none h-full w-full object-contain" />}
+    className={covered ? 'camera-frame block aspect-[4/3] min-h-11 min-w-11 w-[min(22vw,15dvh,8rem)] max-w-[35%] shrink-0 rounded-lg focus-visible:outline-violet-600' : 'hidden'}>
+    {covered && <StreamVideo stream={stream} muted className="pointer-events-none rounded-lg" />}
   </button>;
 }
 
@@ -94,54 +104,44 @@ function CallActions({ call }) {
 
 // The original player continues to own the audio. Keep this view above the
 // different board layouts so rotating the device doesn't close it.
-export function FaceToFace({ call, peerName, desktop, onReturn }) {
+export function FaceToFace({ call, peerName, onReturn }) {
   const dialog = useRef(null);
   const [size, setSize] = useState(100);
+  const [fill, setFill] = useState(false);
   useLayoutEffect(() => {
     const node = dialog.current;
     node.showModal();
     return () => node.close();
   }, []);
-  useLayoutEffect(() => {
-    const node = dialog.current;
-    // Sibling refs may not be attached yet when switching layouts mid-call.
-    const board = node.parentElement.querySelector('.wb-board');
-    if (!desktop || !board) return undefined;
-    const position = () => {
-      const rect = board.getBoundingClientRect();
-      Object.assign(node.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
-    };
-    position();
-    const observer = new ResizeObserver(position);
-    observer.observe(board);
-    window.addEventListener('resize', position);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', position);
-      node.removeAttribute('style');
-    };
-  }, [desktop]);
-
-  return <dialog ref={dialog} aria-label={`Video with ${peerName}`} className="lesson-video" data-desktop={desktop || undefined}
+  return <dialog ref={dialog} aria-label={`Video with ${peerName}`} className="lesson-video"
     onCancel={event => { event.preventDefault(); onReturn(); }}
     onKeyDown={event => event.stopPropagation()}>
     <div className="flex min-h-0 flex-1 items-center justify-center">
-      <div data-video-stage style={{ width: size + '%', height: size + '%' }} className="overflow-hidden rounded-2xl bg-slate-900 shadow-xl">
-        <StreamVideo stream={call.remoteStream} muted className="h-full w-full object-contain" />
+      <div data-video-stage={fill ? 'fill' : 'fit'} style={{ width: size + '%', height: size + '%' }} className="camera-frame">
+        <StreamVideo stream={call.remoteStream} muted className="rounded-2xl shadow-lg" />
       </div>
     </div>
     <div className="lesson-video-bar rounded-2xl bg-white p-2 shadow-lg">
       <button type="button" onClick={onReturn} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-violet-50 px-3 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
         <ArrowLeft aria-hidden="true" size={18} />Back to board
       </button>
-      <label className="flex min-w-0 items-center justify-center gap-3 whitespace-nowrap px-2 text-xs font-semibold text-slate-700">
-        Video size
-        <input aria-label="Video size" type="range" className="object-size-slider h-11 min-w-0 w-full max-w-48 rounded-lg focus-visible:outline-violet-600"
-          min="40" max="100" value={size} aria-valuetext={size + '%'} style={{ '--size-progress': (size - 40) / 60 * 100 + '%' }}
-          onChange={event => setSize(event.target.valueAsNumber)} />
-      </label>
+      <div className="lesson-video-sizing flex min-w-0 items-center justify-center gap-2">
+        <label className="flex min-w-0 max-w-64 flex-1 items-center gap-3 whitespace-nowrap px-2 text-xs font-semibold text-slate-700">
+          Video size
+          <input type="range" className="object-size-slider h-11 min-w-0 w-full rounded-lg focus-visible:outline-violet-600"
+            min="40" max="100" value={size} aria-valuetext={size + '%'} style={{ '--size-progress': (size - 40) / 60 * 100 + '%' }}
+            onChange={event => setSize(event.target.valueAsNumber)} />
+        </label>
+        <button type="button" onClick={() => setFill(was => !was)}
+          aria-label={fill ? 'Fit full video' : 'Fill video area'}
+          title={fill ? 'Show the whole camera picture' : 'Fill the available space by cropping the edges'}
+          className="inline-flex h-11 w-16 shrink-0 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-violet-600">
+          {fill ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+          {fill ? 'Fit' : 'Fill'}
+        </button>
+      </div>
       <div className="flex items-center gap-1">
-        {call.camOn && <StreamVideo stream={call.localStream} muted mirrored className="lesson-self-preview mr-2 h-11 w-16 rounded-lg bg-slate-900 object-contain" />}
+        {call.camOn && <span className="camera-frame lesson-self-preview mr-2 h-11 w-16"><StreamVideo stream={call.localStream} muted mirrored className="rounded-lg" /></span>}
         <CallActions call={call} />
       </div>
     </div>
@@ -270,7 +270,7 @@ export default function VideoPanel({ call, peerName, floating = false, collapse 
             {connected && <span className='h-2 w-2 shrink-0 rounded-full bg-emerald-500' role='img' aria-label='Connected' />}
           </span>
         )}
-        {expandedPicture && !slim && !folded && on && call.camOn && <StreamVideo stream={call.localStream} muted mirrored className="ml-auto h-8 w-10 rounded-md bg-slate-900 object-contain" />}
+        {expandedPicture && !slim && !folded && on && call.camOn && <span className="camera-frame ml-auto h-8 w-10"><StreamVideo stream={call.localStream} muted mirrored className="rounded-md" /></span>}
         {!open && !floating && startButton}
         <button
           type='button'
@@ -286,11 +286,11 @@ export default function VideoPanel({ call, peerName, floating = false, collapse 
       {/* Keep this wrapper and remote player mounted when folding, preserving remote audio. */}
       <div data-video-media aria-hidden={!expandedPicture || folded}
         style={slim ? { height: previewHeight } : undefined}
-        className={expandedPicture && !folded ? 'relative col-start-1 row-start-1 aspect-[4/3] min-h-0 w-full overflow-hidden rounded-xl bg-slate-900' : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'}>
+        className={expandedPicture && !folded ? 'camera-frame col-start-1 row-start-1 aspect-[4/3] min-h-0 w-full overflow-hidden rounded-xl' : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'}>
         {call.remoteStream ? (
-          <StreamVideo stream={call.remoteStream} className='absolute inset-0 h-full w-full object-contain' />
+          <StreamVideo stream={call.remoteStream} className="rounded-xl" />
         ) : expandedPicture ? (
-          <div className={`flex h-full items-center justify-center p-3 text-center font-semibold text-slate-300 ${floating ? 'text-xs' : 'text-sm'}`}>
+          <div className={`flex h-full items-center justify-center bg-slate-900 p-3 text-center font-semibold text-slate-300 ${floating ? 'text-xs' : 'text-sm'}`}>
             <p className='min-w-0 break-words'>{message}</p>
           </div>
         ) : null}

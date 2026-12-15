@@ -379,7 +379,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
     if (!call?.remoteStream) setFaceToFace(false);
   }, [call?.remoteStream]);
   const enlarged = faceToFace && call?.remoteStream && (
-    <FaceToFace call={call} peerName={peerName} desktop={arrangement === 'side'} onReturn={() => setFaceToFace(false)} />
+    <FaceToFace call={call} peerName={peerName} onReturn={() => setFaceToFace(false)} />
   );
   // A board with its own focus toggle keeps the exit in the same place, clear of the paper.
   const board = renderBoard

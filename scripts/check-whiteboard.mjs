@@ -384,20 +384,30 @@ async function checkVideo(room) {
   await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
   for (const page of [tutor, student]) {
     await live(page, '[data-video-media] video');
+    await expectCamera(page, true);
     await expect(expand(page)).toBeVisible();
     await pause(350);
     await page.screenshot({ path: join(out, page === tutor ? 'video-desktop.png' : 'video-phone.png') });
   }
   await expand(tutor).click();
   await expect(stage(student)).toHaveCount(0);
-  const verify = async (page, name) => {
+  const verify = async (page, name, fill = false) => {
     await live(page, '[data-video-stage] video');
     await page.screenshot({ path: join(out, 'video-' + name + '.png') });
-    const errors = await page.locator('.lesson-video').evaluate(dialog => {
+    const errors = await page.locator('.lesson-video').evaluate((dialog, fill) => {
       const video = dialog.querySelector('[data-video-stage] video');
       const errors = [];
       const r = video.getBoundingClientRect();
-      if (getComputedStyle(video).objectFit !== 'contain' || !video.muted || r.width < 100 || r.height < 80) errors.push('frame');
+      const area = video.parentElement.getBoundingClientRect();
+      const ratio = video.videoWidth / video.videoHeight;
+      const width = fill ? area.width : Math.min(area.width, area.height * ratio);
+      const height = fill ? area.height : Math.min(area.height, area.width / ratio);
+      if (Math.abs(r.width - width) > 1 || Math.abs(r.height - height) > 1 ||
+          getComputedStyle(video).objectFit !== (fill ? 'cover' : 'contain') || !video.muted) errors.push('frame');
+      if (Math.abs(r.left + r.width / 2 - innerWidth / 2) > 1 ||
+          Math.abs(r.top + r.height / 2 - area.top - area.height / 2) > 1 ||
+          Math.abs(dialog.clientWidth - innerWidth) > 1) errors.push('off-center');
+      if (getComputedStyle(video.parentElement).backgroundColor !== 'rgba(0, 0, 0, 0)') errors.push('matte');
       if ([...document.querySelectorAll('video')].filter(v => !v.muted).length !== 1) errors.push('audio');
       for (const node of [video, ...dialog.querySelectorAll('button, input')]) {
         const b = node.getBoundingClientRect();
@@ -405,18 +415,25 @@ async function checkVideo(room) {
           !node.contains(document.elementFromPoint(b.x + b.width/2, b.y + b.height/2)) || (node !== video && b.top < r.bottom)) errors.push(node.outerHTML.slice(0, 120));
       }
       return errors;
-    });
+    }, fill);
     assert.deepEqual(errors, [], name);
   };
+  const toggleFill = async (page, name) => {
+    const toggle = page.getByRole('button', { name: 'Fill video area' });
+    await toggle.tap();
+    await verify(page, name + '-fill', true);
+    await page.getByRole('button', { name: 'Fit full video' }).tap();
+    await expect(toggle).toBeVisible();
+  };
   await verify(tutor, 'large');
+  await toggleFill(tutor, 'large');
   await expectCamera(student, true);
   await tutor.getByRole('dialog').getByRole('button', { name: 'Turn camera off' }).click();
   await expectCamera(student, false);
   await tutor.getByRole('dialog').getByRole('button', { name: 'Turn camera on' }).click();
   await expectCamera(student, true);
   const full = await stage(tutor).boundingBox();
-  const board = await tutor.locator('main').boundingBox();
-  assert(Math.abs(full.x - board.x) < 1 && Math.abs(full.width - board.width) < 1 && full.height > board.height * 0.8);
+  assert(full.width >= tutor.viewportSize().width - 16 && full.height > tutor.viewportSize().height * 0.85);
   await tutor.getByRole('slider', { name: 'Video size' }).press('Home');
   assert((await stage(tutor).boundingBox()).width < full.width / 2);
   await tutor.keyboard.press('Escape');
@@ -430,6 +447,7 @@ async function checkVideo(room) {
   await tutor.screenshot({ path: join(out, 'video-guide.png') });
   await tutor.locator('[data-tutor-guide] [data-call-preview]').click();
   await verify(tutor, 'from-guide');
+  assert.deepEqual(await stage(tutor).boundingBox(), full, 'The guide does not shift or shrink expanded video');
   await tutor.keyboard.press('Escape');
   await expect(tutor.locator('[data-tutor-guide] [data-call-preview]')).toBeVisible();
   await tutor.keyboard.press('Escape');
@@ -442,10 +460,15 @@ async function checkVideo(room) {
   await student.locator('dialog').getByRole('button', { name: 'Mute microphone' }).tap();
   await expect(student.locator('dialog').getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
   const sizes = [[393, 852], [320, 568], [568, 320], [740, 390], [768, 1024], [1366, 768]];
+  for (const [width, height] of [[1280, 720], [1536, 864], [1920, 1080], [1024, 768], [640, 360], [600, 960]]) {
+    await student.setViewportSize({ width, height });
+    await verify(student, width + 'x' + height);
+  }
   for (const [width, height] of sizes) {
     await student.setViewportSize({ width, height });
     await pause(300);
     await verify(student, width + 'x' + height);
+    if (width === 393 || width === 740) await toggleFill(student, width);
   }
   await student.getByRole('button', { name: 'Back to board' }).tap();
   await expect(student.getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
@@ -457,6 +480,7 @@ async function checkVideo(room) {
       const errors = [];
       for (const node of panel.querySelectorAll('[data-video-media] video, button')) {
         const r = node.getBoundingClientRect();
+        if (node.tagName === 'VIDEO' && Math.abs(r.width - r.height * node.videoWidth / node.videoHeight) > 1) errors.push('camera aspect ratio');
         if (r.width < 44 || r.height < 44) errors.push([node.tagName, r.width, r.height]);
         for (const [x, y] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.85], [0.85, 0.15], [0.15, 0.85], [0.5, 0.97], [0.5, 0.03]]) {
           const hit = document.elementFromPoint(r.x + r.width * x, r.y + r.height * y);
