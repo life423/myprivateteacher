@@ -4,6 +4,25 @@ import { expect } from '@playwright/test';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
+async function checkVideoRow(page, out, name, enlarged = false) {
+  const panel = page.locator('[data-workspace-sidebar] [data-video-state]');
+  const geometry = await panel.evaluate(node => {
+    const buttons = [...node.querySelectorAll('button')];
+    const [action, toggle] = buttons.map(b => b.getBoundingClientRect());
+    const reachable = buttons.every(b => {
+      const r = b.getBoundingClientRect();
+      return r.width >= 44 && r.height >= 44 && b.scrollWidth <= b.clientWidth + 1 &&
+        b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    return { gap: toggle.left - action.right, top: action.top, left: action.left, reachable,
+      clipped: node.scrollWidth > node.clientWidth + 1, height: action.height, count: buttons.length };
+  });
+  assert(geometry.count === 2 && geometry.reachable && !geometry.clipped &&
+    Math.abs(geometry.gap - 8) <= 1 && (enlarged || geometry.height === 44), JSON.stringify(geometry));
+  if (name) await panel.screenshot({ path: join(out, name + '.png') });
+  return geometry;
+}
+
 async function checkPlayback(page) {
   await page.waitForFunction(() => {
     const video = document.querySelector('.lesson-self-preview video');
@@ -55,7 +74,28 @@ async function checkCorner(page, corner, expanded = false) {
 export async function checkCameraCorners({ tutor, student }, { out, materials, media }) {
   const pages = [tutor, student];
   const shot = name => tutor.screenshot({ path: join(out, name + '.png') });
+  const grip = tutor.getByRole('separator', { name: 'Resize lesson sidebar' });
+  await checkVideoRow(tutor, out, 'video-default');
+  await grip.press('Home');
+  await checkVideoRow(tutor, out, 'video-narrow');
+  await tutor.evaluate(() => { document.documentElement.style.fontSize = '150%'; });
+  await checkVideoRow(tutor, out, 'video-large-text', true);
+  await tutor.evaluate(() => { document.documentElement.style.removeProperty('font-size'); });
+  await grip.press('End');
+  const wide = await checkVideoRow(tutor, out, 'video-wide');
+  await button(tutor, 'Games').click();
+  await expect(button(tutor, 'Return to materials')).toBeVisible();
+  await tutor.locator('[data-workspace-sidebar]').screenshot({ path: join(out, 'video-games.png') });
+  await button(tutor, 'Return to materials').click();
+  await button(tutor, 'Show video details').press('Enter');
+  const open = await checkVideoRow(tutor, out, 'video-details');
+  assert.equal(open.left, wide.left);
+  assert.equal(open.top, wide.top);
+  await button(tutor, 'Hide video details').click();
+  await grip.dblclick();
   await button(tutor, 'Start video').click();
+  await expect(student.getByRole('button', { name: /Join .* on video/ })).toBeVisible();
+  await checkVideoRow(student, out, 'video-invitation');
   await student.getByRole('button', { name: /Start video|Join .* on video/ }).click();
   await Promise.all(pages.map(p => expect(button(p, 'Expand video')).toBeVisible()));
   if (media) await Promise.all(pages.map(checkPlayback));
@@ -79,7 +119,6 @@ export async function checkCameraCorners({ tutor, student }, { out, materials, m
   await materials(tutor, 'Pictures');
   await button(tutor.locator('#tutor-picture-library'), 'Add face from Smoke card 01').click();
   await expect(student.locator('[data-picture-piece]')).toHaveCount(1);
-  const grip = tutor.getByRole('separator', { name: 'Resize lesson sidebar' });
   const footer = tutor.locator('[data-board-footer]');
   const layouts = [];
   for (const [width, height] of [[1440, 900], [1280, 640], [1366, 768], [1024, 720], [1180, 560], [1920, 1080]]) {

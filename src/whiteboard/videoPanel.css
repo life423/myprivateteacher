@@ -1,3 +1,30 @@
+/* The sidebar resizes independently of the window. Keep the action and
+   disclosure together when the label has extra space beside it. */
+[data-workspace-sidebar] [data-video-state] { container: video-panel / inline-size; }
+.video-launcher {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.video-launcher > span {
+  flex: 1 0 auto;
+  gap: 8px;
+}
+.video-launcher > span,
+.video-launcher ~ p {
+  padding-inline-start: clamp(0px, 4cqi - 10px, 4px);
+}
+.video-launcher > button:first-of-type {
+  padding-inline: clamp(12px, 6cqi, 24px);
+}
+@container video-panel (max-width: 14rem) {
+  .video-launcher > span > svg { display: none; }
+}
+@container video-panel (max-width: 12.5rem) {
+  .video-launcher > span { display: none; }
+  .video-launcher > button:first-of-type { flex: 1; }
+}
+
 .video-lane {
   --footer: var(--board-footer-height, 0px);
   inset: clamp(0px, (100% - var(--footer) - 60px) / 2, 12px) 12px calc(var(--footer) + 12px) 12px;

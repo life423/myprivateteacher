@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronRight, Maximize2, Mic, MicOff, Minimize2, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, Maximize2, Mic, MicOff, Minimize2, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react';
 import './ObjectSizeControl.css';
 import './videoPanel.css';
 
@@ -278,7 +278,7 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
   else if (call.status === 'connecting') message = 'Connecting…';
   else if (!on && call.peerOnVideo) message = `${capitalise(peerName)} is on video`;
 
-  const Hide = floating ? ChevronDown : ChevronRight;
+  const Hide = floating ? ChevronDown : on ? ChevronRight : ChevronUp;
   const needsRetry = on && Boolean(call.problem);
   const expandedPicture = open && active && !needsRetry;
   const incoming = expandedPicture && call.remoteStream;
@@ -293,6 +293,7 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
   const padding = floating ? 16 : 24;
   const previewHeight = Math.max(44, Math.min(96, budget - padding - (tiny ? 0 : 52)));
   const compactFloating = floating && !open;
+  const launcher = !floating && !on;
   const startLabel = call.status === 'starting' ? 'Starting…' : call.peerOnVideo ? 'Join video' : 'Start video';
   const startButton = !on && (
     <button
@@ -300,9 +301,9 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
       onClick={start}
       disabled={call.status === 'starting'}
       aria-label={call.peerOnVideo ? `Join ${peerName} on video` : undefined}
-      className='inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-3 text-sm font-bold text-white hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50'
+      className='inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-full bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50'
     >
-      <Video className='video-start-icon h-4 w-4 shrink-0' aria-hidden='true' />
+      {!launcher && <Video className='h-4 w-4 shrink-0' aria-hidden='true' />}
       <span className='min-w-0 whitespace-normal text-center leading-snug'>{startLabel}</span>
     </button>
   );
@@ -313,7 +314,7 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
       style={expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined}
       className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
       {needsRetry && <p role="status" className={tiny ? 'sr-only' : 'text-center text-sm font-semibold text-slate-700'}>{call.problem}</p>}
-      <div className={needsRetry ? 'flex justify-center' : slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1 ${floating && open ? 'cursor-grab' : ''}`}>
+      <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1 ${floating && open ? 'cursor-grab' : ''}`}>
         {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming ? (
           <button type="button" onClick={onExpand} aria-label="Expand video" aria-haspopup="dialog" title="Expand video"
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl bg-violet-50 px-1.5 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
@@ -326,7 +327,7 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
             {connected && <span className='h-2 w-2 shrink-0 rounded-full bg-emerald-500' role='img' aria-label='Connected' />}
           </span>
         )}
-        {!open && !floating && startButton}
+        {launcher && startButton}
         {!needsRetry && <button
           type='button'
           onClick={() => changeOpen(!open)}
@@ -357,7 +358,7 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
         <div className={`col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
           <CallActions call={call} />
         </div>
-      ) : open ? startButton : null}
+      ) : open && floating ? startButton : null}
     </aside>
   );
 }
