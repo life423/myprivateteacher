@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronRight, Maximize2, Mic, MicOff, Minimize2, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Maximize2, Mic, MicOff, Minimize2, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react';
 import './ObjectSizeControl.css';
 import './videoPanel.css';
 
@@ -117,12 +117,20 @@ function CallActions({ call }) {
   </>;
 }
 
+function RetryVideo({ call, compact = false }) {
+  return <button type="button" onClick={call.retry} title="Retry video" aria-label="Retry video"
+    className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-violet-50 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600 ${compact ? '' : 'px-3'}`}>
+    {compact ? <span className="text-xs">Retry</span> : <><RefreshCw size={16} aria-hidden="true" />Retry video</>}
+  </button>;
+}
+
 // The original player continues to own the audio. Keep this view above the
 // different board layouts so rotating the device doesn't close it.
 export function FaceToFace({ call, peerName, following, onReturn }) {
   const dialog = useRef(null);
   const [size, setSize] = useState(100);
   const [fill, setFill] = useState(false);
+  const stageSize = call.problem ? 100 : size;
   useLayoutEffect(() => {
     const node = dialog.current;
     node.showModal();
@@ -132,8 +140,11 @@ export function FaceToFace({ call, peerName, following, onReturn }) {
     onCancel={event => { event.preventDefault(); if (!following) onReturn(); }}
     onKeyDown={event => event.stopPropagation()}>
     <div className="flex min-h-0 flex-1 items-center justify-center">
-      <div data-video-stage={fill ? 'fill' : 'fit'} style={{ width: size + '%', height: size + '%' }} className="camera-frame">
-        {call.remoteStream ? <StreamVideo stream={call.remoteStream} className="rounded-2xl shadow-lg" />
+      <div data-video-stage={fill ? 'fill' : 'fit'} style={{ width: stageSize + '%', height: stageSize + '%' }} className="camera-frame">
+        {call.problem ? <div className="flex h-full flex-col items-center justify-center gap-3">
+          <p role="status" className="text-center font-semibold text-slate-700">{call.problem}</p>
+          <RetryVideo call={call} />
+        </div> : call.remoteStream ? <StreamVideo stream={call.remoteStream} className="rounded-2xl shadow-lg" />
           : <p role="status" className="grid h-full place-items-center text-center font-semibold text-slate-700">Waiting for {peerName} to rejoin video…</p>}
       </div>
     </div>
@@ -175,7 +186,6 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
   const connected = call.status === 'connected';
   const active = on || Boolean(call.remoteStream) || activeStatuses.has(call.status);
   const [open, setOpen] = useState(() => !collapse && active);
-  const [showDetails, setShowDetails] = useState(false);
   const [budget, setBudget] = useState(Infinity);
   const panel = useRef(null);
   const userMinimized = useRef(false);
@@ -245,10 +255,11 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
   else if (!on && call.peerOnVideo) message = `${capitalise(peerName)} is on video`;
 
   const Hide = floating ? ChevronDown : ChevronRight;
-  const expandedPicture = open && active;
+  const needsRetry = on && Boolean(call.problem);
+  const expandedPicture = open && active && !needsRetry;
   const incoming = expandedPicture && call.remoteStream;
   const slim = incoming && budget < 220;
-  const tiny = floating && on && budget < 112;
+  const tiny = floating && on && budget < (needsRetry ? 140 : 112);
   const folded = tiny && !incoming;
   // In a single compact row only the padding surrounds the picture.
   // A second row needs another 44px for actions and an 8px gap.
@@ -274,8 +285,9 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
     <aside ref={panel} aria-label='Video call' data-video-state={open ? 'expanded' : 'compact'}
       style={expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined}
       className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
-      <div className={slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1 ${floating && open ? 'cursor-grab' : ''}`}>
-        {incoming ? (
+      {needsRetry && <p role="status" className={tiny ? 'sr-only' : 'text-center text-sm font-semibold text-slate-700'}>{call.problem}</p>}
+      <div className={needsRetry ? 'flex justify-center' : slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1 ${floating && open ? 'cursor-grab' : ''}`}>
+        {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming ? (
           <button type="button" onClick={onExpand} aria-label="Expand video" aria-haspopup="dialog" title="Expand video"
             className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl bg-violet-50 px-1.5 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
             <Maximize2 size={16} aria-hidden="true" /><span className={slim ? 'sr-only' : ''}>Expand</span>
@@ -283,13 +295,13 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
         ) : compactFloating && !on ? startButton : !folded && (
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-700">
             <Video className='h-4 w-4 shrink-0' aria-hidden='true' />
-            Video
+            {!open && call.status === 'connecting' ? 'Connecting…' : 'Video'}
             {connected && <span className='h-2 w-2 shrink-0 rounded-full bg-emerald-500' role='img' aria-label='Connected' />}
           </span>
         )}
         {expandedPicture && !slim && !folded && on && call.camOn && <span className="camera-frame ml-auto h-8 w-10"><StreamVideo stream={call.localStream} mirrored className="rounded-md" /></span>}
         {!open && !floating && startButton}
-        <button
+        {!needsRetry && <button
           type='button'
           onClick={() => changeOpen(!open)}
           aria-expanded={open}
@@ -298,7 +310,7 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
         >
           {open ? <Hide className='h-4 w-4' aria-hidden='true' /> : <ChevronDown className='h-4 w-4' aria-hidden='true' />}
-        </button>
+        </button>}
       </div>
       {/* Keep this wrapper and remote player mounted when folding, preserving remote audio. */}
       <div data-video-media aria-hidden={!expandedPicture || folded}
@@ -312,30 +324,8 @@ export default function VideoPanel({ call, player, peerName, floating = false, c
           </div>
         ) : null}
       </div>
-      {open && !active && <p className='break-words text-xs leading-relaxed text-slate-600'>{message}</p>}
-      {call.problem && <p role='status' className='break-words text-xs font-semibold text-rose-700'>{call.problem}</p>}
-      {open && !tiny && (call.problem || call.status === 'connecting' || showDetails) && call.details?.length > 0 && (
-        <div>
-          <button
-            type='button'
-            onClick={() => setShowDetails((was) => !was)}
-            aria-expanded={showDetails}
-            className='inline-flex min-h-11 max-w-full items-center text-left text-xs font-semibold text-slate-500 hover:text-slate-700 hover:underline'
-          >
-            {showDetails ? 'Hide connection details' : 'Connection details'}
-          </button>
-          {showDetails && (
-            <ol className='max-h-40 space-y-0.5 overflow-y-auto break-words rounded-lg bg-slate-50 p-2 text-[11px] leading-snug text-slate-600'>
-              {call.details.map((d, i) => (
-                <li key={i}>
-                  <span className='tabular-nums text-slate-400'>{new Date(d.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</span>{' '}
-                  {d.text}
-                </li>
-              ))}
-            </ol>
-          )}
-        </div>
-      )}
+      {open && !active && !call.problem && <p className='break-words text-xs leading-relaxed text-slate-600'>{message}</p>}
+      {!on && call.problem && <p role="status" className="break-words text-xs font-semibold text-slate-700">{call.problem}</p>}
       {on ? !(tiny && incoming) && (
         <div className={`col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
           <CallActions call={call} />

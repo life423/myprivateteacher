@@ -11,7 +11,7 @@ vi.mock('react', () => ({
 import VideoPanel from './VideoPanel.jsx';
 const mounted = [];
 function mount(props = {}, element = null) {
-  const call = { localStream: null, remoteStream: null, status: 'off', micOn: true, camOn: true, peerOnVideo: false, details: [], start: vi.fn(), stop: vi.fn(), toggleMic: vi.fn(), toggleCam: vi.fn(), ...props.call };
+  const call = { localStream: null, remoteStream: null, status: 'off', micOn: true, camOn: true, peerOnVideo: false, retry: vi.fn(), start: vi.fn(), stop: vi.fn(), toggleMic: vi.fn(), toggleCam: vi.fn(), ...props.call };
   let currentProps = { peerName: 'student', ...props, call };
   const slots = []; let cursor = 0, dirty = true, tree, effects = [];
   const runtime = {
@@ -55,7 +55,7 @@ beforeEach(() => {
 afterEach(() => { mounted.splice(0).forEach((panel) => panel.unmount()); vi.unstubAllGlobals(); });
 function nodes(node) {
   if (!node || typeof node !== 'object') return [];
-  if (node.type?.name === 'CallActions') return nodes(node.type(node.props));
+  if (['CallActions', 'RetryVideo'].includes(node.type?.name)) return nodes(node.type(node.props));
   return [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
 }
 const text = (node) => typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : '';
@@ -67,6 +67,16 @@ const state = (panel) => panel.tree.props['data-video-state'];
 const activeCall = () => ({ localStream: { id: 'local' }, remoteStream: { id: 'remote' }, status: 'connected' });
 
 describe('compact video panel', () => {
+  it('keeps retry and privacy controls available without technical details', () => {
+    const panel = mount({ call: { ...activeCall(), status: 'connecting', problem: 'Video couldn’t connect.' } });
+    expect(text(panel.tree)).toContain('Video couldn’t connect.');
+    expect(text(panel.tree)).not.toMatch(/connection details/i);
+    button(panel, 'Retry video').props.onClick();
+    expect(panel.call.retry).toHaveBeenCalledOnce();
+    expect(panel.call.start).not.toHaveBeenCalled();
+    expect(nodes(panel.tree).filter(node => node.type?.name === 'RoundButton')).toHaveLength(3);
+  });
+
   it('starts idle in one compact row with a direct Start video action and no permission request', () => {
     const panel = mount();
     expect(state(panel)).toBe('compact');
@@ -82,8 +92,10 @@ describe('compact video panel', () => {
     const onExpand = vi.fn();
     const panel = mount({ floating: true, call: activeCall(), onExpand }, { closest: () => host });
     expect(panel.tree.props.style.maxHeight).toBe(host.clientHeight);
-    expect(panel.tree.props.children[0].props.className).toContain('col-start-2');
-    button(panel, 'Expand video').props.onClick();
+    const expand = button(panel, 'Expand video');
+    const header = nodes(panel.tree).find(node => node.props?.children?.[0] === expand);
+    expect(header.props.className).toContain('col-start-2');
+    expand.props.onClick();
     expect(onExpand).toHaveBeenCalledOnce();
     expect(panel.call.start).not.toHaveBeenCalled();
     expect(state(panel)).toBe('expanded');
@@ -132,11 +144,11 @@ describe('compact video panel', () => {
     const reference = { current: null };
     const panel = mount({ call: activeCall(), player: reference });
     expect(state(panel)).toBe('expanded');
-    const frame = panel.tree.props.children[1];
+    const frame = nodes(panel.tree).find(node => node.props?.['data-video-media']);
     const player = frame.props.children;
     button(panel, 'Minimize video (the call keeps going)').props.onClick();
     expect(state(panel)).toBe('compact');
-    const hiddenFrame = panel.tree.props.children[1];
+    const hiddenFrame = nodes(panel.tree).find(node => node.props?.['data-video-media']);
     expect(hiddenFrame.type).toBe(frame.type);
     expect(hiddenFrame.props['aria-hidden']).toBe(true);
     expect(hiddenFrame.props.children.type).toBe(player.type);
