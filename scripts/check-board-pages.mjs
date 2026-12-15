@@ -227,7 +227,16 @@ async function materials(room, tab) {
   const { tutor } = room;
   const sheetToggle=tutor.locator('[data-panel-sheet] h2 button[aria-expanded]');
   if(await sheetToggle.count()&&await sheetToggle.getAttribute('aria-expanded')==='false'){
-    await activate(room,sheetToggle);
+    if (room.cdp) {
+      // Model one finger moving from the board to the sheet and tapping.
+      // An instantaneous touchscreen.tap immediately after a drag can yield
+      // trusted touchstart/end but no browser click. Never retry the action.
+      await pause(180);
+      const r = await sheetToggle.boundingBox();
+      await room.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: r.x + r.width / 2, y: r.y + r.height / 2, id: 1 }] });
+      await pause(70);
+      await room.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } else await activate(room,sheetToggle);
     await tutor.waitForFunction(()=>document.querySelector('[data-panel-sheet] h2 button[aria-expanded]')?.getAttribute('aria-expanded')==='true');
   }
   const back = tutor.getByRole('button', { name: 'Return to materials', exact: true });
@@ -328,6 +337,7 @@ async function run(base, mobile) {
     });
     await check(room,'Removing clone pictures does not delete an image still referenced by another board',async()=>{
       await materials(room,'Pictures');
+      await activate(room, tutor.locator('#tutor-picture-library').getByRole('button', { name: 'Close', exact: true }));
       await activate(room,tutor.getByRole('button',{name:'Picture options',exact:true}));
       await activate(room,tutor.getByRole('button',{name:'Remove all session images',exact:true}));
       await activate(room,tutor.getByRole('button',{name:'Remove images',exact:true}));

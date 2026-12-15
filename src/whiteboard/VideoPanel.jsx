@@ -256,7 +256,7 @@ export default function VideoPanel({ call, peerName, floating = false, collapse 
       aria-label={call.peerOnVideo ? `Join ${peerName} on video` : undefined}
       className='inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-3 text-sm font-bold text-white hover:bg-emerald-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50'
     >
-      <Video className='h-4 w-4 shrink-0' aria-hidden='true' />
+      <Video className='video-start-icon h-4 w-4 shrink-0' aria-hidden='true' />
       <span className='min-w-0 whitespace-normal text-center leading-snug'>{startLabel}</span>
     </button>
   );

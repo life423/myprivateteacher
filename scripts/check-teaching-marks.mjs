@@ -310,7 +310,9 @@ async function run(base, config) {
       await materials(room, 'Pictures');
       await tutor.locator('input[type="file"][accept="image/*"]').first().setInputFiles({ name: 'marks-cleanup-fixture.jpg', mimeType: 'image/jpeg', buffer: readFileSync(join(root, 'src/whiteboard/fixtures/lip-biter-240.jpg')) });
       await until(() => live(room).pictures.size === 1 && live(room).board.pieces.size === 13, 'Uploaded photo should share the board with twelve marks');
-      await materials(room, 'Pictures'); await activate(room, tutor.getByRole('button', { name: 'Picture options', exact: true }));
+      await materials(room, 'Pictures');
+      await activate(room, tutor.locator('#tutor-picture-library').getByRole('button', { name: 'Close', exact: true }));
+      await activate(room, tutor.getByRole('button', { name: 'Picture options', exact: true }));
       await activate(room, tutor.getByRole('button', { name: 'Remove all session images', exact: true }));
       await activate(room, tutor.getByRole('button', { name: 'Remove images', exact: true }));
       await bothCount(room, 12); assert.equal(live(room).pictures.size, 0); assert.equal(live(room).board.pieces.size, 12);

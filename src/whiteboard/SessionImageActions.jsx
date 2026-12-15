@@ -86,7 +86,7 @@ export default function SessionImageActions({ count = 0, onClear, label = 'Pictu
           <button data-cancel-images type='button' onClick={() => close(true)} className={`${action} border border-slate-300 text-slate-700 hover:bg-slate-50`}>Cancel</button>
           <button type='button' disabled={disabled} onClick={() => {
             if (onClear() === false) { setError('Reconnect to your lesson, then try again.'); return; }
-            const search = trigger.current?.closest('header')?.querySelector('input[type="search"]');
+            const search = trigger.current?.closest('header')?.querySelector('input[type="search"], [data-browse-all]');
             close(!search);
             search?.focus({ preventScroll: true });
           }} className={`${action} bg-rose-600 text-white hover:bg-rose-700`}>Remove images</button>

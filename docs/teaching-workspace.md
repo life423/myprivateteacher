@@ -6,6 +6,10 @@ These decisions record the October 29, 2026 review of 116 substantive public sou
 
 ## Workspace structure
 
+- Teachers can drag the divider between the board and the docked right column, use its arrow keys, or select Narrow, Default or Wide. Double-click resets to 280 pixels. Only the teacher's browser saves this width. Clamp it to the available space without replacing the saved preference. Students and the phone sheet have no width control. Sidebar resizing must never send a lesson message or change a student's board, zoom, position or call.
+- Teachers open the full library directly from Pictures or Worksheets. Each tab leaves up to eight recently used items for this page in the sidebar. Browse all returns to the library. Opening and searching are private. Uploading or adding places a resource on the shared board. Keep library open supports multiple additions. Filter & share contains collection and bulk sharing controls. The header picture shortcut is reserved for times when the tabs are unavailable.
+- Run the paired browser checks after building with `npm run test:whiteboard -- --filter "Teacher sidebar"`. The face-to-face video check also verifies that resizing preserves the student's camera and board geometry during a call.
+
 - Keep Letters, Pictures and Worksheets visible as one category navigation level. Do not add a Materials/Games tab tier above it or hide the primary categories in a dropdown or carousel.
 - Use an inline side panel for routine desktop work so the board remains usable. One main content area scrolls while category controls stay reachable. At constrained panel heights, the header and results scroll together in that same panel so a pinned search header cannot leave only an unusable sliver of results. Preserve the saved scroll against whichever element actually scrolls.
 - Video starts compact while devices are off. Start video is a direct action. Never request camera or microphone permission merely because a panel opens.
