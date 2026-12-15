@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Pencil, X } from 'lucide-react';
 import { BOARD_SHAPE } from './stage.js';
 import VideoPanel, { FaceToFace } from './VideoPanel.jsx';
+import SoundCheck, { SoundNotice } from './SoundCheck.jsx';
 import { BoardFit } from './viewport.js';
 import { chooseArrangement } from './arrangement.js';
 import { TUTOR_GUIDE_WIDTH, canDockTutorGuide } from '../lessons/guideLayout.js';
@@ -378,9 +379,15 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   useEffect(() => {
     if (!call?.remoteStream) setFaceToFace(false);
   }, [call?.remoteStream]);
-  const enlarged = faceToFace && call?.remoteStream && (
-    <FaceToFace call={call} peerName={peerName} onReturn={() => setFaceToFace(false)} />
-  );
+  // Keep one audio player across orientation changes, even while the video
+  // itself moves between the side panel, floating window and full view.
+  const callOverlay = call?.sound && <>
+    <audio ref={call.sound.player} hidden />
+    {faceToFace && call.remoteStream
+      ? <FaceToFace call={call} peerName={peerName} onReturn={() => setFaceToFace(false)} />
+      : <SoundNotice call={call} peerName={peerName} />}
+    {call.remoteStream && call.sound.checking && <SoundCheck call={call} peerName={peerName} />}
+  </>;
   // A board with its own focus toggle keeps the exit in the same place, clear of the paper.
   const board = renderBoard
     ? renderBoard(<BoardFocusButton active={focus} onClick={() => setFocus(was => !was)} />)
@@ -455,7 +462,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   if (arrangement === 'stacked') {
     return (
       <div className='relative flex h-dvh flex-col overflow-hidden bg-slate-200'>
-        {enlarged}
+        {callOverlay}
         {!focus && header}
         {resourceBar}
         <div className='relative flex min-h-0 flex-1 gap-3 p-3'>
@@ -481,7 +488,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   if (arrangement === 'side') {
     return (
       <div className='flex h-dvh flex-col bg-slate-200'>
-        {enlarged}
+        {callOverlay}
         {!focus && header}
         {resourceBar}
         {!focus && banner}
@@ -523,7 +530,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
 
   return (
     <div className='relative flex h-dvh flex-col overflow-hidden bg-slate-200'>
-      {enlarged}
+      {callOverlay}
       {!focus && header}
       {resourceBar}
       {!focus && banner}
