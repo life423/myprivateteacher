@@ -86,6 +86,92 @@ async function checkMedia(page, { muted = false } = {}) {
 }
 
 const action = (page, name) => page.getByRole('button', { name, exact: true });
+export async function checkRetry({ tutor, student }, out) {
+  const pages = [tutor, student];
+  // No route exists on the next attempt. Restore normal connectivity for Retry.
+  const blockNextCall = () => Promise.all(pages.map(page => page.evaluate(() => {
+    const Peer = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends Peer {
+      constructor() {
+        super({ iceServers: [], iceTransportPolicy: 'relay' });
+        window.RTCPeerConnection = Peer;
+      }
+    };
+  })));
+  await blockNextCall();
+  await action(tutor, 'Start video').click();
+  await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
+  await action(student, 'Mute microphone').tap();
+  await Promise.all(pages.map(page => expect(action(page, 'Retry video')).toBeVisible({ timeout: 28000 })));
+  await tutor.screenshot({ path: join(out, 'retry-desktop.png') });
+  for (const [width, height] of [[320, 568], [568, 320], [768, 1024], [390, 844]]) {
+    await student.setViewportSize({ width, height });
+    await student.waitForTimeout(300);
+    await student.screenshot({ path: join(out, 'retry-' + width + '.png') });
+    await expect(student.getByText(/connection details/i)).toHaveCount(0);
+    for (const label of ['Retry video', 'Unmute microphone', 'Turn camera off', 'Leave video']) {
+      await action(student, label).tap({ trial: true });
+    }
+  }
+  await action(student, 'Retry video').tap();
+  await Promise.all(pages.map(page => page.waitForFunction(() => window.connection?.connectionState === 'connected')));
+  await expect(action(student, 'Unmute microphone')).toBeVisible();
+  await action(student, 'Unmute microphone').tap();
+  await Promise.all(pages.map(page => checkMedia(page)));
+  for (const page of pages) await expect(action(page, 'Retry video')).toHaveCount(0);
+  await action(tutor, 'Expand video').click();
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
+  await blockNextCall();
+  await student.evaluate(() => window.smokeSocket.close());
+  const retry = tutor.locator('dialog.lesson-video').getByRole('button', { name: 'Retry video' });
+  await expect(retry).toBeVisible({ timeout: 32000 });
+  await tutor.screenshot({ path: join(out, 'retry-expanded.png') });
+  await retry.press('Enter');
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
+  await Promise.all(pages.map(page => page.waitForFunction(() => window.connection?.connectionState === 'connected')));
+  await Promise.all(pages.map(page => checkMedia(page)));
+  await action(tutor, 'Back to board').click();
+  await expect(student.locator('dialog.lesson-video')).toHaveCount(0);
+  return { recovered: true, mutePreserved: true, teacherRetry: true };
+}
+
+// Keep call signaling and device handling intact. Forcing TURN prevents
+// two browsers on the same computer from silently taking a local shortcut.
+export async function checkRelay({ tutor, student, mobile }, tlsOnly = false) {
+  const pages = [tutor, student];
+  await Promise.all(pages.map(page => page.evaluate(secure => {
+    const Peer = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends Peer {
+      constructor(config) {
+        const iceServers = secure ? config.iceServers.flatMap(server =>
+          [server.urls].flat().filter(url => url.startsWith('turns:')).map(urls => ({ ...server, urls }))
+        ) : config.iceServers;
+        super({ ...config, iceServers, iceTransportPolicy: 'relay' });
+      }
+    };
+  }, tlsOnly)));
+  await action(tutor, 'Start video').click();
+  const join = student.getByRole('button', { name: /Start video|Join .* on video/ });
+  if (mobile) await join.tap();
+  else await join.click();
+  await Promise.all(pages.map(page => page.waitForFunction(() => window.connection?.connectionState === 'connected')));
+  await Promise.all(pages.map(page => checkMedia(page)));
+  const paths = await Promise.all(pages.map(page => page.evaluate(async () => {
+    const stats = await window.connection.getStats();
+    const transport = [...stats.values()].find(s => s.type === 'transport' && s.selectedCandidatePairId);
+    const pair = stats.get(transport.selectedCandidatePairId);
+    const local = stats.get(pair.localCandidateId);
+    return { type: local.candidateType, protocol: local.relayProtocol };
+  })));
+  assert(paths.every(path => path.type === 'relay'));
+  await action(tutor, 'Expand video').click();
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
+  await Promise.all(pages.map(page => checkMedia(page)));
+  await action(tutor, 'Back to board').click();
+  await Promise.all(pages.map(page => checkMedia(page)));
+  return { paths, tlsOnly, simulatedMedia: true, chrome: tutor.context().browser().version() };
+}
+
 export async function checkReconnect({ tutor, student }) {
   const pages = [tutor, student];
   await action(tutor, 'Start video').click();

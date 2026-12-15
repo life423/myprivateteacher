@@ -6,7 +6,7 @@ const MEDIA = {
 };
 
 const PROBLEMS = {
-  NotAllowedError: 'Camera and microphone are blocked. Allow them for this site in your browser, then try again.',
+  NotAllowedError: 'Allow camera and microphone access for this site, then try again.',
   NotFoundError: 'No camera or microphone was found.',
   NotReadableError: 'Your camera or microphone is being used by another app.',
   OverconstrainedError: 'Your camera couldn’t start at this size.',
@@ -16,10 +16,10 @@ const PROBLEMS = {
 // so the message names the real cause instead of a general "can't do video".
 export function whyNoVideo(w = globalThis) {
   if (w.isSecureContext === false) {
-    return 'Video needs a secure https:// address. On an http:// address the browser turns the camera off.';
+    return 'Open the lesson at https://myprivateteacher.com to use video.';
   }
   if (typeof w.RTCPeerConnection !== 'function') {
-    return 'Video calls are turned off in this browser. Lockdown Mode or a privacy extension can do this; otherwise, try an up-to-date Safari, Chrome or Edge.';
+    return 'Video calls are turned off in this browser. Try opening the lesson in Safari, Chrome or Edge.';
   }
   if (typeof w.navigator?.mediaDevices?.getUserMedia !== 'function') {
     return 'This browser can’t reach the camera here. If this page opened inside another app, open it in Safari or Chrome.';
@@ -27,7 +27,7 @@ export function whyNoVideo(w = globalThis) {
   return null;
 }
 
-// The device and browser, for the connection details. iPadOS Safari calls itself a Mac, so a Mac
+// The device and browser for the server's call report. iPadOS Safari calls itself a Mac, so a Mac
 // with a touch screen is an iPad.
 export function deviceSummary(nav = globalThis.navigator) {
   const ua = nav?.userAgent || '';
@@ -87,11 +87,9 @@ export function useVideoCall(role, send) {
   const peerAnnounced = useRef(false);
   const peerPresent = useRef(null);
   const announceOnPresence = useRef(false);
-  const [details, setDetails] = useState([]); // what happened, for the Connection details list
   const found = useRef({}); // this device's routes, by type
   const heard = useRef({}); // the other person's routes, by type
 
-  const note = (text) => setDetails((list) => [...list.slice(-29), { at: Date.now(), text }]);
   // A short line in the server log, so a failed call on someone's device leaves a trace.
   const report = (text) => sendRef.current({ t: 'rtc:report', text: `${deviceSummary()}: ${text}` });
 
@@ -130,8 +128,6 @@ export function useVideoCall(role, send) {
         const type = typeOf(candidate.candidate);
         found.current[type] = (found.current[type] || 0) + 1;
         sendRef.current({ t: 'rtc:candidate', ...connectionIds.current.get(pc), candidate: candidate.toJSON() });
-      } else {
-        note(`This device found routes: ${tally(found.current)}`);
       }
     };
     pc.onnegotiationneeded = async () => {
@@ -148,25 +144,30 @@ export function useVideoCall(role, send) {
       } catch (error) {
         if (pcRef.current !== pc) return;
         console.warn('Could not start call negotiation', error);
-        note(`Couldn’t set up the call: ${error.name || 'error'} ${error.message || ''}`.trim());
         report(`offer failed: ${error.name}`);
       } finally {
         if (pcRef.current === pc) makingOffer.current = false;
       }
     };
+    let restarted = false;
     pc.onconnectionstatechange = () => {
       if (pcRef.current !== pc) return;
       const state = pc.connectionState;
-      note(`Connection: ${state}`);
       if (state === 'connected') {
+        restarted = false;
         setStatus('connected');
         setProblem(null);
         describeRoute(pc);
       } else if (state === 'connecting' || state === 'disconnected') setStatus('connecting');
       else if (state === 'failed') {
-        note(`No route worked (this device: ${tally(found.current)}; other side: ${tally(heard.current)}). Trying again.`);
         report(`failed; here ${tally(found.current)}; there ${tally(heard.current)}`);
-        pc.restartIce(); // try another route (like the TURN relay) before giving up
+        setStatus('connecting');
+        // Let the browser try another route once. Avoid both ends restarting
+        // indefinitely while a network or relay is down.
+        if (!restarted && pc.restartIce) {
+          restarted = true;
+          pc.restartIce();
+        }
       }
     };
     for (const track of streamRef.current.getTracks()) pc.addTrack(track, streamRef.current);
@@ -185,7 +186,6 @@ export function useVideoCall(role, send) {
       if (!pair) stats.forEach((s) => { if (s.type === 'candidate-pair' && (s.selected || s.nominated) && s.state === 'succeeded') pair = s; });
       const local = pair && stats.get(pair.localCandidateId);
       const label = { host: 'directly', srflx: 'over the internet', prflx: 'over the internet', relay: 'through the relay' }[local?.candidateType] || 'by an unknown route';
-      note(`Connected ${label}${local?.protocol ? ` (${local.protocol})` : ''}`);
       report(`connected ${label}`);
     } catch {
       if (pcRef.current === pc) report('connected');
@@ -230,11 +230,8 @@ export function useVideoCall(role, send) {
     if (streamRef.current || starting.current) return;
     const attempt = ++startAttempt.current;
     setProblem(null);
-    setDetails([]);
-    note(`Starting video on ${deviceSummary()}`);
     const why = whyNoVideo();
     if (why) {
-      note(why);
       report(`can't start: ${why.slice(0, 60)}`);
       setProblem(why);
       setStatus('error');
@@ -248,7 +245,6 @@ export function useVideoCall(role, send) {
     } catch (error) {
       if (startAttempt.current !== attempt) return;
       starting.current = false;
-      note(`Camera didn’t start: ${error.name || 'error'}`);
       report(`camera: ${error.name}`);
       setProblem(PROBLEMS[error.name] || 'The camera couldn’t start. Try again.');
       setStatus('error');
@@ -262,11 +258,9 @@ export function useVideoCall(role, send) {
     setLocalStream(stream);
     setMicOn(true);
     setCamOn(true);
-    note('Camera and microphone are on');
-    const servers = await requestIceServers();
+    await requestIceServers();
     if (startAttempt.current !== attempt || streamRef.current !== stream) return;
     starting.current = false;
-    note(servers.some((s) => [].concat(s.urls).some((u) => u.startsWith('turn'))) ? 'Relay is ready' : 'No relay details: direct connections only');
     readyId.current = readinessId();
     announceOnPresence.current = false;
     // Wait for their ready message before creating an offer. An offer sent while
@@ -276,7 +270,22 @@ export function useVideoCall(role, send) {
     announceReady();
   };
 
+  // Keep the current devices and mute choices. A new ID lets the other
+  // participant discard the failed connection without leaving the lesson.
+  const retry = async () => {
+    const pc = pcRef.current;
+    if (!pc || !streamRef.current || !problem || status !== 'connecting') return;
+    setProblem(null);
+    iceServers.current = null;
+    await requestIceServers();
+    if (pcRef.current !== pc || pc.connectionState === 'connected') return;
+    readyId.current = readinessId();
+    buildPc();
+    announceReady();
+  };
+
   const stop = () => {
+    setProblem(null);
     setTeacherView(false);
     startAttempt.current += 1;
     starting.current = false;
@@ -298,6 +307,7 @@ export function useVideoCall(role, send) {
     peerAnnounced.current = false;
     setPeerOnVideo(false);
     if (!streamRef.current) return;
+    setProblem(null);
     closePc();
     setStatus('waiting');
   };
@@ -434,7 +444,6 @@ export function useVideoCall(role, send) {
           .catch((error) => {
             if (pcRef.current !== pc) return;
             console.warn('Call setup failed', error);
-            note(`Call setup failed: ${error.name || 'error'} ${error.message || ''}`.trim());
             report(`setup failed: ${error.name}`);
           });
         return true;
@@ -450,15 +459,15 @@ export function useVideoCall(role, send) {
     }
   };
 
-  // Taking too long to connect: say so, and point at the details.
+  // Keep the technical summary off the lesson screen.
   useEffect(() => {
-    if (status !== 'connecting') return undefined;
+    if (status !== 'connecting' || problem) return undefined;
     const timer = setTimeout(() => {
-      setProblem('This is taking longer than usual. The connection details below show where it got stuck.');
+      setProblem('Video couldn’t connect.');
       report(`still connecting; here ${tally(found.current)}; there ${tally(heard.current)}`);
     }, STILL_CONNECTING_MS);
     return () => clearTimeout(timer);
-  }, [status]);
+  }, [status, problem]);
 
   useEffect(
     () => () => {
@@ -472,5 +481,5 @@ export function useVideoCall(role, send) {
     [],
   );
 
-  return { status, problem, details, localStream, remoteStream, micOn, camOn, peerOnVideo, start, stop, toggleMic, toggleCam, peerGone, handle, teacherView, leadView };
+  return { status, problem, retry, localStream, remoteStream, micOn, camOn, peerOnVideo, start, stop, toggleMic, toggleCam, peerGone, handle, teacherView, leadView };
 }

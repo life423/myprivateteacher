@@ -64,7 +64,18 @@ async function start() {
     if (/^\/(?:api|auth)(?:\/|$)|^\/healthz(?:\?|$)/.test(request.url || '')) app(request, response);
     else vite.middlewares(request, response, () => { response.statusCode = 404; response.end('Not found'); });
   } : app);
-  realtime = attachRealtime(server, { allowedOrigins, canStartLesson: async () => ({ ok: true }) });
+  // Only an explicit relay test may contact an external media service. The
+  // browser gets the app's short-lived login, never the server secret.
+  let turn;
+  if (caseFilter === 'Relay call') {
+    assert(!dev && browserName === 'chrome', 'Use the built app and Chrome for Relay call');
+    const { MPT_TEST_TURN_HOST: host, MPT_TEST_TURN_SECRET: secret } = process.env;
+    delete process.env.MPT_TEST_TURN_SECRET;
+    assert(host && secret, 'Relay call requires MPT_TEST_TURN_HOST and MPT_TEST_TURN_SECRET');
+    turn = { host, secret, tls: process.env.MPT_TEST_TURN_TLS === 'true' };
+    report.cloudServices = true;
+  }
+  realtime = attachRealtime(server, { allowedOrigins, turn, canStartLesson: async () => ({ ok: true }) });
   await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
   const base = `http://127.0.0.1:${server.address().port}`;
   allowedOrigins.add(base);
@@ -663,6 +674,23 @@ async function checkVideoControls({ tutor, student }) {
 
 try {
   const base = await start();
+  const retryCase = 'Retry video after a blocked connection';
+  if (browserName !== 'webkit' && (!caseFilter || retryCase.includes(caseFilter))) {
+    const { checkRetry } = await import('./edge-call.mjs');
+    const room = await session(base, true, { width: 390, height: 844 });
+    await check(room, retryCase, () => checkRetry(room, out));
+    await room.context.close();
+  }
+  if (caseFilter === 'Relay call') {
+    const { checkRelay } = await import('./edge-call.mjs');
+    const scenarios = [{ mobile: false }, { mobile: true }];
+    if (process.env.MPT_TEST_TURN_TLS === 'true') scenarios.push({ mobile: false, tlsOnly: true });
+    for (const { mobile, tlsOnly } of scenarios) {
+      const room = await session(base, mobile, mobile ? { width: 390, height: 844 } : undefined);
+      await check(room, caseFilter, () => checkRelay(room, tlsOnly));
+      await room.context.close();
+    }
+  }
   const controlsOnly = 'Video controls with stand-in tracks';
   if (browserName === 'webkit' && (!caseFilter || controlsOnly.includes(caseFilter))) {
     const room = await session(base, true, { width: 393, height: 852 });

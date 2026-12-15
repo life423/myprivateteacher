@@ -98,7 +98,8 @@ function media() {
 function browser() {
   const instances = [];
   class PeerConnection {
-    constructor() {
+    constructor(config) {
+      this.config = config;
       this.signalingState = 'stable';
       this.connectionState = 'new';
       this.tracks = [];
@@ -157,6 +158,50 @@ afterEach(() => {
 });
 
 describe('a video call recovering its room connection', () => {
+  it.each(['tutor', 'student'])('retries the %s connection without restarting devices or unmuting', async role => {
+    vi.useFakeTimers();
+    const { instances, getUserMedia } = browser();
+    const hook = mountCall(role);
+    await startCall(hook);
+    const pc = instances[0];
+    hook.call.toggleMic();
+    hook.call.toggleCam();
+    pc.connectionState = 'failed';
+    pc.onconnectionstatechange();
+    pc.onconnectionstatechange();
+    expect(pc.restartIce).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(hook.call.problem).toBe('Video couldn’t connect.');
+    const retry = hook.call.retry();
+    expect(hook.call.problem).toBeNull();
+    const servers = [{ urls: 'turn:recovered.test' }];
+    hook.call.handle({ t: 'rtc:config', iceServers: servers });
+    await retry;
+    expect(instances[1].config.iceServers).toEqual(servers);
+    expect(readyMessages(hook)[1].id).not.toBe(readyMessages(hook)[0].id);
+    expect(pc.close).toHaveBeenCalledOnce();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(instances[1].tracks.every(track => !track.enabled)).toBe(true);
+    instances[1].connectionState = 'connected';
+    instances[1].onconnectionstatechange();
+    await hook.flush();
+    await vi.advanceTimersByTimeAsync(25000);
+    expect(hook.call).toMatchObject({ status: 'connected', problem: null, micOn: false, camOn: false });
+  });
+
+  it('does not reconnect after leaving during a retry', async () => {
+    vi.useFakeTimers();
+    const { instances } = browser();
+    const hook = mountCall();
+    await startCall(hook);
+    await vi.advanceTimersByTimeAsync(20000);
+    const retry = hook.call.retry();
+    hook.call.stop();
+    await retry;
+    expect(instances).toHaveLength(1);
+    expect(hook.call).toMatchObject({ status: 'off', problem: null, localStream: null });
+  });
+
   it('shares view changes without starting a device or rebuilding a connection, and restores the choice on rejoin', async () => {
     const { instances, getUserMedia } = browser();
     const tutor = mountCall('tutor');
@@ -420,7 +465,7 @@ describe('a video call recovering its room connection', () => {
 
   it('cancels an old ICE wait without clearing a restarted call’s config response', async () => {
     vi.useFakeTimers();
-    const { getUserMedia } = browser();
+    const { instances, getUserMedia } = browser();
     const hook = mountCall();
     hook.call.handle({ t: 'rtc:ready', id: 'test-peer' });
     const firstStart = hook.call.start();
@@ -434,7 +479,7 @@ describe('a video call recovering its room connection', () => {
     hook.call.handle({ t: 'rtc:config', iceServers: [{ urls: 'turn:relay.test' }] });
     await secondStart;
     await hook.flush();
-    expect(hook.call.details.map((entry) => entry.text)).toContain('Relay is ready');
+    expect(instances.at(-1).config.iceServers).toEqual([{ urls: 'turn:relay.test' }]);
     expect(readyMessages(hook)).toHaveLength(1);
     expect(getUserMedia).toHaveBeenCalledTimes(2);
   });
@@ -455,7 +500,7 @@ describe('a video call recovering its room connection', () => {
 
   it('resends pending ICE setup on confirmed transport recovery without another media request or waiter', async () => {
     vi.useFakeTimers();
-    const { getUserMedia } = browser();
+    const { instances, getUserMedia } = browser();
     const hook = mountCall();
     const starting = hook.call.start();
     await hook.flush();
@@ -465,7 +510,8 @@ describe('a video call recovering its room connection', () => {
     hook.call.handle({ t: 'rtc:config', iceServers: [{ urls: 'turn:recovered.test' }] });
     await starting;
     await hook.flush();
-    expect(hook.call.details.map((entry) => entry.text)).toContain('Relay is ready');
+    hook.call.handle({ t: 'rtc:ready', id: 'test-peer' });
+    expect(instances.at(-1).config.iceServers).toEqual([{ urls: 'turn:recovered.test' }]);
     expect(getUserMedia).toHaveBeenCalledOnce();
   });
 
