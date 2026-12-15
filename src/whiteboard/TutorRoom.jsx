@@ -30,7 +30,7 @@ import { newPictureId, pictureUrl } from './pictures.js';
 import { cleanPictureLibraryView, loadPictureLibraryView, savePictureLibraryView } from './pictureLibraryView.js';
 import { LessonGate } from '../account/TeachGate.jsx';
 import { useVideoCall } from './useVideoCall.js';
-import { TutorPopupVideo } from './VideoPanel.jsx';
+import { PopupVideo } from './VideoPanel.jsx';
 import { CopyButton, FocusButton, MessageScreen, StatusPill, TopBar } from './ui.jsx';
 import { clearStudentJoinHistory, StudentJoinHint, StudentJoinInstructions, useStudentJoinHelp } from './StudentJoinHelp.jsx';
 import { loadTeachingSession, saveTeachingSession, TEACHING_SESSION_KEY } from './teachingSession.js';
@@ -501,7 +501,7 @@ export default function TutorRoom() {
     }
     return id;
   };
-  const popupVideo = call.remoteStream && <TutorPopupVideo stream={call.remoteStream} />;
+  const popupVideo = call.remoteStream && <PopupVideo stream={call.remoteStream} peer="student" onExpand={() => layout.current?.expandVideo()} />;
   const pictureProps = {
     popupVideo,
     pictures: wb.pictures,

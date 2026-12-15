@@ -12,7 +12,7 @@ import VideoPanel from './VideoPanel.jsx';
 const mounted = [];
 function mount(props = {}, element = null) {
   const call = { localStream: null, remoteStream: null, status: 'off', micOn: true, camOn: true, peerOnVideo: false, details: [], start: vi.fn(), stop: vi.fn(), toggleMic: vi.fn(), toggleCam: vi.fn(), ...props.call };
-  let currentProps = { call, peerName: 'student', fill: true, ...props, call };
+  let currentProps = { peerName: 'student', ...props, call };
   const slots = []; let cursor = 0, dirty = true, tree, effects = [];
   const runtime = {
     useState(initial) {
@@ -51,11 +51,11 @@ function mount(props = {}, element = null) {
 }
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
 });
 afterEach(() => { mounted.splice(0).forEach((panel) => panel.unmount()); vi.unstubAllGlobals(); });
 function nodes(node) {
   if (!node || typeof node !== 'object') return [];
+  if (node.type?.name === 'CallActions') return nodes(node.type(node.props));
   return [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
 }
 const text = (node) => typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : '';
@@ -78,42 +78,34 @@ describe('compact video panel', () => {
   });
 
   it('fits expanded media and call controls inside a short landscape board', () => {
-    const media = { clientWidth: 192, getBoundingClientRect: () => ({ height: 144 }) };
     const host = { clientHeight: 181, querySelector: () => null };
-    const element = { closest: (selector) => selector === 'main' ? host : null, querySelector: () => media, getBoundingClientRect: () => ({ height: 264 }) };
-    const panel = mount({ floating: true, call: activeCall() }, element);
-    button(panel, 'Show video').props.onClick();
-    expect(panel.tree.props.children[1].props.style.height).toBe(37);
-    expect(37 + 120 + 24).toBe(host.clientHeight);
-    expect(panel.tree.props.children[0].props.className).toContain('absolute');
-    expect(panel.tree.props.children[0].props.children[0].props.className).toBe('sr-only');
+    const onExpand = vi.fn();
+    const panel = mount({ floating: true, call: activeCall(), onExpand }, { closest: () => host });
+    expect(panel.tree.props.style.maxHeight).toBe(host.clientHeight);
+    expect(panel.tree.props.children[0].props.className).toContain('col-start-2');
+    button(panel, 'Expand video').props.onClick();
+    expect(onExpand).toHaveBeenCalledOnce();
+    expect(panel.call.start).not.toHaveBeenCalled();
     expect(state(panel)).toBe('expanded');
     expect(panel.call.stop).not.toHaveBeenCalled();
   });
 
   it('uses the compact video lane without subtracting its existing edge and footer allowance again', () => {
-    const media = { clientWidth: 192, getBoundingClientRect: () => ({ height: 144 }) };
-    const main = { clientHeight: 230 };
     const boundary = { clientHeight: 154 };
-    const element = { closest: (selector) => selector === 'main' ? main : boundary, querySelector: () => media, getBoundingClientRect: () => ({ height: 264 }) };
+    const element = { closest: selector => selector === '[data-video-boundary]' ? boundary : null };
     const panel = mount({ floating: true, call: activeCall() }, element);
-    button(panel, 'Show video').props.onClick();
-    expect(panel.tree.props.children[1].props.style.height).toBe(34);
+    expect(panel.tree.props.style.maxHeight).toBe(154);
   });
 
   it('reserves room for Materials and honors the desktop layout budget', () => {
-    const media = { clientWidth: 256, getBoundingClientRect: () => ({ height: 192 }) };
     const host = { clientHeight: 504 };
-    const element = { closest: () => host, querySelector: () => media, getBoundingClientRect: () => ({ height: 320 }) };
-    vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '300' }));
-    const panel = mount({ call: activeCall() }, element);
-    expect(panel.tree.props.children[1].props.style.height).toBe(76);
-    expect(76 + 128 + 300).toBe(host.clientHeight);
+    const panel = mount({ call: activeCall() }, { closest: () => host });
+    expect(panel.tree.props.style.maxHeight).toBe(host.clientHeight - 280);
     expect(panel.call.start).not.toHaveBeenCalled(); expect(panel.call.stop).not.toHaveBeenCalled();
   });
 
   it('keeps a peer invitation concise in both compact and expanded layouts', () => {
-    const panel = mount({ floating: true, fill: false, peerName: 'your student', call: { peerOnVideo: true } });
+    const panel = mount({ floating: true, peerName: 'your student', call: { peerOnVideo: true } });
     const join = button(panel, 'Join your student on video');
     expect(text(join)).toBe('Join video');
     expect(join.props.className).toContain('min-w-0 max-w-full');
@@ -140,15 +132,15 @@ describe('compact video panel', () => {
     const panel = mount({ call: activeCall() });
     expect(state(panel)).toBe('expanded');
     const frame = panel.tree.props.children[1];
-    const player = frame.props.children[0];
+    const player = frame.props.children;
     button(panel, 'Minimize video (the call keeps going)').props.onClick();
     expect(state(panel)).toBe('compact');
     const hiddenFrame = panel.tree.props.children[1];
     expect(hiddenFrame.type).toBe(frame.type);
     expect(hiddenFrame.props['aria-hidden']).toBe(true);
-    expect(hiddenFrame.props.children[0].type).toBe(player.type);
-    expect(hiddenFrame.props.children[0].props.stream).toBe(player.props.stream);
-    expect(hiddenFrame.props.children[0].props.muted).not.toBe(true);
+    expect(hiddenFrame.props.children.type).toBe(player.type);
+    expect(hiddenFrame.props.children.props.stream).toBe(player.props.stream);
+    expect(hiddenFrame.props.children.props.muted).not.toBe(true);
     const controls = nodes(panel.tree).filter((node) => typeof node.type === 'function' && node.type.name === 'RoundButton');
     expect(controls.map((node) => node.props.label)).toEqual(['Mute microphone', 'Turn camera off', 'Leave video']);
     controls[0].props.onClick(); controls[1].props.onClick();
@@ -179,15 +171,16 @@ describe('compact video panel', () => {
     expect(state(panel)).toBe('expanded');
   });
 
-  it('preserves the mobile floating folded default while Start video remains one action', () => {
-    const panel = mount({ floating: true, fill: false });
+  it('starts in one action and keeps the incoming picture visible after a mobile layout change', () => {
+    const panel = mount({ floating: true });
     expect(state(panel)).toBe('compact');
     button(panel, 'Start video').props.onClick();
     expect(panel.call.start).toHaveBeenCalledOnce();
     expect(state(panel)).toBe('expanded');
-    const alreadyActive = mount({ floating: true, fill: false, call: activeCall() });
-    expect(state(alreadyActive)).toBe('compact');
-    button(alreadyActive, 'Show video').props.onClick(); expect(state(alreadyActive)).toBe('expanded');
+    const alreadyActive = mount({ floating: true, call: activeCall() });
+    expect(state(alreadyActive)).toBe('expanded');
+    const media = nodes(alreadyActive.tree).find(node => 'data-video-media' in node.props);
+    expect(nodes(media).filter(node => node.type?.name === 'StreamVideo')).toHaveLength(1);
   });
 
   it('temporarily folds for focus mode and restores the previous expanded view', () => {

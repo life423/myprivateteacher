@@ -31,7 +31,7 @@ const out = output ? resolve(output) : mkdtempSync(join(tmpdir(), 'mpt-whiteboar
 mkdirSync(out, { recursive: true });
 const report = { browser: browserName, frontend: dev ? 'isolated Vite' : 'production build', fixtureServices: true,
   caseFilter: caseFilter || null, realWebSockets: true, cloudServices: false, actualUserSession: false, cases: [], pageErrors: [],
-  limitations: ['Idle video controls are checked; live camera, microphone, Google sign-in, billing, and cloud storage are not exercised.', 'WebKit phone checks use mouse input; Chrome phone checks use trusted touch.'] };
+  limitations: ['Chromium calls use simulated devices. Physical cameras, microphones, Google sign-in, billing, and cloud storage are not exercised.', 'WebKit phone checks use mouse input; Chrome phone checks use trusted touch.'] };
 let server, vite, realtime, browser, devTransport;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -68,7 +68,10 @@ async function start() {
   await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
   const base = `http://127.0.0.1:${server.address().port}`;
   allowedOrigins.add(base);
-  browser = await (browserName === 'webkit' ? webkit : chromium).launch(browserName === 'chrome' ? { channel: 'chrome' } : {});
+  browser = await (browserName === 'webkit' ? webkit : chromium).launch({
+    channel: browserName === 'chrome' ? 'chrome' : undefined,
+    args: browserName === 'webkit' ? [] : ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  });
   return base;
 }
 
@@ -355,8 +358,183 @@ async function checkStudentControls(room) {
   return { sizes, games: 2, confirmedLeave: true };
 }
 
+async function checkVideo(room) {
+  const { tutor, student } = room;
+  const expand = page => page.getByRole('button', { name: 'Expand video', exact: true });
+  const stage = page => page.locator('[data-video-stage]');
+  const live = async (page, selector) => page.waitForFunction(selector => {
+    const video = document.querySelector(selector);
+    const stream = video?.srcObject;
+    return video?.videoWidth > 0 && !video.paused && video.currentTime > 0 &&
+      stream?.getVideoTracks().some(track => track.readyState === 'live') &&
+      stream.getAudioTracks().some(track => track.readyState === 'live');
+  }, selector);
+  // Check the decoded image on the receiving side. A disabled camera sends
+  // black frames, while Chromium's fake camera sends a bright moving pattern.
+  const expectCamera = (page, enabled) => page.waitForFunction(enabled => {
+    const video = document.querySelector('[data-video-media] video');
+    if (!video || video.readyState < 2) return false;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0, 8, 8);
+    return ctx.getImageData(0, 0, 8, 8).data.some((value, i) => i % 4 !== 3 && value > 40) === enabled;
+  }, enabled);
+  await tutor.getByRole('button', { name: 'Start video' }).click();
+  await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
+  for (const page of [tutor, student]) {
+    await live(page, '[data-video-media] video');
+    await expect(expand(page)).toBeVisible();
+    await pause(350);
+    await page.screenshot({ path: join(out, page === tutor ? 'video-desktop.png' : 'video-phone.png') });
+  }
+  await expand(tutor).click();
+  await expect(stage(student)).toHaveCount(0);
+  const verify = async (page, name) => {
+    await live(page, '[data-video-stage] video');
+    await page.screenshot({ path: join(out, 'video-' + name + '.png') });
+    const errors = await page.locator('.lesson-video').evaluate(dialog => {
+      const video = dialog.querySelector('[data-video-stage] video');
+      const errors = [];
+      const r = video.getBoundingClientRect();
+      if (getComputedStyle(video).objectFit !== 'contain' || !video.muted || r.width < 100 || r.height < 80) errors.push('frame');
+      if ([...document.querySelectorAll('video')].filter(v => !v.muted).length !== 1) errors.push('audio');
+      for (const node of [video, ...dialog.querySelectorAll('button, input')]) {
+        const b = node.getBoundingClientRect();
+        if (b.left < -1 || b.right > innerWidth + 1 || b.top < -1 || b.bottom > innerHeight + 1 || b.width < 44 || b.height < 44 ||
+          !node.contains(document.elementFromPoint(b.x + b.width/2, b.y + b.height/2)) || (node !== video && b.top < r.bottom)) errors.push(node.outerHTML.slice(0, 120));
+      }
+      return errors;
+    });
+    assert.deepEqual(errors, [], name);
+  };
+  await verify(tutor, 'large');
+  await expectCamera(student, true);
+  await tutor.getByRole('dialog').getByRole('button', { name: 'Turn camera off' }).click();
+  await expectCamera(student, false);
+  await tutor.getByRole('dialog').getByRole('button', { name: 'Turn camera on' }).click();
+  await expectCamera(student, true);
+  const full = await stage(tutor).boundingBox();
+  const board = await tutor.locator('main').boundingBox();
+  assert(Math.abs(full.x - board.x) < 1 && Math.abs(full.width - board.width) < 1 && full.height > board.height * 0.8);
+  await tutor.getByRole('slider', { name: 'Video size' }).press('Home');
+  assert((await stage(tutor).boundingBox()).width < full.width / 2);
+  await tutor.keyboard.press('Escape');
+  await expect(expand(tutor)).toBeFocused();
+  await tutor.getByRole('button', { name: /Lesson controls/ }).first().click();
+  await pause(300);
+  await tutor.screenshot({ path: join(out, 'video-controls.png') });
+  await tutor.keyboard.press('Escape');
+  await tutor.getByRole('button', { name: 'Lesson plans', exact: true }).first().click();
+  await pause(300);
+  await tutor.screenshot({ path: join(out, 'video-guide.png') });
+  await tutor.locator('[data-tutor-guide] [data-call-preview]').click();
+  await verify(tutor, 'from-guide');
+  await tutor.keyboard.press('Escape');
+  await expect(tutor.locator('[data-tutor-guide] [data-call-preview]')).toBeVisible();
+  await tutor.keyboard.press('Escape');
+  await expand(student).tap();
+  const slider = student.getByRole('slider', { name: 'Video size' });
+  const track = await slider.boundingBox();
+  await slider.tap({ position: { x: track.width / 3, y: 22 } });
+  assert(Number(await slider.inputValue()) < 75);
+  await slider.press('End');
+  await student.locator('dialog').getByRole('button', { name: 'Mute microphone' }).tap();
+  await expect(student.locator('dialog').getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
+  const sizes = [[393, 852], [320, 568], [568, 320], [740, 390], [768, 1024], [1366, 768]];
+  for (const [width, height] of sizes) {
+    await student.setViewportSize({ width, height });
+    await pause(300);
+    await verify(student, width + 'x' + height);
+  }
+  await student.getByRole('button', { name: 'Back to board' }).tap();
+  await expect(student.getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
+  const failures = [];
+  const checkSmall = async (page, name) => {
+    await pause(400);
+    await page.screenshot({ path: join(out, name + '.png') });
+    const missed = await page.locator('[data-video-state]').evaluate(panel => {
+      const errors = [];
+      for (const node of panel.querySelectorAll('[data-video-media] video, button')) {
+        const r = node.getBoundingClientRect();
+        if (r.width < 44 || r.height < 44) errors.push([node.tagName, r.width, r.height]);
+        for (const [x, y] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.85], [0.85, 0.15], [0.15, 0.85], [0.5, 0.97], [0.5, 0.03]]) {
+          const hit = document.elementFromPoint(r.x + r.width * x, r.y + r.height * y);
+          if (!node.contains(hit)) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName]); break; }
+        }
+      }
+      return errors;
+    });
+    if (missed.length) failures.push({ name, missed });
+  };
+  for (const [width, height] of [...sizes].reverse()) {
+    await student.setViewportSize({ width, height });
+    await checkSmall(student, 'small-' + width);
+    const sheet = student.locator('[data-panel-sheet] h2 button');
+    if (await sheet.isVisible()) {
+      if (await sheet.getAttribute('aria-expanded') !== 'true') await sheet.tap();
+      const enlarge = student.getByRole('button', { name: 'Expand Materials panel' });
+      if (await enlarge.isVisible()) await enlarge.tap();
+      await checkSmall(student, 'materials-' + width);
+      await student.getByRole('button', { name: 'Close Materials' }).tap();
+      await settleSheet(student);
+    }
+  }
+  for (const [width, height] of [[393, 852], [320, 568], [740, 390], [568, 320]]) {
+    await tutor.setViewportSize({ width, height });
+    await checkSmall(tutor, 'teacher-' + width);
+    if (width === 393) {
+      const video = tutor.locator('[data-video-media] video');
+      const frame = await video.boundingBox();
+      await drag(room, { x: frame.x + 40, y: frame.y + 40 }, { x: 140, y: height - 10 });
+      assert((await video.boundingBox()).y > frame.y + 50, 'The video follows a touch drag');
+      await checkSmall(tutor, 'dragged');
+    }
+    const tools = tutor.getByRole('button', { name: 'Show drawing tools' });
+    if (await tools.isVisible()) {
+      await tools.tap();
+      await expect(tutor.locator('[data-floating-tool-panel]')).toBeVisible();
+    }
+    await checkSmall(tutor, 'tools-' + width);
+    await tutor.getByRole('button', { name: 'Close drawing tools' }).tap();
+    await tutor.locator('[data-panel-sheet] h2 button').tap();
+    await checkSmall(tutor, 'teacher-materials-' + width);
+    await tutor.getByRole('button', { name: 'Close Materials' }).tap();
+    await settleSheet(tutor);
+  }
+  await tutor.setViewportSize({ width: 1440, height: 900 });
+  assert.deepEqual(failures, []);
+  await student.setViewportSize({ width: 1366, height: 768 });
+  await live(student, '[data-video-media] video');
+  await expect(expand(student)).toBeVisible();
+  await materials(tutor, 'Pictures');
+  await tutor.locator('input[type="file"][accept="image/*"]').first().setInputFiles(join(root, 'src/whiteboard/fixtures/lip-biter-240.jpg'));
+  await materials(student, 'Pictures');
+  await student.getByRole('button', { name: 'Open picture library' }).tap();
+  await student.getByRole('button', { name: 'Expand tutor video' }).tap();
+  await verify(student, 'from-library');
+  await student.keyboard.press('Escape');
+  await student.keyboard.press('Escape');
+  await expand(tutor).click();
+  await student.getByRole('button', { name: 'Leave video' }).tap();
+  await expect(stage(tutor)).toHaveCount(0);
+  await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
+  for (const page of [student, tutor]) {
+    await live(page, '[data-video-media] video');
+    await expectCamera(page, true);
+    await expect(expand(page)).toBeVisible();
+  }
+  return { sizes, simulatedMedia: true, cameraToggleReceived: true, rejoined: true };
+}
+
 try {
   const base = await start();
+  const videoCase = 'Face to face video stays visible across lesson layouts';
+  if (browserName !== 'webkit' && (!caseFilter || videoCase.includes(caseFilter))) {
+    const room = await session(base, true, { width: 393, height: 852 });
+    await check(room, videoCase, () => checkVideo(room));
+    await room.context.close();
+  }
   const boxesCase = 'Sound boxes fit automatically as the count and screen change';
   if (!caseFilter || boxesCase.includes(caseFilter)) {
     for (const mobile of [true, false]) {
