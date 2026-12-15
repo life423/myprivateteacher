@@ -3,7 +3,6 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Pencil, X } from 'lucide-react';
 import { BOARD_SHAPE } from './stage.js';
 import VideoPanel, { FaceToFace } from './VideoPanel.jsx';
-import SoundCheck, { SoundNotice } from './SoundCheck.jsx';
 import { BoardFit } from './viewport.js';
 import { chooseArrangement } from './arrangement.js';
 import { TUTOR_GUIDE_WIDTH, canDockTutorGuide } from '../lessons/guideLayout.js';
@@ -378,20 +377,21 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   const [sheet, setSheet] = useState(() => (arrangement === 'stacked' ? 'open' : 'closed'));
   // Keep the tutor's open/closed choice when resizing or rotating the workspace.
   const [focus, setFocus] = useState(false);
+  // Different screen arrangements mount different panels. Retain the call's
+  // combined player across that switch and release it when the call ends.
+  const callPlayer = useRef(null);
+  useLayoutEffect(() => () => {
+    if (callPlayer.current) callPlayer.current.srcObject = null;
+    callPlayer.current = null;
+  }, [call?.remoteStream]);
   const [faceToFace, setFaceToFace] = useState(false);
   const expandVideo = () => setFaceToFace(true);
   useEffect(() => {
     if (!call?.remoteStream) setFaceToFace(false);
   }, [call?.remoteStream]);
-  // Keep one audio player across orientation changes, even while the video
-  // itself moves between the side panel, floating window and full view.
-  const callOverlay = call?.sound && <>
-    <audio ref={call.sound.player} hidden />
-    {faceToFace && call.remoteStream
-      ? <FaceToFace call={call} peerName={peerName} onReturn={() => setFaceToFace(false)} />
-      : <SoundNotice call={call} peerName={peerName} />}
-    {call.remoteStream && call.sound.checking && <SoundCheck call={call} peerName={peerName} />}
-  </>;
+  const enlarged = faceToFace && call?.remoteStream && (
+    <FaceToFace call={call} peerName={peerName} onReturn={() => setFaceToFace(false)} />
+  );
   // A board with its own focus toggle keeps the exit in the same place, clear of the paper.
   const board = renderBoard
     ? renderBoard(<BoardFocusButton active={focus} onClick={() => setFocus(was => !was)} />)
@@ -466,7 +466,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   if (arrangement === 'stacked') {
     return (
       <div className='relative flex h-dvh flex-col overflow-hidden bg-slate-200'>
-        {callOverlay}
+        {enlarged}
         {!focus && header}
         {resourceBar}
         <div className='relative flex min-h-0 flex-1 gap-3 p-3'>
@@ -478,7 +478,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
                 <BoardFit.Provider value={alphabet ? STACKED_WITH_BAR : STACKED}>{board}</BoardFit.Provider>
               </main>
               <FloatingVideo>
-                <VideoPanel call={call} peerName={peerName} floating collapse={focus} onExpand={expandVideo} />
+                <VideoPanel player={callPlayer} call={call} peerName={peerName} floating collapse={focus} onExpand={expandVideo} />
               </FloatingVideo>
               {exitOverlay}
             </div>
@@ -492,7 +492,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   if (arrangement === 'side') {
     return (
       <div className='flex h-dvh flex-col bg-slate-200'>
-        {callOverlay}
+        {enlarged}
         {!focus && header}
         {resourceBar}
         {!focus && banner}
@@ -505,7 +505,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
           <aside data-workspace-sidebar id="lesson-sidebar" aria-label='Lesson tools'
             style={resizable ? { width: sidebar.width } : undefined} hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`flex h-full min-h-0 shrink-0 flex-col gap-2 ${resizable ? 'teacher-sidebar relative' : '-m-1 w-64 overflow-hidden p-1 xl:w-72'} ${focus || guideDocked ? 'hidden' : ''}`}>
             {resizable && !guideDocked && !focus && <SidebarResize {...sidebar} />}
-            <VideoPanel call={call} peerName={peerName} onExpand={expandVideo} />
+            <VideoPanel player={callPlayer} call={call} peerName={peerName} onExpand={expandVideo} />
             {panels.length > 1 && (
               <div role='tablist' aria-label='Things for the board' className='sticky top-0 z-10 grid shrink-0 grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow'>
                 {panels.map(({ id, label }) => (
@@ -536,7 +536,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
 
   return (
     <div className='relative flex h-dvh flex-col overflow-hidden bg-slate-200'>
-      {callOverlay}
+      {enlarged}
       {!focus && header}
       {resourceBar}
       {!focus && banner}
@@ -556,7 +556,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
               {tools && <FloatingTools tools={tools} focus={focus} docked={toolsBesideVideo}
                 onOpen={() => { if (call.remoteStream && !shortLandscape) setSheet('closed'); }} />}
               <FloatingVideo docked={toolsBesideVideo}>
-                <VideoPanel call={call} peerName={peerName} floating collapse={focus} onExpand={expandVideo} />
+                <VideoPanel player={callPlayer} call={call} peerName={peerName} floating collapse={focus} onExpand={expandVideo} />
               </FloatingVideo>
             </div>
           </main>

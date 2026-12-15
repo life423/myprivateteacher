@@ -58,114 +58,52 @@ async function audioReading(page) {
   return page.evaluate(async () => {
     const stats = await window.connection.getStats();
     const audio = [...stats.values()].find(s => s.type === 'inbound-rtp' && s.kind === 'audio');
+    const video = [...stats.values()].find(s => s.type === 'inbound-rtp' && s.kind === 'video');
     const players = [...document.querySelectorAll('video,audio')].filter(v => v.srcObject && !v.muted && !v.paused && v.volume > 0);
-    return { packets: audio?.packetsReceived, energy: audio?.totalAudioEnergy, players: players.length };
+    return {
+      packets: audio?.packetsReceived, energy: audio?.totalAudioEnergy, frames: video?.framesDecoded,
+      players: players.length, combined: players[0]?.matches('[data-video-media] video'),
+    };
   });
 }
 
-async function checkSound(page) {
+// Check real inbound media and displayed frames, including when the call
+// player is hidden by an expanded view. These probes run only in this test.
+async function checkMedia(page) {
   const before = await audioReading(page);
   await expect.poll(async () => {
     const after = await audioReading(page);
-    return after.players === 1 && after.packets > (before.packets || 0) && after.energy > (before.energy || 0);
-  }, { timeout: 8000, message: 'Expected incoming packets, nonzero audio energy and one playing, unmuted element' }).toBe(true);
+    return after.players === 1 && after.combined && after.packets > (before.packets || 0) &&
+      after.energy > (before.energy || 0) && after.frames > (before.frames || 0);
+  }, { timeout: 8000, message: 'Expected two-way audio and video with one combined player' }).toBe(true);
+  await page.waitForFunction(() => {
+    const player = document.querySelector('[data-video-stage] video') || document.querySelector('[data-video-media] video');
+    if (!player || player.paused || !player.videoWidth) return false;
+    const frames = player.getVideoPlaybackQuality().totalVideoFrames;
+    const last = player.lastTestFrame;
+    player.lastTestFrame = frames;
+    return frames > last;
+  }, null, { timeout: 4000 });
 }
 
 const action = (page, name) => page.getByRole('button', { name, exact: true });
-async function checkRecovery(tutor, student, shots) {
-  const dialog = page => page.getByRole('dialog', { name: 'Sound check', exact: true });
-  const notice = page => page.locator('[data-sound-notice]');
-  await student.setViewportSize({ width: 320, height: 568 });
-  await tutor.evaluate(() => document.querySelector('audio').pause());
-  await expect(notice(tutor)).toContainText('Sound is paused');
-  await checkSound(student);
-  await verify(tutor, false);
-  await action(tutor, 'Turn on sound').click();
-  await expect(notice(tutor)).toHaveCount(0);
-  await checkSound(tutor);
-
-  // Reproduce one-way silence with both video feeds still playing.
+async function checkRecovery(tutor, student) {
   await action(student, 'Mute microphone').tap();
-  await action(student, 'Sound check').tap();
-  await expect(dialog(student)).toContainText('You’re muted');
-  await checkSound(student);
-  await action(tutor, 'Sound check').press('Enter');
-  await expect(dialog(tutor)).toContainText('Your microphone picked up sound');
-  await expect(dialog(tutor)).toContainText('ask them to unmute', { timeout: 7000 });
+  await checkMedia(student);
+  await tutor.waitForTimeout(650);
   const silent = await audioReading(tutor);
   await tutor.waitForTimeout(650);
   const muted = await audioReading(tutor);
   assert(muted.packets > silent.packets && muted.energy - silent.energy < 0.00001);
-  await shots('muted');
-  await action(dialog(student), 'Unmute microphone').tap();
-  for (const p of [student, tutor]) {
-    await expect(dialog(p)).toContainText('Your microphone picked up sound');
-    await expect(dialog(p)).toContainText('Sound reached this browser');
+  await action(student, 'Unmute microphone').tap();
+  await checkMedia(tutor);
+  for (const page of [student, tutor]) {
+    await action(page, 'Leave video').click();
+    if (page === student) await student.evaluate(() => window.stopDrawing());
+    for (const p of [student, tutor]) await expect(p.locator('[data-video-stage]')).toHaveCount(0);
+    await page.getByRole('button', { name: /Start video|Join .* on video/ }).click();
+    await Promise.all([student, tutor].map(checkMedia));
   }
-  await shots('sound');
-  await tutor.keyboard.press('Escape');
-  await expect(dialog(tutor)).toHaveCount(0);
-  await verify(tutor, false);
-  await action(student, 'Close sound check').tap();
-  await checkSound(tutor);
-
-  // An unplugged device ends the track. stop() alone does not fire ended.
-  await student.evaluate(() => { window.mic.stop(); window.mic.dispatchEvent(new Event('ended')); });
-  await expect(notice(student)).toContainText('Your microphone stopped');
-  await verify(student, false);
-  await shots('lost');
-  await action(student, 'Check sound').tap();
-  await expect(dialog(student)).toContainText('allow microphone access');
-  await student.setViewportSize({ width: 568, height: 320 });
-  await shots('lost-landscape');
-  await action(student, 'Close sound check').tap();
-  await action(student, 'Leave video').tap();
-  await student.evaluate(() => window.stopDrawing());
-  await expect(notice(student)).toHaveCount(0);
-  await expect(tutor.locator('[data-video-stage]')).toHaveCount(0);
-  await student.setViewportSize({ width: 390, height: 844 });
-  await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
-  for (const p of [student, tutor]) {
-    await checkSound(p);
-    await expect(notice(p)).toHaveCount(0);
-  }
-  await shots('rejoined');
-  // Verify an incoming track interruption on the board, outside expanded video.
-  await tutor.evaluate(() => {
-    const stream = document.querySelector('audio').srcObject;
-    window.interrupted = stream.getAudioTracks()[0];
-    stream.removeTrack(window.interrupted);
-    stream.dispatchEvent(new Event('removetrack'));
-  });
-  await expect(notice(tutor)).toContainText('Audio from your student stopped');
-  await action(tutor, 'Check sound').click();
-  await expect(dialog(tutor)).toContainText('audio connection was interrupted');
-  await tutor.evaluate(() => {
-    const stream = document.querySelector('audio').srcObject;
-    stream.addTrack(window.interrupted);
-    stream.dispatchEvent(new Event('addtrack'));
-  });
-  await expect(dialog(tutor)).toContainText('Sound reached this browser');
-  await action(tutor, 'Close sound check').click();
-  await expect(notice(tutor)).toHaveCount(0);
-  await checkSound(tutor);
-
-  // Rejoin in the opposite order. Simulate Edge refusing automatic playback,
-  // then require a real touch to resume without restarting either camera.
-  await action(tutor, 'Leave video').click();
-  await expect(student.locator('[data-video-media] video')).toHaveCount(0);
-  await student.evaluate(() => {
-    const audio = document.querySelector('audio');
-    audio.play = () => {
-      delete audio.play;
-      return Promise.reject(new DOMException('User gesture needed', 'NotAllowedError'));
-    };
-  });
-  await tutor.getByRole('button', { name: /Start video|Join .* on video/ }).click();
-  await expect(notice(student)).toContainText('Sound is paused');
-  await action(student, 'Turn on sound').tap();
-  await expect(notice(student)).toHaveCount(0);
-  await Promise.all([checkSound(student), checkSound(tutor)]);
 }
 
 async function verify(page, fill) {
@@ -206,8 +144,8 @@ export async function checkEdgeCall({ base, browser, out, instrument }) {
     await action(tutor, 'Start video').click();
     await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
     await Promise.all(pages.map(p => action(p, 'Expand video').click()));
-    await Promise.all(pages.map(checkSound));
-    await Promise.all(pages.map(p => p.evaluate(() => { window.firstPlayer = document.querySelector('audio'); })));
+    await Promise.all(pages.map(checkMedia));
+    await Promise.all(pages.map(p => p.evaluate(() => { window.firstConnection = window.connection; window.firstPlayer = document.querySelector('[data-video-media] video'); })));
     let count = 0;
     for (const [index, [w, h]] of screens.entries()) {
       const [width, height] = laptops[index % laptops.length];
@@ -219,6 +157,10 @@ export async function checkEdgeCall({ base, browser, out, instrument }) {
           const v = document.querySelector('[data-video-stage] video');
           return Math.abs(v.videoWidth / v.videoHeight - (portrait ? 9 / 16 : 16 / 9)) < 0.02;
         }, portrait);
+        for (const p of pages) {
+          assert(await p.evaluate(() => window.firstPlayer === document.querySelector('[data-video-media] video') &&
+            !window.firstPlayer.paused && !window.firstPlayer.muted), 'Original player must keep playing across rotations');
+        }
         const fill = !portrait;
         await Promise.all(pages.map(p => verify(p, fill)));
         const button = fill ? 'Fit full video' : 'Fill video area';
@@ -233,13 +175,13 @@ export async function checkEdgeCall({ base, browser, out, instrument }) {
         count++;
       }
     }
-    await Promise.all(pages.map(checkSound));
+    await Promise.all(pages.map(checkMedia));
     for (const page of pages) {
-      assert(await page.evaluate(() => window.firstPlayer === document.querySelector('audio')), 'Audio player changed during rotation');
+      assert(await page.evaluate(() => window.firstConnection === window.connection), 'Call restarted during rotation');
     }
     const sound = await Promise.all(pages.map(audioReading));
     assert.equal(count, screens.length * 2);
-    await checkRecovery(tutor, student, shots);
+    await checkRecovery(tutor, student);
     return { teacher: browser.version(), studentEdge: edge.version(), screens, laptops, orientations: count, sound, recovery: true };
   } catch (error) {
     for (const p of pages) console.log(await p.evaluate(() => ({

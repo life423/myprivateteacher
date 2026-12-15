@@ -156,59 +156,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('lesson audio recovery', () => {
-  it('offers a gesture to resume rejected playback and detaches on leave', async () => {
-    const { instances } = browser();
-    const hook = mountCall();
-    const node = Object.assign(new EventTarget(), { paused: true, play: vi.fn()
-      .mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'))
-      .mockImplementation(() => { node.paused = false; node.dispatchEvent(new Event('playing')); }) });
-    hook.call.sound.player.current = node;
-    await startCall(hook);
-    instances[0].ontrack({ streams: [media()] });
-    await hook.flush();
-    expect(hook.call.sound.blocked).toBe(true);
-    await hook.call.sound.resume();
-    expect(hook.call.sound.blocked).toBe(false);
-    hook.call.stop();
-    await hook.flush();
-    expect(node.srcObject).toBeNull();
-    node.paused = true;
-    node.dispatchEvent(new Event('pause'));
-    expect(hook.call.sound.blocked).toBe(false);
-  });
-
-  it('ignores brief interruptions and intentional mute, and clears the warning on recovery', async () => {
-    vi.useFakeTimers();
-    const { instances } = browser();
-    const hook = mountCall();
-    await startCall(hook);
-    const pc = instances[0];
-    const track = new EventTarget();
-    pc.ontrack({ streams: [{ getAudioTracks: () => [track] }] });
-    pc.connectionState = 'connected';
-    pc.onconnectionstatechange();
-    await hook.flush();
-    const mute = value => {
-      track.muted = value;
-      track.dispatchEvent(new Event(value ? 'mute' : 'unmute'));
-    };
-    mute(true);
-    vi.advanceTimersByTime(1500);
-    mute(false);
-    hook.call.toggleMic();
-    await hook.flush();
-    vi.advanceTimersByTime(4000);
-    expect(hook.call.sound.micLost).toBe(false);
-    expect(hook.call.sound.incomingLost).toBe(false);
-    mute(true);
-    vi.advanceTimersByTime(3000);
-    expect(hook.call.sound.incomingLost).toBe(true);
-    mute(false);
-    expect(hook.call.sound.incomingLost).toBe(false);
-  });
-});
-
 describe('a video call recovering its room connection', () => {
   it.each(['tutor', 'student'])('reannounces %s media once after confirmed rejoin, retaining mute and camera settings', async (role) => {
     const { instances, getUserMedia } = browser();
@@ -325,15 +272,13 @@ describe('a video call recovering its room connection', () => {
     const firstPc = instances[1];
     await firstPc.onnegotiationneeded();
     await secondPc.onnegotiationneeded();
+    first.call.handle({ t: 'rtc:description', description: secondPc.localDescription });
+    second.call.handle({ t: 'rtc:description', description: firstPc.localDescription });
+    await first.flush();
+    await second.flush();
     const tutorPc = firstRole === 'tutor' ? firstPc : secondPc;
     const studentPc = firstRole === 'student' ? firstPc : secondPc;
     const tutorHook = firstRole === 'tutor' ? first : second;
-    const studentHook = firstRole === 'student' ? first : second;
-    expect(studentPc.setLocalDescription).not.toHaveBeenCalled();
-    expect(tutorPc.localDescription.type).toBe('offer');
-    studentHook.call.handle({ t: 'rtc:description', description: tutorPc.localDescription });
-    await studentHook.flush();
-    expect(studentPc.localDescription.type).toBe('answer');
     tutorHook.call.handle({ t: 'rtc:description', description: studentPc.localDescription });
     await tutorHook.flush();
     expect(tutorPc.signalingState).toBe('stable');
@@ -491,13 +436,12 @@ describe('a video call recovering its room connection', () => {
     expect(getUserMedia).toHaveBeenCalledOnce();
   });
 
-  it('keeps collision rollback for a legacy tutor without a readiness ID', async () => {
+  it('keeps the polite-student collision rollback and the tutor offer intact', async () => {
     const { instances } = browser();
     const tutor = mountCall('tutor');
     const student = mountCall('student');
     await startCall(tutor);
-    student.call.handle({ t: 'rtc:ready' });
-    await startCall(student, null);
+    await startCall(student);
     const [tutorPc, studentPc] = instances;
     await tutorPc.onnegotiationneeded();
     await studentPc.onnegotiationneeded();

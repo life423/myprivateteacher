@@ -91,20 +91,14 @@
   flex-wrap: wrap;
 }
 .lesson-video-sizing { flex: 1; }
-@container (max-width: 34rem) {
+@container (max-width: 32rem) {
   .lesson-video-bar { gap: 0; }
   .lesson-video-sizing { order: 1; flex-basis: 100%; }
 }
-@container (max-width: 24rem) or (34rem < width <= 42rem) {
+@container (max-width: 24rem) or (32rem < width <= 40rem) {
   .lesson-self-preview { display: none; }
   .lesson-video-bar > button { padding-inline: 6px; }
 }
-/* Preserve usable slider travel on small landscape phones without taking
-   a second row out of the camera picture. */
-@container (34rem < width <= 37rem) {
-  .lesson-video-bar, .lesson-video-sizing { gap: 0; }
-  .lesson-video-sizing label { gap: 8px; padding-inline: 4px; }
-}
 
-/* Hide duplicate pictures while the full view is open. */
+/* Leave the original player running for audio without showing a duplicate. */
 body:has(.lesson-video[open]) :is([data-video-state], [data-call-preview]) { visibility: hidden; }

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useCallAudio } from './useCallAudio.js';
 
 const MEDIA = {
   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -136,10 +135,6 @@ export function useVideoCall(role, send) {
     };
     pc.onnegotiationneeded = async () => {
       if (pcRef.current !== pc) return;
-      // With readiness IDs the tutor always offers first. Avoid rolling back
-      // the student's initial offer while Edge is still gathering ICE routes.
-      // Legacy peers and subsequent ICE restarts can still negotiate either way.
-      if (polite && peerReadyId.current && !pc.remoteDescription) return;
       try {
         makingOffer.current = true;
         await setLocal(pc, 'offer');
@@ -456,6 +451,5 @@ export function useVideoCall(role, send) {
     [],
   );
 
-  const sound = useCallAudio(localStream, remoteStream, micOn, status, pcRef);
-  return { status, problem, details, localStream, remoteStream, micOn, camOn, peerOnVideo, start, stop, toggleMic, toggleCam, peerGone, handle, sound };
+  return { status, problem, details, localStream, remoteStream, micOn, camOn, peerOnVideo, start, stop, toggleMic, toggleCam, peerGone, handle };
 }
