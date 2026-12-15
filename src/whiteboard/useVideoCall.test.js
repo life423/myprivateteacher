@@ -156,60 +156,38 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('lesson audio recovery', () => {
-  it('offers a gesture to resume rejected playback and detaches on leave', async () => {
-    const { instances } = browser();
-    const hook = mountCall();
-    const node = Object.assign(new EventTarget(), { paused: true, play: vi.fn()
-      .mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'))
-      .mockImplementation(() => { node.paused = false; node.dispatchEvent(new Event('playing')); }) });
-    hook.call.sound.player.current = node;
-    await startCall(hook);
-    instances[0].ontrack({ streams: [media()] });
-    await hook.flush();
-    expect(hook.call.sound.blocked).toBe(true);
-    await hook.call.sound.resume();
-    expect(hook.call.sound.blocked).toBe(false);
-    hook.call.stop();
-    await hook.flush();
-    expect(node.srcObject).toBeNull();
-    node.paused = true;
-    node.dispatchEvent(new Event('pause'));
-    expect(hook.call.sound.blocked).toBe(false);
-  });
-
-  it('ignores brief interruptions and intentional mute, and clears the warning on recovery', async () => {
-    vi.useFakeTimers();
-    const { instances } = browser();
-    const hook = mountCall();
-    await startCall(hook);
-    const pc = instances[0];
-    const track = new EventTarget();
-    pc.ontrack({ streams: [{ getAudioTracks: () => [track] }] });
-    pc.connectionState = 'connected';
-    pc.onconnectionstatechange();
-    await hook.flush();
-    const mute = value => {
-      track.muted = value;
-      track.dispatchEvent(new Event(value ? 'mute' : 'unmute'));
-    };
-    mute(true);
-    vi.advanceTimersByTime(1500);
-    mute(false);
-    hook.call.toggleMic();
-    await hook.flush();
-    vi.advanceTimersByTime(4000);
-    expect(hook.call.sound.micLost).toBe(false);
-    expect(hook.call.sound.incomingLost).toBe(false);
-    mute(true);
-    vi.advanceTimersByTime(3000);
-    expect(hook.call.sound.incomingLost).toBe(true);
-    mute(false);
-    expect(hook.call.sound.incomingLost).toBe(false);
-  });
-});
-
 describe('a video call recovering its room connection', () => {
+  it('shares view changes without starting a device or rebuilding a connection, and restores the choice on rejoin', async () => {
+    const { instances, getUserMedia } = browser();
+    const tutor = mountCall('tutor');
+    const student = mountCall('student');
+    student.call.handle({ t: 'rtc:view', expanded: true });
+    expect(student.call.teacherView).toBe(true);
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(student.call.localStream).toBeNull();
+    student.call.leadView(false);
+    expect(student.send).not.toHaveBeenCalled();
+    expect(student.call.teacherView).toBe(true);
+    student.call.peerGone();
+    expect(student.call.teacherView).toBe(false);
+
+    await startCall(tutor);
+    tutor.send.mockClear();
+    tutor.call.leadView(true);
+    tutor.call.handle({ t: 'rtc:view', expanded: false });
+    expect(tutor.call.teacherView).toBe(true);
+    expect(tutor.send).toHaveBeenCalledExactlyOnceWith({ t: 'rtc:view', expanded: true });
+    expect(instances).toHaveLength(1);
+    tutor.call.peerGone();
+    expect(tutor.call.teacherView).toBe(true);
+    tutor.send.mockClear();
+    tutor.call.handle({ t: 'rtc:ready', id: 'returning-student' });
+    expect(tutor.send).toHaveBeenCalledWith({ t: 'rtc:view', expanded: true });
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    tutor.call.stop();
+    expect(tutor.call.teacherView).toBe(false);
+  });
+
   it.each(['tutor', 'student'])('reannounces %s media once after confirmed rejoin, retaining mute and camera settings', async (role) => {
     const { instances, getUserMedia } = browser();
     const hook = mountCall(role);

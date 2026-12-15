@@ -129,8 +129,8 @@ describe('compact video panel', () => {
   });
 
   it('keeps remote playback and call controls available after minimizing an active call', () => {
-    const setChecking = vi.fn();
-    const panel = mount({ call: { ...activeCall(), sound: { setChecking } } });
+    const reference = { current: null };
+    const panel = mount({ call: activeCall(), player: reference });
     expect(state(panel)).toBe('expanded');
     const frame = panel.tree.props.children[1];
     const player = frame.props.children;
@@ -141,10 +141,9 @@ describe('compact video panel', () => {
     expect(hiddenFrame.props['aria-hidden']).toBe(true);
     expect(hiddenFrame.props.children.type).toBe(player.type);
     expect(hiddenFrame.props.children.props.stream).toBe(player.props.stream);
+    expect(hiddenFrame.props.children.props.player).toBe(reference);
     const controls = nodes(panel.tree).filter((node) => typeof node.type === 'function' && node.type.name === 'RoundButton');
-    expect(controls.map((node) => node.props.label)).toEqual(['Mute microphone', 'Turn camera off', 'Sound check', 'Leave video']);
-    controls[2].props.onClick();
-    expect(setChecking).toHaveBeenCalledWith(true);
+    expect(controls.map((node) => node.props.label)).toEqual(['Mute microphone', 'Turn camera off', 'Leave video']);
     controls[0].props.onClick(); controls[1].props.onClick();
     expect(panel.call.toggleMic).toHaveBeenCalledOnce(); expect(panel.call.toggleCam).toHaveBeenCalledOnce();
     expect(panel.call.stop).not.toHaveBeenCalled();
@@ -182,7 +181,7 @@ describe('compact video panel', () => {
     const alreadyActive = mount({ floating: true, call: activeCall() });
     expect(state(alreadyActive)).toBe('expanded');
     const media = nodes(alreadyActive.tree).find(node => 'data-video-media' in node.props);
-    expect(nodes(media).filter(node => node.type?.name === 'StreamVideo')).toHaveLength(1);
+    expect(nodes(media).filter(node => node.type?.name === 'CallPlayer')).toHaveLength(1);
   });
 
   it('temporarily folds for focus mode and restores the previous expanded view', () => {

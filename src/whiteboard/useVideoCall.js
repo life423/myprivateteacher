@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useCallAudio } from './useCallAudio.js';
 
 const MEDIA = {
   audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -70,6 +69,7 @@ export function useVideoCall(role, send) {
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [peerOnVideo, setPeerOnVideo] = useState(false);
+  const [teacherView, setTeacherView] = useState(false);
   const sendRef = useRef(send);
   sendRef.current = send;
   const pcRef = useRef(null);
@@ -212,8 +212,18 @@ export function useVideoCall(role, send) {
     return request.promise;
   };
 
+  const leadView = expanded => {
+    if (role !== 'tutor' || !streamRef.current) return;
+    setTeacherView(expanded);
+    sendRef.current({ t: 'rtc:view', expanded });
+  };
+
   const announceReady = () => {
-    if (readyId.current && streamRef.current) sendRef.current({ t: 'rtc:ready', id: readyId.current });
+    if (!readyId.current || !streamRef.current) return;
+    sendRef.current({ t: 'rtc:ready', id: readyId.current });
+    // Re-send the current choice on both reconnect and student rejoin.
+    // This message never starts a device or renegotiates the media connection.
+    if (role === 'tutor') sendRef.current({ t: 'rtc:view', expanded: teacherView });
   };
 
   const start = async () => {
@@ -267,6 +277,7 @@ export function useVideoCall(role, send) {
   };
 
   const stop = () => {
+    setTeacherView(false);
     startAttempt.current += 1;
     starting.current = false;
     readyId.current = null;
@@ -282,6 +293,7 @@ export function useVideoCall(role, send) {
 
   // The other person left the video, or the room.
   const peerGone = () => {
+    if (role === 'student') setTeacherView(false);
     peerReadyId.current = null;
     peerAnnounced.current = false;
     setPeerOnVideo(false);
@@ -347,10 +359,14 @@ export function useVideoCall(role, send) {
   // Call messages from the server. Room/presence updates are observed, not consumed.
   const handle = (msg) => {
     switch (msg.t) {
+      case 'rtc:view':
+        if (role === 'student' && typeof msg.expanded === 'boolean') setTeacherView(msg.expanded);
+        return true;
       case 'rtc:config':
         configWaiter.current?.finish(Array.isArray(msg.iceServers) ? msg.iceServers : []);
         return true;
       case 'room':
+        if (role === 'student') setTeacherView(false);
         // The WebSocket has confirmed our seat again. It may have replaced a stale
         // socket without the other browser ever seeing an absent-presence event.
         peerPresent.current = null;
@@ -456,6 +472,5 @@ export function useVideoCall(role, send) {
     [],
   );
 
-  const sound = useCallAudio(localStream, remoteStream, micOn, status, pcRef);
-  return { status, problem, details, localStream, remoteStream, micOn, camOn, peerOnVideo, start, stop, toggleMic, toggleCam, peerGone, handle, sound };
+  return { status, problem, details, localStream, remoteStream, micOn, camOn, peerOnVideo, start, stop, toggleMic, toggleCam, peerGone, handle, teacherView, leadView };
 }
