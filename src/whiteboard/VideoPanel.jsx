@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, Maximize2, Mic, MicOff, PhoneOff, Video, VideoOff } from 'lucide-react';
+import './ObjectSizeControl.css';
+import './videoPanel.css';
 
 function StreamVideo({ stream, muted = false, mirrored = false, className = '' }) {
   const ref = useRef(null);
@@ -11,7 +13,7 @@ function StreamVideo({ stream, muted = false, mirrored = false, className = '' }
 
 // The call player owns audio. A popup can show the same incoming stream in
 // its own layer (including a native modal) without moving or restarting it.
-export function TutorPopupVideo({ stream }) {
+export function PopupVideo({ stream, peer, onExpand }) {
   const anchor = useRef(null);
   const [covered, setCovered] = useState(false);
   useLayoutEffect(() => {
@@ -56,10 +58,11 @@ export function TutorPopupVideo({ stream }) {
       document.removeEventListener('animationend', check);
     };
   }, []);
-  return <span ref={anchor} data-student-preview aria-label="Student video" role="img"
-    className={covered ? 'pointer-events-none block aspect-[4/3] w-[min(22vw,15dvh,8rem)] max-w-[35%] shrink-0 overflow-hidden rounded-lg bg-slate-900' : 'hidden'}>
-    {covered && <StreamVideo stream={stream} muted className="h-full w-full object-contain" />}
-  </span>;
+  return <button ref={anchor} type="button" data-call-preview={peer} aria-label={`Expand ${peer} video`} title={`Expand ${peer} video`}
+    onClick={onExpand} aria-haspopup="dialog"
+    className={covered ? 'block aspect-[4/3] min-h-11 min-w-11 w-[min(22vw,15dvh,8rem)] max-w-[35%] shrink-0 overflow-hidden rounded-lg bg-slate-900 focus-visible:outline-violet-600' : 'hidden'}>
+    {covered && <StreamVideo stream={stream} muted className="pointer-events-none h-full w-full object-contain" />}
+  </button>;
 }
 
 function RoundButton({ onClick, label, tone = 'plain', children }) {
@@ -75,19 +78,88 @@ function RoundButton({ onClick, label, tone = 'plain', children }) {
   );
 }
 
+function CallActions({ call }) {
+  return <>
+    <RoundButton onClick={call.toggleMic} label={call.micOn ? 'Mute microphone' : 'Unmute microphone'} tone={call.micOn ? 'plain' : 'off'}>
+      {call.micOn ? <Mic className='h-5 w-5' aria-hidden='true' /> : <MicOff className='h-5 w-5' aria-hidden='true' />}
+    </RoundButton>
+    <RoundButton onClick={call.toggleCam} label={call.camOn ? 'Turn camera off' : 'Turn camera on'} tone={call.camOn ? 'plain' : 'off'}>
+      {call.camOn ? <Video className='h-5 w-5' aria-hidden='true' /> : <VideoOff className='h-5 w-5' aria-hidden='true' />}
+    </RoundButton>
+    <RoundButton onClick={call.stop} label='Leave video' tone='danger'>
+      <PhoneOff className='h-5 w-5' aria-hidden='true' />
+    </RoundButton>
+  </>;
+}
+
+// The original player continues to own the audio. Keep this view above the
+// different board layouts so rotating the device doesn't close it.
+export function FaceToFace({ call, peerName, desktop, onReturn }) {
+  const dialog = useRef(null);
+  const [size, setSize] = useState(100);
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    // Sibling refs may not be attached yet when switching layouts mid-call.
+    const board = node.parentElement.querySelector('.wb-board');
+    if (!desktop || !board) return undefined;
+    const position = () => {
+      const rect = board.getBoundingClientRect();
+      Object.assign(node.style, { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' });
+    };
+    position();
+    const observer = new ResizeObserver(position);
+    observer.observe(board);
+    window.addEventListener('resize', position);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', position);
+      node.removeAttribute('style');
+    };
+  }, [desktop]);
+
+  return <dialog ref={dialog} aria-label={`Video with ${peerName}`} className="lesson-video" data-desktop={desktop || undefined}
+    onCancel={event => { event.preventDefault(); onReturn(); }}
+    onKeyDown={event => event.stopPropagation()}>
+    <div className="flex min-h-0 flex-1 items-center justify-center">
+      <div data-video-stage style={{ width: size + '%', height: size + '%' }} className="overflow-hidden rounded-2xl bg-slate-900 shadow-xl">
+        <StreamVideo stream={call.remoteStream} muted className="h-full w-full object-contain" />
+      </div>
+    </div>
+    <div className="lesson-video-bar rounded-2xl bg-white p-2 shadow-lg">
+      <button type="button" onClick={onReturn} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-violet-50 px-3 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
+        <ArrowLeft aria-hidden="true" size={18} />Back to board
+      </button>
+      <label className="flex min-w-0 items-center justify-center gap-3 whitespace-nowrap px-2 text-xs font-semibold text-slate-700">
+        Video size
+        <input aria-label="Video size" type="range" className="object-size-slider h-11 min-w-0 w-full max-w-48 rounded-lg focus-visible:outline-violet-600"
+          min="40" max="100" value={size} aria-valuetext={size + '%'} style={{ '--size-progress': (size - 40) / 60 * 100 + '%' }}
+          onChange={event => setSize(event.target.valueAsNumber)} />
+      </label>
+      <div className="flex items-center gap-1">
+        {call.camOn && <StreamVideo stream={call.localStream} muted mirrored className="lesson-self-preview mr-2 h-11 w-16 rounded-lg bg-slate-900 object-contain" />}
+        <CallActions call={call} />
+      </div>
+    </div>
+  </dialog>;
+}
+
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const activeStatuses = new Set(['starting', 'waiting', 'connecting', 'connected']);
 
 // Idle video takes one compact row. Opening or hiding the picture never changes the call;
 // the same remote media element stays mounted so audio also continues while minimized.
-export default function VideoPanel({ call, peerName, fill = false, floating = false, collapse = false }) {
+export default function VideoPanel({ call, peerName, floating = false, collapse = false, onExpand }) {
   const on = Boolean(call.localStream);
   const connected = call.status === 'connected';
   const active = on || Boolean(call.remoteStream) || activeStatuses.has(call.status);
-  const [open, setOpen] = useState(() => !floating && !collapse && active);
+  const [open, setOpen] = useState(() => !collapse && active);
   const [showDetails, setShowDetails] = useState(false);
-  const [mediaHeight, setMediaHeight] = useState(null);
-  const [compactPicture, setCompactPicture] = useState(false);
+  const [budget, setBudget] = useState(Infinity);
   const panel = useRef(null);
   const userMinimized = useRef(false);
   const previousActive = useRef(active);
@@ -126,30 +198,18 @@ export default function VideoPanel({ call, peerName, fill = false, floating = fa
   // Only the viewport changes size: no stream is stopped or automatically minimized.
   useLayoutEffect(() => {
     const element = panel.current;
-    if (!element || !open || !active) return undefined;
-    const containingHost = element.closest(floating ? 'main' : '[data-workspace-sidebar]');
-    const media = element.querySelector('[data-video-media]');
-    if (!containingHost || !media) return undefined;
+    if (!element || !active) return;
+    const host = element.closest(floating ? '[data-video-boundary]' : '[data-workspace-sidebar]');
+    if (!host) return;
     const measure = () => {
-      // A compact landscape layout may provide a smaller lane above the footer.
-      const boundary = floating ? element.closest('[data-video-boundary]') : null;
-      const host = boundary || containingHost;
-      const footer = floating && !boundary ? containingHost.querySelector('[data-board-footer]')?.getBoundingClientRect().height || 0 : 0;
-      const chrome = element.getBoundingClientRect().height - media.getBoundingClientRect().height;
-      const configured = Number.parseFloat(getComputedStyle(host).getPropertyValue('--video-materials-reserve'));
-      const reserve = floating ? (boundary ? 0 : 24 + footer) : Number.isFinite(configured) ? configured : 280;
-      const available = Math.max(0, host.clientHeight - reserve);
-      setCompactPicture(available < 220);
-      const height = Math.max(0, Math.min(media.clientWidth * 0.75, available - chrome));
-      setMediaHeight((previous) => previous !== null && Math.abs(previous - height) < 1 ? previous : height);
+      const reserve = floating ? 0 : 280;
+      setBudget(Math.max(60, host.clientHeight - reserve));
     };
     const observer = new ResizeObserver(measure);
-    observer.observe(containingHost);
-    observer.observe(element);
-    if (element.parentElement) observer.observe(element.parentElement);
+    observer.observe(host);
     measure();
     return () => observer.disconnect();
-  }, [open, active, floating, showDetails, call.problem]);
+  }, [active, floating]);
 
   const changeOpen = (next) => {
     userMinimized.current = !next;
@@ -169,6 +229,14 @@ export default function VideoPanel({ call, peerName, fill = false, floating = fa
 
   const Hide = floating ? ChevronDown : ChevronRight;
   const expandedPicture = open && active;
+  const incoming = expandedPicture && call.remoteStream;
+  const slim = incoming && budget < 220;
+  const tiny = floating && on && budget < 112;
+  const folded = tiny && !incoming;
+  // In a single compact row only the padding surrounds the picture.
+  // A second row needs another 44px for actions and an 8px gap.
+  const padding = floating ? 16 : 24;
+  const previewHeight = Math.max(44, Math.min(96, budget - padding - (tiny ? 0 : 52)));
   const compactFloating = floating && !open;
   const startLabel = call.status === 'starting' ? 'Starting…' : call.peerOnVideo ? 'Join video' : 'Start video';
   const startButton = !on && (
@@ -183,18 +251,26 @@ export default function VideoPanel({ call, peerName, fill = false, floating = fa
       <span className='min-w-0 whitespace-normal text-center leading-snug'>{startLabel}</span>
     </button>
   );
-  const size = floating ? 'w-full gap-2 p-2 shadow-xl ring-1 ring-slate-200' : `gap-2 p-3 shadow ${fill ? 'w-full' : 'w-64 xl:w-72'}`;
+  const size = floating ? 'p-2 shadow-xl ring-1 ring-slate-200' : 'p-3 shadow';
 
   return (
-    <aside ref={panel} aria-label='Video call' data-video-state={open ? 'expanded' : 'compact'} className={`relative flex min-w-0 max-w-full shrink-0 flex-col self-start rounded-2xl bg-white ${size}`}>
-      <div className={expandedPicture && compactPicture ? 'absolute right-2 top-2 z-10 flex' : `flex min-h-11 items-center justify-between gap-1 ${floating && open ? 'cursor-grab' : ''}`}>
-        {compactFloating && !on ? startButton : (
-          <span className={expandedPicture && compactPicture ? 'sr-only' : 'flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-700'}>
+    <aside ref={panel} aria-label='Video call' data-video-state={open ? 'expanded' : 'compact'}
+      style={expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined}
+      className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
+      <div className={slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1 ${floating && open ? 'cursor-grab' : ''}`}>
+        {incoming ? (
+          <button type="button" onClick={onExpand} aria-label="Expand video" aria-haspopup="dialog" title="Expand video"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl bg-violet-50 px-1.5 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
+            <Maximize2 size={16} aria-hidden="true" /><span className={slim ? 'sr-only' : ''}>Expand</span>
+          </button>
+        ) : compactFloating && !on ? startButton : !folded && (
+          <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-700">
             <Video className='h-4 w-4 shrink-0' aria-hidden='true' />
             Video
             {connected && <span className='h-2 w-2 shrink-0 rounded-full bg-emerald-500' role='img' aria-label='Connected' />}
           </span>
         )}
+        {expandedPicture && !slim && !folded && on && call.camOn && <StreamVideo stream={call.localStream} muted mirrored className="ml-auto h-8 w-10 rounded-md bg-slate-900 object-contain" />}
         {!open && !floating && startButton}
         <button
           type='button'
@@ -202,29 +278,26 @@ export default function VideoPanel({ call, peerName, fill = false, floating = fa
           aria-expanded={open}
           aria-label={open ? (active ? 'Minimize video (the call keeps going)' : 'Hide video details') : (active ? 'Show video' : 'Show video details')}
           title={open ? (active ? 'Minimize video (the call keeps going)' : 'Hide video details') : (active ? 'Show video' : 'Show video details')}
-          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${expandedPicture && compactPicture ? 'bg-white/90 shadow-sm' : ''}`}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600"
         >
           {open ? <Hide className='h-4 w-4' aria-hidden='true' /> : <ChevronDown className='h-4 w-4' aria-hidden='true' />}
         </button>
       </div>
       {/* Keep this wrapper and remote player mounted when folding, preserving remote audio. */}
-      <div data-video-media aria-hidden={!expandedPicture} style={expandedPicture && mediaHeight !== null ? { height: mediaHeight, aspectRatio: 'auto' } : undefined} className={expandedPicture ? 'relative aspect-[4/3] shrink-0 overflow-hidden rounded-xl bg-slate-900' : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'}>
+      <div data-video-media aria-hidden={!expandedPicture || folded}
+        style={slim ? { height: previewHeight } : undefined}
+        className={expandedPicture && !folded ? 'relative col-start-1 row-start-1 aspect-[4/3] min-h-0 w-full overflow-hidden rounded-xl bg-slate-900' : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'}>
         {call.remoteStream ? (
-          <StreamVideo stream={call.remoteStream} className='h-full w-full object-contain' />
+          <StreamVideo stream={call.remoteStream} className='absolute inset-0 h-full w-full object-contain' />
         ) : expandedPicture ? (
           <div className={`flex h-full items-center justify-center p-3 text-center font-semibold text-slate-300 ${floating ? 'text-xs' : 'text-sm'}`}>
             <p className='min-w-0 break-words'>{message}</p>
           </div>
         ) : null}
-        {on && expandedPicture && (
-          <div className='absolute bottom-2 right-2 w-1/3 overflow-hidden rounded-lg border-2 border-white shadow'>
-            <StreamVideo stream={call.localStream} muted mirrored className='aspect-[4/3] w-full object-cover' />
-          </div>
-        )}
       </div>
       {open && !active && <p className='break-words text-xs leading-relaxed text-slate-600'>{message}</p>}
       {call.problem && <p role='status' className='break-words text-xs font-semibold text-rose-700'>{call.problem}</p>}
-      {open && (call.problem || call.status === 'connecting' || showDetails) && call.details?.length > 0 && (
+      {open && !tiny && (call.problem || call.status === 'connecting' || showDetails) && call.details?.length > 0 && (
         <div>
           <button
             type='button'
@@ -246,17 +319,9 @@ export default function VideoPanel({ call, peerName, fill = false, floating = fa
           )}
         </div>
       )}
-      {on ? (
-        <div className='flex justify-center gap-2'>
-          <RoundButton onClick={call.toggleMic} label={call.micOn ? 'Mute microphone' : 'Unmute microphone'} tone={call.micOn ? 'plain' : 'off'}>
-            {call.micOn ? <Mic className='h-5 w-5' aria-hidden='true' /> : <MicOff className='h-5 w-5' aria-hidden='true' />}
-          </RoundButton>
-          <RoundButton onClick={call.toggleCam} label={call.camOn ? 'Turn camera off' : 'Turn camera on'} tone={call.camOn ? 'plain' : 'off'}>
-            {call.camOn ? <Video className='h-5 w-5' aria-hidden='true' /> : <VideoOff className='h-5 w-5' aria-hidden='true' />}
-          </RoundButton>
-          <RoundButton onClick={call.stop} label='Leave video' tone='danger'>
-            <PhoneOff className='h-5 w-5' aria-hidden='true' />
-          </RoundButton>
+      {on ? !(tiny && incoming) && (
+        <div className={`col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
+          <CallActions call={call} />
         </div>
       ) : open ? startButton : null}
     </aside>

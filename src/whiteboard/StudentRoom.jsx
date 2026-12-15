@@ -17,6 +17,7 @@ import { HandsTool, ToolButton, ToolRail } from './Toolbar.jsx';
 import PicturesPanel, { PictureDrawer } from './PicturesPanel.jsx';
 import { pictureUrl } from './pictures.js';
 import { useVideoCall } from './useVideoCall.js';
+import { PopupVideo } from './VideoPanel.jsx';
 import { MessageScreen, StageNotice, StatusPill, TopBar } from './ui.jsx';
 import BridgeBoard from '../bridge/BridgeBoard.jsx';
 import PhonemeBoard from '../phoneme-pop/components/PhonemeBoard.jsx';
@@ -389,6 +390,7 @@ export default function StudentRoom({ code }) {
 
     />
     <PictureDrawer
+      popupVideo={call.remoteStream && <PopupVideo stream={call.remoteStream} peer="tutor" onExpand={() => layout.current?.expandVideo()} />}
       dismissOnEmptyBackground
       open={browsing}
       onClose={() => {

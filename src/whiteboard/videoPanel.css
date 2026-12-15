@@ -1,0 +1,85 @@
+.video-lane {
+  --footer: var(--board-footer-height, 0px);
+  inset: clamp(0px, (100% - var(--footer) - 60px) / 2, 12px) 12px calc(var(--footer) + 12px) 12px;
+  min-height: 60px;
+}
+
+/* The palette and call share the available paper, above the board footer. */
+@media (orientation: portrait) {
+  [data-floating-tools] + .video-lane {
+    bottom: calc(var(--footer) + 4.5rem);
+  }
+  [data-floating-tools]:has([data-floating-tool-panel]) + .video-lane {
+    bottom: calc(var(--footer) + 14.5rem);
+  }
+  [data-floating-tools]:has([data-floating-tool-panel]):has(+ .video-lane [data-video-state="expanded"]) {
+    max-height: calc(100% - var(--board-footer-height, 0px) - 6rem);
+  }
+}
+@media (orientation: landscape) {
+  [data-floating-tools] + .video-lane { left: 7.5rem; }
+  [data-floating-tools]:has(+ .video-lane) {
+    max-width: calc(100% - 15.25rem);
+  }
+  [data-floating-tools]:has([data-floating-tool-panel]) + .video-lane {
+    left: min(25rem, 100% - 13.75rem);
+  }
+}
+
+/* On the shortest phones a stacked heading would consume the whole palette. */
+@media (orientation: landscape) and (max-height: 375px) {
+  [data-floating-tools]:has(+ .video-lane) {
+    top: 4px;
+    max-height: calc(100% - var(--board-footer-height, 0px) - 8px);
+  }
+  [data-floating-tools] [data-floating-tool-panel] { flex-direction: row-reverse; }
+  [data-floating-tool-panel] > header { padding: 0; border: 0; }
+  [data-floating-tool-panel] h2 { display: none; }
+  [data-floating-tool-panel] > div { flex: 1; min-width: 0; }
+  [data-floating-tool-panel] nav { padding: 1px; }
+  [data-floating-tool-panel] nav button { padding-block: 2px; gap: 1px; }
+}
+
+.lesson-video {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  background: transparent;
+  container-type: inline-size;
+}
+
+.lesson-video[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lesson-video::backdrop { background: rgb(15 23 42 / 85%); }
+.lesson-video[data-desktop] { padding: 0; }
+
+/* Keep the range stationary while its picture changes size. */
+.lesson-video-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lesson-video-bar label { flex: 1; }
+@container (max-width: 32rem) {
+  .lesson-video-bar { gap: 0; }
+  .lesson-video-bar label { order: 1; flex-basis: 100%; }
+}
+@container (max-width: 24rem) {
+  .lesson-self-preview { display: none; }
+  .lesson-video-bar > button { padding-inline: 6px; }
+}
+
+/* Leave the original player running for audio without showing a duplicate. */
+body:has(.lesson-video[open]) :is([data-video-state], [data-call-preview]) { visibility: hidden; }

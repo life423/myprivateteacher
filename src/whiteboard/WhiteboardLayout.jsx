@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Maximize2, Minimize2, Pencil, X } from 'lucide-react';
 import { BOARD_SHAPE } from './stage.js';
-import VideoPanel from './VideoPanel.jsx';
+import VideoPanel, { FaceToFace } from './VideoPanel.jsx';
 import { BoardFit } from './viewport.js';
 import { chooseArrangement } from './arrangement.js';
 import { TUTOR_GUIDE_WIDTH, canDockTutorGuide } from '../lessons/guideLayout.js';
@@ -42,7 +42,7 @@ function useArrangement() {
 }
 
 // The drawing tools on narrower screens: a labelled Tools button that opens the tool rail.
-function FloatingTools({ tools, focus, docked = false }) {
+function FloatingTools({ tools, focus, docked = false, onOpen }) {
   // Open by default on tablets; closed on a phone held sideways, where it would cover the short board
   const [open, setOpen] = useState(() => window.innerWidth >= 640 && window.innerHeight >= 500);
   const trigger = useRef(null);
@@ -69,7 +69,7 @@ function FloatingTools({ tools, focus, docked = false }) {
     return () => document.removeEventListener('keydown', escape);
   }, [open]);
   return (
-    <div style={docked ? { minWidth: 100 } : undefined} className={`pointer-events-none z-40 flex flex-col items-start gap-2 ${docked ? 'relative h-full min-w-0 flex-1' : 'absolute bottom-[calc(var(--board-footer-height,0px)+0.75rem)] left-3 max-h-[calc(100%-var(--board-footer-height,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] landscape:bottom-auto landscape:top-3'}`}>
+    <div data-floating-tools style={docked ? { minWidth: 100 } : undefined} className={`pointer-events-none z-40 flex flex-col items-start gap-2 ${docked ? 'relative h-full min-w-0 flex-1' : 'absolute bottom-[calc(var(--board-footer-height,0px)+0.75rem)] left-3 max-h-[calc(100%-var(--board-footer-height,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] landscape:bottom-auto landscape:top-3'}`}>
       <button
         ref={trigger}
         type='button'
@@ -79,6 +79,7 @@ function FloatingTools({ tools, focus, docked = false }) {
         title='Show drawing tools'
         onClick={() => {
           openedByUser.current = true;
+          onOpen?.();
           setOpen((was) => !was);
         }}
         className={`pointer-events-auto flex h-12 shrink-0 items-center gap-2 rounded-full bg-violet-600 px-4 text-sm font-bold text-white shadow-lg hover:bg-violet-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${open ? 'hidden' : ''}`}
@@ -104,19 +105,41 @@ function FloatingTools({ tools, focus, docked = false }) {
   );
 }
 
-// A small video window over the board that can be dragged anywhere in its area.
-const VIDEO_CORNER = 'absolute right-3 top-3 z-20 flex w-48 max-w-[calc(100%-1.5rem)] touch-none justify-end sm:w-52';
-
-function FloatingVideo({ children, place = VIDEO_CORNER, docked = false }) {
+// The lane excludes the footer, Materials and the tool palette. Re-clamp a
+// moved window whenever the available lane or the call controls change size.
+function FloatingVideo({ children, docked = false }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const box = useRef(null);
   const drag = useRef(null);
+  const bounds = useRef(null);
   useLayoutEffect(() => {
-    // A short landscape material panel opens on the right; move video back into
-    // the exposed board area, including a window the tutor previously dragged.
     drag.current = null;
-    setOffset({ x: 0, y: 0 });
-  }, [place, docked]);
+    const player = box.current;
+    const lane = player.parentElement;
+    const measure = () => {
+      const minX = Math.min(0, player.offsetWidth - lane.clientWidth);
+      const maxY = Math.max(0, lane.clientHeight - player.offsetHeight);
+      bounds.current = (x, y) => ({
+        x: Math.max(minX, Math.min(x, 0)),
+        y: Math.min(maxY, Math.max(y, 0)),
+      });
+      setOffset(({ x, y }) => docked ? { x: 0, y: 0 } : bounds.current(x, y));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(lane);
+    observer.observe(player);
+    // A quick drag can be interpreted as a fling, consuming the next tap.
+    // Claim touches on the draggable surface only. Buttons keep native taps.
+    const claimDrag = event => {
+      if (!docked && event.cancelable && !event.target.closest('button')) event.preventDefault();
+    };
+    player.addEventListener('touchstart', claimDrag, { passive: false });
+    return () => {
+      player.removeEventListener('touchstart', claimDrag);
+      observer.disconnect();
+    };
+  }, [docked]);
   const onDown = (event) => {
     if (docked || event.target.closest('button')) return;
     drag.current = { id: event.pointerId, x: event.clientX - offset.x, y: event.clientY - offset.y };
@@ -125,29 +148,24 @@ function FloatingVideo({ children, place = VIDEO_CORNER, docked = false }) {
   const onMove = (event) => {
     const d = drag.current;
     if (!d || d.id !== event.pointerId) return;
-    const area = box.current.parentElement.getBoundingClientRect();
-    const now = box.current.getBoundingClientRect();
-    const left = now.left - offset.x;
-    const top = now.top - offset.y;
-    setOffset({
-      x: Math.min(area.right - now.width - left, Math.max(area.left - left, event.clientX - d.x)),
-      y: Math.min(area.bottom - now.height - top, Math.max(area.top - top, event.clientY - d.y)),
-    });
+    setOffset(bounds.current(event.clientX - d.x, event.clientY - d.y));
   };
   const onUp = () => {
     drag.current = null;
   };
   return (
-    <div
-      ref={box}
-      style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
-      className={place}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={onUp}
-    >
-      {children}
+    <div data-video-boundary className={docked ? 'relative h-full w-48 shrink-0 sm:w-52' : 'video-lane absolute z-20 pointer-events-none'}>
+      <div
+        ref={box}
+        style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
+        className="pointer-events-auto absolute right-0 top-0 w-48 max-w-full touch-none sm:w-52"
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+      >
+        {children}
+      </div>
     </div>
   );
 }
@@ -162,7 +180,7 @@ const TABLET_SHARE = { open: 0.34, full: 0.88 };
 export const shortLandscapePanelWidth = (width) => Math.max(0, Math.min(320, width * 0.55, width - 352));
 const GLIDE = 'transition-[height] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none';
 
-export function PanelSheet({ panels, active, state, onState, onTab, hidden, panelNodes, shares = SHARE, landscape = false, landscapeWidth = 320 }) {
+export function PanelSheet({ panels, active, state, onState, onTab, hidden, panelNodes, shares = SHARE, landscape = false, landscapeWidth = 320, reserveVideo = false }) {
   const slot = useRef(null);
   const bar = useRef(null);
   const trigger = useRef(null);
@@ -205,7 +223,11 @@ export function PanelSheet({ panels, active, state, onState, onTab, hidden, pane
   };
   const height = state === 'closed' ? `${barHeight}px` : `${shares[state] * 100}%`;
   return (
-    <div ref={slot} data-panel-sheet-slot style={{ height: landscape ? `${barHeight}px` : height }} className={`shrink-0 ${landscape ? '' : GLIDE} ${hidden ? 'hidden' : ''}`}>
+    <div ref={slot} data-panel-sheet-slot style={{
+      height: landscape ? `${barHeight}px` : height,
+      // Leave space for the header, alphabet, a compact call and the board footer.
+      maxHeight: reserveVideo && !landscape ? 'max(8rem, calc(100dvh - 23rem))' : undefined,
+    }} className={`shrink-0 ${landscape ? '' : GLIDE} ${hidden ? 'hidden' : ''}`}>
     <section
       data-panel-sheet
       aria-labelledby={titleId}
@@ -351,6 +373,14 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   const [sheet, setSheet] = useState(() => (arrangement === 'stacked' ? 'open' : 'closed'));
   // Keep the tutor's open/closed choice when resizing or rotating the workspace.
   const [focus, setFocus] = useState(false);
+  const [faceToFace, setFaceToFace] = useState(false);
+  const expandVideo = () => setFaceToFace(true);
+  useEffect(() => {
+    if (!call?.remoteStream) setFaceToFace(false);
+  }, [call?.remoteStream]);
+  const enlarged = faceToFace && call?.remoteStream && (
+    <FaceToFace call={call} peerName={peerName} desktop={arrangement === 'side'} onReturn={() => setFaceToFace(false)} />
+  );
   // A board with its own focus toggle keeps the exit in the same place, clear of the paper.
   const board = renderBoard
     ? renderBoard(<BoardFocusButton active={focus} onClick={() => setFocus(was => !was)} />)
@@ -381,6 +411,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   if (controls) {
     controls.current = {
       show: showPanel,
+      expandVideo,
       closeSheet() {
         setSheet('closed');
       },
@@ -396,6 +427,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
         active={current}
         state={sheet}
         shares={shares}
+        reserveVideo={Boolean(call?.remoteStream)}
         landscape={shortLandscape}
         landscapeWidth={landscapeWidth}
         hidden={focus}
@@ -423,18 +455,19 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   if (arrangement === 'stacked') {
     return (
       <div className='relative flex h-dvh flex-col overflow-hidden bg-slate-200'>
+        {enlarged}
         {!focus && header}
         {resourceBar}
         <div className='relative flex min-h-0 flex-1 gap-3 p-3'>
           {tools && <div className='flex shrink-0 items-center'>{tools}</div>}
           <div className='flex min-w-0 flex-1 flex-col gap-2'>
             {alphabet}
-            <div className='relative min-h-0 flex-1'>
+            <div className="relative min-h-0 flex-1 [&:has([data-board-footer])]:[--board-footer-height:44px]">
               <main className='relative isolate h-full w-full overflow-hidden rounded-2xl bg-slate-100 shadow'>
                 <BoardFit.Provider value={alphabet ? STACKED_WITH_BAR : STACKED}>{board}</BoardFit.Provider>
               </main>
-              <FloatingVideo place='absolute right-3 top-14 z-20 flex w-52 touch-none justify-end'>
-                <VideoPanel call={call} peerName={peerName} floating collapse={focus} />
+              <FloatingVideo>
+                <VideoPanel call={call} peerName={peerName} floating collapse={focus} onExpand={expandVideo} />
               </FloatingVideo>
               {exitOverlay}
             </div>
@@ -448,6 +481,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
   if (arrangement === 'side') {
     return (
       <div className='flex h-dvh flex-col bg-slate-200'>
+        {enlarged}
         {!focus && header}
         {resourceBar}
         {!focus && banner}
@@ -458,7 +492,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
           </main>
           {guideDocked && <div data-tutor-guide-reservation aria-hidden='true' style={{ width: TUTOR_GUIDE_WIDTH }} className='h-full shrink-0' />}
           <aside data-workspace-sidebar aria-label='Lesson tools' hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`-m-1 flex h-full min-h-0 w-64 shrink-0 flex-col gap-2 overflow-hidden p-1 xl:w-72 ${focus || guideDocked ? 'hidden' : ''}`}>
-            <div className='shrink-0'><VideoPanel call={call} peerName={peerName} fill /></div>
+            <VideoPanel call={call} peerName={peerName} onExpand={expandVideo} />
             {panels.length > 1 && (
               <div role='tablist' aria-label='Things for the board' className='sticky top-0 z-10 grid shrink-0 grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow'>
                 {panels.map(({ id, label }) => (
@@ -489,6 +523,7 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
 
   return (
     <div className='relative flex h-dvh flex-col overflow-hidden bg-slate-200'>
+      {enlarged}
       {!focus && header}
       {resourceBar}
       {!focus && banner}
@@ -502,13 +537,13 @@ export default function WhiteboardLayout({ header, banner, tools, board: staticB
             <BoardFit.Provider value={alphabet ? FILL_WITH_BAR : FILL}>{board}</BoardFit.Provider>
             {/* Inside the board, so they never sit over the alphabet bar */}
             <div
-              data-video-boundary={toolsBesideVideo ? '' : undefined}
-              style={toolsBesideVideo ? { right: landscapeWidth + 4, bottom: 'calc(var(--board-footer-height,0px) + 0.75rem)' } : undefined}
+              style={toolsBesideVideo ? { right: landscapeWidth + 4, top: 'clamp(0px, (100% - var(--board-footer-height,0px) - 60px) / 2, 12px)', bottom: 'calc(var(--board-footer-height,0px) + 0.75rem)' } : undefined}
               className={toolsBesideVideo ? 'pointer-events-none absolute left-3 top-3 z-40 flex items-start gap-3' : 'contents'}
             >
-              {tools && <FloatingTools tools={tools} focus={focus} docked={toolsBesideVideo} />}
-              <FloatingVideo docked={toolsBesideVideo} place={toolsBesideVideo ? 'pointer-events-none relative flex h-full w-48 shrink-0 items-start justify-end sm:w-52 [&>aside]:pointer-events-auto' : VIDEO_CORNER}>
-                <VideoPanel call={call} peerName={peerName} floating collapse={focus} />
+              {tools && <FloatingTools tools={tools} focus={focus} docked={toolsBesideVideo}
+                onOpen={() => { if (call.remoteStream && !shortLandscape) setSheet('closed'); }} />}
+              <FloatingVideo docked={toolsBesideVideo}>
+                <VideoPanel call={call} peerName={peerName} floating collapse={focus} onExpand={expandVideo} />
               </FloatingVideo>
             </div>
           </main>
