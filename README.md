@@ -121,9 +121,24 @@ Azure Container Apps: `phoneme-pop` in the `portfolio-apps` resource group. `.gi
 
 Repo secrets: `PHONEMEPOP_AZURE_CLIENT_ID`, `PHONEMEPOP_AZURE_TENANT_ID`, `PHONEMEPOP_AZURE_SUBSCRIPTION_ID` (OIDC sign-in, no password), `DOCKERHUB_USERNAME`, and `DOCKERHUB_TOKEN`.
 
-## Maintenance notes
+## Whiteboard code map
 
-The October 2026 cleanup removed alphabet-strip tile creation. The strip remains a shared pointing reference; Materials owns tile creation. Stage owns object/ink interactions through the shared pointer lifecycle, useWhiteboard owns local board state and outgoing updates, and the realtime server validates and broadcasts lesson state. Lesson pictures are temporary room data; the reusable library keeps metadata in MongoDB/Cosmos and image bytes in private Azure Blob Storage.
+Start in `src/whiteboard/TutorRoom.jsx` or `StudentRoom.jsx` for the corresponding lesson screen. Both use `useWhiteboard.js` for local board state and outgoing updates. Tests live alongside the modules they cover.
+
+| Folder under `src/whiteboard/` | Responsibility |
+| --- | --- |
+| `controls/` | Tools, page navigation, lesson controls and games |
+| `layout/` | Responsive panels, floating tools and sidebar sizing |
+| `materials/` | Tile creation, the picture library, worksheets and Magic Select |
+| `objects/` | Board pieces, placement, layers and resizing |
+| `stage/` | Board rendering, zoom, drawing, hands and pointer interactions |
+| `video/` | Call state, media and video layout |
+
+The alphabet strip is a shared pointing reference. Create tiles through Materials. Keep board dimensions, the alphabet and room code validation in `shared/whiteboard.js` so both clients and the server agree.
+
+`server/realtime.js` manages rooms, checks access and routes messages to the handlers in `server/realtime/`. Lesson pictures are temporary room data. The reusable library keeps metadata in MongoDB/Cosmos and image bytes in private Azure Blob Storage.
+
+## Maintenance notes
 
 The source review also identified follow-ups that need their own integration work:
 
