@@ -14,7 +14,7 @@ import MaterialsWorkspace from './MaterialsWorkspace.jsx';
 import TileBar from './TileBar.jsx';
 import AlphabetBar from './AlphabetBar.jsx';
 import { HandsTool, ToolButton, ToolRail } from './Toolbar.jsx';
-import PicturesPanel, { PictureDrawer } from './PicturesPanel.jsx';
+import PicturesPanel, { MaterialDialog } from './PicturesPanel.jsx';
 import { pictureUrl } from './pictures.js';
 import { useVideoCall } from './useVideoCall.js';
 import { PopupVideo } from './VideoPanel.jsx';
@@ -389,7 +389,7 @@ export default function StudentRoom({ code }) {
       ]} /> }]}
 
     />
-    <PictureDrawer
+    <MaterialDialog
       popupVideo={call.remoteStream && <PopupVideo stream={call.remoteStream} peer="tutor" onExpand={() => layout.current?.expandVideo()} />}
       dismissOnEmptyBackground
       open={browsing}
@@ -412,7 +412,7 @@ export default function StudentRoom({ code }) {
           setPictureOpenRequest(null);
         }}
       />
-    </PictureDrawer>
+    </MaterialDialog>
     </>
   );
 }

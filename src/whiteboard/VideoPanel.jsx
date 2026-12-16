@@ -79,9 +79,8 @@ export function PopupVideo({ stream, peer, onExpand }) {
       const rect = media?.getBoundingClientRect();
       const expanded = rect?.width > 1 && rect.height > 1;
       if (drawer) {
-        // Keep the original picture above the scrim when the left drawer
-        // leaves it clear. The backdrop still owns clicks outside the dialog.
-        const beside = expanded && media.closest('[data-workspace-sidebar]') && rect.left >= popup.offsetWidth;
+        // The library is centered, so its right edge includes the inset.
+        const beside = expanded && media.closest('[data-workspace-sidebar]') && rect.left >= popup.getBoundingClientRect().right;
         media?.toggleAttribute('data-beside-drawer', Boolean(beside));
         setCovered(!beside);
       } else {

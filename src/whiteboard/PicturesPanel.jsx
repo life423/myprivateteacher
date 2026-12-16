@@ -1102,9 +1102,8 @@ export default function PicturesPanel({
   );
 }
 
-// The picture library slide-out: the session's pictures as a grid, and a big view of the one
-// opened. Tutors browse from the left, opposite the desktop video.
-export function PictureDrawer({ id, open, onClose, fromLeft = false, popupVideo, title = 'Picture library', children, previewOpen = false, catalogReady = true, catalogScrollTop = 0, onCatalogScroll, dismissOnEmptyBackground = false, icon: Icon = LayoutGrid }) {
+// Teachers choose materials in a centered window. Students keep their session drawer.
+export function MaterialDialog({ id, open, onClose, centered = false, compact = false, popupVideo, title = 'Picture library', children, previewOpen = false, catalogReady = true, catalogScrollTop = 0, onCatalogScroll, dismissOnEmptyBackground = false, icon: Icon = LayoutGrid }) {
   const closeButton = useRef(null);
   const dialog = useRef(null);
   const scrollArea = useRef(null);
@@ -1173,7 +1172,7 @@ export function PictureDrawer({ id, open, onClose, fromLeft = false, popupVideo,
     };
   }, [open]);
   return (
-    <div className={`fixed inset-0 z-50 ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open} inert={open ? undefined : ''}>
+    <div className={`fixed inset-0 z-50 ${centered ? 'material-overlay' : ''} ${open ? '' : 'pointer-events-none'}`} aria-hidden={!open} inert={open ? undefined : ''}>
       <div
         className={`absolute inset-0 bg-slate-900/20 transition-opacity duration-300 motion-reduce:transition-none ${open ? 'opacity-100' : 'opacity-0'}`}
         onClick={onClose}
@@ -1184,9 +1183,9 @@ export function PictureDrawer({ id, open, onClose, fromLeft = false, popupVideo,
         role='dialog'
         aria-modal='true'
         aria-label={title}
-        className={`absolute inset-y-0 ${fromLeft ? 'left-0' : 'right-0'} flex w-full flex-col bg-slate-50 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none sm:w-[min(52rem,92vw)] ${
-          open ? 'translate-x-0' : fromLeft ? '-translate-x-full' : 'translate-x-full'
-        }`}
+        className={`flex w-full flex-col bg-slate-50 shadow-2xl ${centered
+          ? `material-window relative min-h-0 overflow-hidden rounded-2xl ${compact ? 'material-compact max-w-lg' : 'max-w-4xl'} ${previewOpen ? 'h-full' : ''}`
+          : `absolute inset-y-0 right-0 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none sm:w-[min(52rem,92vw)] ${open ? 'translate-x-0' : 'translate-x-full'}`}`}
       >
         <header className='picture-library-header flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 sm:gap-3 sm:px-5 sm:py-4'>
           {open && popupVideo}
