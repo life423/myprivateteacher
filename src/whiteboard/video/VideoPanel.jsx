@@ -5,10 +5,12 @@ import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, Maximize, Maximize2, M
 import '../objects/ObjectSizeControl.css';
 import './videoPanel.css';
 
-function showStream(video, stream) {
+function showStream(video, stream, onRatio) {
   const measure = () => {
     if (video.videoWidth && video.videoHeight) {
-      video.parentElement?.style.setProperty('--camera-ratio', video.videoWidth / video.videoHeight);
+      const ratio = video.videoWidth / video.videoHeight;
+      video.parentElement?.style.setProperty('--camera-ratio', ratio);
+      onRatio?.(ratio);
     }
   };
   video.addEventListener('resize', measure);
@@ -19,7 +21,7 @@ function showStream(video, stream) {
 
 // Only the original incoming video plays sound. Reattach that same element
 // synchronously if a rotation switches between a floating and docked panel.
-function CallPlayer({ stream, player, preview }) {
+function CallPlayer({ stream, player, preview, onRatio }) {
   const host = useRef(null);
   useLayoutEffect(() => {
     const video = player.current ??= document.createElement('video');
@@ -27,8 +29,8 @@ function CallPlayer({ stream, player, preview }) {
     video.playsInline = true;
     video.className = 'rounded-xl';
     host.current.prepend(video);
-    return showStream(video, stream);
-  }, [player, stream]);
+    return showStream(video, stream, onRatio);
+  }, [player, stream, onRatio]);
   return <div ref={host} className="camera-frame h-full w-full">{preview}</div>;
 }
 
@@ -288,10 +290,12 @@ export default function VideoPanel({ call, player, preview, peerName, teacher = 
   const needsRetry = on && Boolean(call.problem);
   const expandedPicture = open && active && !needsRetry;
   const incoming = expandedPicture && call.remoteStream;
-  const windowState = useVideoWindow(panel, { teacher, mobile: floating, available: Boolean(on && incoming), pinned });
+  const [ratio, setRatio] = useState(4 / 3);
+  const windowState = useVideoWindow(panel, { teacher, ratio, mobile: floating, available: Boolean(on && incoming), pinned });
   const detached = windowState?.detached;
-  const slim = incoming && !detached && budget < 220;
-  const tiny = floating && on && budget < (needsRetry ? 140 : 112);
+  const free = Boolean(windowState?.layout);
+  const slim = incoming && !free && budget < 220;
+  const tiny = !free && floating && on && budget < (needsRetry ? 140 : 112);
   const folded = tiny && !incoming;
   // The short floating layout has only an 80–96px-wide picture beside the
   // buttons. Keep it unobscured. Expanding video restores the self-view.
@@ -323,18 +327,17 @@ export default function VideoPanel({ call, player, preview, peerName, teacher = 
       <Maximize size={detached ? 19 : 16} aria-hidden="true" /><span className={slim || detached ? 'sr-only' : ''}>Expand</span>
     </button>
   );
-  const resize = windowState?.layout && incoming && !slim && (
-    <VideoPosition windowState={windowState} />
-  );
+
   return (
     <aside ref={panel} aria-label='Video call' data-video-state={open ? 'expanded' : 'compact'}
       data-video-window={detached ? 'floating' : floating ? 'compact' : 'sidebar'}
-      data-movable={windowState?.layout ? '' : undefined}
+      data-free-camera={free ? '' : undefined}
+      data-movable={windowState?.movable ? '' : undefined}
       {...windowState?.events}
       style={windowState?.style || (expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined)}
       className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
       {needsRetry && <p role="status" className={tiny ? 'sr-only' : 'text-center text-sm font-semibold text-slate-700'}>{call.problem}</p>}
-      {!detached && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1`}>
+      {!free && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1`}>
         {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming ? expand : compactFloating && !on ? startButton : !folded && (
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-700">
             <Video className='h-4 w-4 shrink-0' aria-hidden='true' />
@@ -360,7 +363,7 @@ export default function VideoPanel({ call, player, preview, peerName, teacher = 
         style={slim ? { height: previewHeight } : undefined}
         className={expandedPicture && !folded ? 'camera-frame col-start-1 row-start-1 aspect-[4/3] min-h-0 w-full overflow-hidden rounded-xl' : 'pointer-events-none fixed left-0 top-0 h-px w-px overflow-hidden opacity-0'}>
         {call.remoteStream ? (
-          <CallPlayer player={player} stream={call.remoteStream} preview={inset} />
+          <CallPlayer onRatio={setRatio} player={player} stream={call.remoteStream} preview={inset} />
         ) : expandedPicture ? (
           <div className={`flex h-full items-center justify-center bg-slate-900 p-3 text-center font-semibold text-slate-300 ${floating ? 'text-xs' : 'text-sm'}`}>
             {inset}
@@ -370,11 +373,12 @@ export default function VideoPanel({ call, player, preview, peerName, teacher = 
       </div>
       {open && !active && !call.problem && <p className='break-words text-xs leading-relaxed text-slate-600'>{message}</p>}
       {!on && call.problem && <p role="status" className="break-words text-xs font-semibold text-slate-700">{call.problem}</p>}
-      {on ? !(tiny && incoming) && (
-        <div className={detached ? 'video-window-actions' : resize ? 'video-compact-actions' : `col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
-          {detached && <><DockButton windowState={windowState} />{expand}</>}
+      {free ? (
+        <VideoPosition windowState={windowState} onExpand={onExpand} onMinimize={() => changeOpen(false)}
+          actions={<CallActions call={call} />} muted={!call.micOn} />
+      ) : on ? !(tiny && incoming) && (
+        <div className={`col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
           <CallActions call={call} />
-          {resize}
         </div>
       ) : open && floating ? startButton : null}
     </aside>

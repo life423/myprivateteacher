@@ -1,42 +1,52 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moveWindow, readPlacement, resizeWindow, windowGeometry } from './windowGeometry.js';
 
-const area = { width: 1000, height: 620, panelHeight: 296 };
+const area = { width: 1000, height: 620 };
 const placement = { x: 1, y: 0, width: 320, detached: true };
-const layout = windowGeometry(area, placement, false);
+const layout = windowGeometry(area, placement);
 const start = { layout, placement, left: true };
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('teacher video window', () => {
   it('snaps within 12 pixels and stops at all four edges', () => {
-    expect(moveWindow(start, -670, 313)).toMatchObject({ x: 0, y: 1 });
+    expect(moveWindow(start, -670, 370)).toMatchObject({ x: 0, y: 1 });
     expect(moveWindow(start, 300, -120)).toMatchObject({ x: 1, y: 0 });
-    expect(moveWindow(start, -340, 162)).toMatchObject({ x: 0.5, y: 0.5 });
+    expect(moveWindow(start, -340, 190)).toMatchObject({ x: 0.5, y: 0.5 });
   });
 
   it('grows inward from either corner without leaving the workspace', () => {
     expect(resizeWindow(start, -110)).toMatchObject({ x: 1, width: 430 });
     const p = { ...placement, x: 0 };
-    expect(resizeWindow({ layout: windowGeometry(area, p, false), placement: p, left: false }, 110))
+    expect(resizeWindow({ layout: windowGeometry(area, p), placement: p, left: false }, 110))
       .toMatchObject({ x: 0, width: 430 });
-    expect(resizeWindow(start, 1000).width).toBe(288);
+    expect(resizeWindow(start, 1000).width).toBe(128);
     expect(resizeWindow(start, -1000).width).toBe(640);
   });
 
   it('keeps the preferred position when the available area temporarily shrinks', () => {
     const p = { ...placement, y: 1, width: 480 };
-    const small = windowGeometry({ width: 192, height: 120, panelHeight: 120 }, p, true);
-    expect(small).toMatchObject({ width: 192, dx: 0, dy: 0 });
+    const small = windowGeometry({ width: 160, height: 120 }, p);
+    expect(small).toMatchObject({ width: 160, dx: 0, dy: 0 });
     expect(moveWindow({ layout: small, placement: p }, -50, -100)).toEqual(p);
-    expect(windowGeometry(area, p, true)).toMatchObject({ width: 480, x: 520, y: 324 });
+    expect(windowGeometry(area, p)).toMatchObject({ width: 480, x: 520, y: 260 });
   });
 
-  it('confines size to available height on short screens', () => {
-    for (const mobile of [true, false]) {
-      const { width } = windowGeometry({ ...area, height: 340 }, { ...placement, width: 640 }, mobile);
-      expect((width - 16) * 0.75 + (mobile ? 120 : 68)).toBeLessThanOrEqual(340);
+  it('keeps the full image inside the board for portrait, square and landscape cameras', () => {
+    for (const ratio of [9 / 16, 3 / 4, 1, 4 / 3, 16 / 9]) {
+      const box = windowGeometry({ ...area, height: 340 }, { ...placement, width: 640 }, ratio);
+      expect(box.width / box.height).toBeCloseTo(ratio);
+      expect(box.height).toBeLessThanOrEqual(340);
+      expect(box.width).toBeLessThanOrEqual(area.width);
     }
+  });
+
+  it('swaps dimensions on rotation and keeps a small portrait window at its saved edge', () => {
+    const box = windowGeometry(area, placement, 9 / 16);
+    expect(box).toMatchObject({ width: 180, height: 320, x: 820, y: 0 });
+    expect(windowGeometry(area, placement, 16 / 9)).toMatchObject({ width: 320, height: 180 });
+    const small = resizeWindow({ ...start, layout: box }, 200);
+    expect(windowGeometry(area, small, 9 / 16)).toMatchObject({ width: 72, height: 128, x: 928 });
   });
 
   it('keeps separate local preferences and tolerates unavailable or malformed storage', () => {
