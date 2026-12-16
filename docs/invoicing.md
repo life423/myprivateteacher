@@ -1,13 +1,15 @@
 # Teacher invoices
 
-Implementation checkpoint: November 24, 2026. This feature is local work until its branch is reviewed, merged and deployed. An installed Stripe connector is separate from the application's server credentials and webhook configuration.
+[My Private Teacher](../README.md) · [Scheduling](scheduling.md) · [Classroom guide](classroom.md#schedule-and-bill)
+
+Tutors can issue invoices and record offline payments. Online collection requires a connected teacher account and configured Stripe credentials and webhooks. The dated verification sections below describe earlier release tests.
 
 ## Teacher workflow
 
 - Open **Invoices** in the teacher workspace. Create an invoice directly or choose **Create invoice** from a scheduled lesson. The scheduled student's name, date and duration become a draft; an existing invoice for that occurrence is opened instead of creating another one.
 - Enter the recipient and lesson fees. The teacher's account name and email provide initial sender details. Optional contacts, addresses and student information are grouped in a disclosure. Amounts use whole quantities and exact integer cents.
 - Save/reopen a private draft. **Issue invoice** asks for confirmation and keeps the recipient, amount, currency and items as an issued snapshot. Nothing is emailed automatically.
-- When online payments are connected, the issued invoice has a hosted payment link to copy and share. Online invoices use the provider's invoice number in the app and print view so families see the same identifier. The internal annual invoice sequence remains available for reconciliation.
+- To email a payment link, add the recipient’s email under **Contact details and student** before issuing the online invoice. Choose **Email payment link** on the issued invoice to send it through Stripe. After sending, use **Copy payment link** to share the link again. The app and print view use the provider’s invoice number so families see the same identifier. The internal annual invoice sequence remains available for reconciliation.
 - **Print / save PDF** prints the invoice without application navigation or payment controls. Browser Save as PDF provides the download.
 - Offline-only invoices support partial payments, full payments and correction of recorded payments. A correction preserves the original entry, marks it reversed and recalculates the balance; it does not send money.
 - Online invoices accept a full remaining balance recorded as received outside the app. Partial offline payments and reversal of a provider-paid invoice are intentionally unavailable in this version; the UI explains the limit. Online and local payment totals are never added together.
