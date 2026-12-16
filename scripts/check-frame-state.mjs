@@ -20,7 +20,8 @@ const report = { strictMode: true, actualHooks: true, ephemeralVite: true, cloud
 const markup = `<!doctype html><html><body><div id="probe"></div><script type="module">
 import React, {useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {useFrameState, useWhiteboard} from '/src/whiteboard/useWhiteboard.js';
+import {useFrameState} from '/src/whiteboard/useFrameState.js';
+import {useWhiteboard} from '/src/whiteboard/useWhiteboard.js';
 let root;
 const tile = (id, text) => ({id, text, kind:'consonant', x:200, y:300, hx:48, hy:848, z:1, order:1, heldBy:null});
 function FrameProbe() {

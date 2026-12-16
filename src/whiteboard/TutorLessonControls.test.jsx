@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { TutorLessonControls } from './TutorRoom.jsx';
+import { TutorLessonControls } from './TutorLessonControls.jsx';
 import { LinesButton, Switch } from './Toolbar.jsx';
 import { FocusButton } from './ui.jsx';
 

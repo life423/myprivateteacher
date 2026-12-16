@@ -9,8 +9,7 @@ vi.mock('react', async (original) => ({
   useEffect: (setup) => runtime.effects.push(setup),
   useId: () => 'sheet-test',
 }));
-vi.mock('./VideoPanel.jsx', () => ({ default: () => null }));
-import { PanelSheet, shortLandscapePanelWidth } from './WhiteboardLayout.jsx';
+import { PanelSheet, shortLandscapePanelWidth } from './PanelSheet.jsx';
 
 const panels = [{ id: 'materials', label: 'Materials', content: 'Saved material content' }];
 const nodes = (node) => !node || typeof node !== 'object' ? [] : [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];

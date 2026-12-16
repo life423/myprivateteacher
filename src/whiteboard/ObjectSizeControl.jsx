@@ -1,8 +1,12 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import ResizeIcon from './ResizeIcon.jsx';
+import { Maximize2 } from 'lucide-react';
 import { pieceSize } from '../../shared/pieces.js';
 import { objectSizeRange, SIZE_TRACK_MAX, sizeTrackToWidth, widthToSizeTrack } from './objectSizeRange.js';
 import './ObjectSizeControl.css';
+
+export function ResizeIcon({ corner = 'se' }) {
+  return <Maximize2 className={`h-4 w-4 ${corner === 'se' || corner === 'nw' ? 'rotate-90' : ''}`} aria-hidden='true' />;
+}
 
 const sizeKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown']);
 const defaultButton = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold text-slate-700 hover:bg-violet-50 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500';

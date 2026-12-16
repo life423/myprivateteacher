@@ -1,10 +1,12 @@
+import { TutorLessonControls } from './TutorLessonControls.jsx';
+import { usePictureLibrary } from './usePictureLibrary.js';
 import LessonPanel from '../lessons/LessonPanel.jsx';
 import { lessonAssetUrl } from '../lessons/api.js';
 import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lessons/teachingPieceParts.js';
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Crosshair, Eraser, Eye, EyeOff, FileText, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { BookOpen, Eraser, FileText, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
 import BridgeBoard from '../bridge/BridgeBoard.jsx';
 import TutorGamesPanel from './TutorGamesPanel.jsx';
 import MaterialsWorkspace from './MaterialsWorkspace.jsx';
@@ -14,7 +16,8 @@ import { usePhonemeTutor } from '../phoneme-pop/game/usePhonemeTutor.js';
 import { useTutorBridge } from '../bridge/useTutorBridge.js';
 import { navigate } from '../router.jsx';
 import { useRealtime } from './useRealtime.js';
-import { useFrameState, useWhiteboard } from './useWhiteboard.js';
+import { useFrameState } from './useFrameState.js';
+import { useWhiteboard } from './useWhiteboard.js';
 import Stage from './Stage.jsx';
 import BoardPages from './BoardPages.jsx';
 import { INK } from './board.js';
@@ -22,17 +25,18 @@ import { STAGE } from './stage.js';
 import { useHands } from './useHands.js';
 import WhiteboardLayout from './WhiteboardLayout.jsx';
 import AlphabetBar from './AlphabetBar.jsx';
-import { ClearButton, HandsTool, LinesButton, Switch, ToolButton, ToolRail } from './Toolbar.jsx';
+import { ClearButton, HandsTool, ToolButton, ToolRail } from './Toolbar.jsx';
 import { isLineSize } from '../../shared/lines.js';
 import TileBar from './TileBar.jsx';
-import PicturesPanel, { MaterialDialog } from './PicturesPanel.jsx';
+import PicturesPanel from './PicturesPanel.jsx';
+import { MaterialDialog } from './MaterialDialog.jsx';
 import TeachingMarks from './TeachingMarks.jsx';
 import { newPictureId, pictureUrl } from './pictures.js';
-import { cleanPictureLibraryView, emptyPictureLibraryView, loadPictureLibraryView, savePictureLibraryView } from './pictureLibraryView.js';
+import { cleanPictureLibraryView, emptyPictureLibraryView, loadPictureLibraryView, savePictureLibraryView } from './libraryCatalog.js';
 import { LessonGate } from '../account/TeachGate.jsx';
 import { useVideoCall } from './useVideoCall.js';
 import { PopupVideo } from './VideoPanel.jsx';
-import { CopyButton, FocusButton, MessageScreen, StatusPill, TopBar } from './ui.jsx';
+import { CopyButton, MessageScreen, StatusPill, TopBar } from './ui.jsx';
 import { clearStudentJoinHistory, StudentJoinHint, StudentJoinInstructions, useStudentJoinHelp } from './StudentJoinHelp.jsx';
 import { loadTeachingSession, saveTeachingSession, TEACHING_SESSION_KEY } from './teachingSession.js';
 
@@ -53,71 +57,6 @@ const rememberedLines = () => {
     return null;
   }
 };
-
-// The controls are grouped by the tutor's task, with current states in plain text.
-// All settings remain in the room; this component only presents the existing actions.
-export function TutorLessonControls({ studentTools, onStudentTools, lines, onLines, strip, onStrip, showStudentView, onStudentView, studentHere, onShareView, onFocus, joinHelp }) {
-  const switchRow = 'flex min-h-11 items-center justify-between gap-2 [&>button]:min-h-11 [&>button]:min-w-0 [&>button]:flex-1 [&>button]:rounded-lg';
-  return (
-    <div className='w-full space-y-4'>
-      <section aria-label='Student participation'>
-        <h3 className='mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500'>Student participation</h3>
-        <div className={switchRow}>
-          <Switch checked={studentTools} onChange={onStudentTools} label='Student tools' />
-          <span aria-hidden='true' className={`shrink-0 rounded-md px-2 py-1 text-xs font-semibold ${studentTools ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-600'}`}>{studentTools ? 'On' : 'Off'}</span>
-        </div>
-      </section>
-      <section aria-label='Board appearance'>
-        <h3 className='mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500'>Board appearance</h3>
-        <div className='space-y-2'>
-          <div className='py-1'>
-            <LinesButton inline size={lines} onChoose={onLines} />
-          </div>
-          <div className={switchRow}>
-            <Switch checked={strip} onChange={onStrip} label='Alphabet strip' />
-            <span aria-hidden='true' className='shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600'>{strip ? 'On' : 'Off'}</span>
-          </div>
-        </div>
-      </section>
-      <section aria-label='View together'>
-        <h3 className='mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500'>View together</h3>
-        <div className='space-y-2'>
-          <button
-            type='button'
-            aria-pressed={showStudentView}
-            aria-label='Outline what the student can see'
-            title={showStudentView ? 'Hide the outline of what the student can see' : 'Outline what the student can see'}
-            onClick={onStudentView}
-            className={`flex min-h-11 w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none ${showStudentView ? 'border-violet-200 bg-violet-50 text-violet-800' : 'border-slate-200 text-slate-700 hover:bg-slate-50'}`}
-          >
-            {showStudentView ? <Eye className='h-4 w-4 shrink-0' aria-hidden='true' /> : <EyeOff className='h-4 w-4 shrink-0' aria-hidden='true' />}
-            <span className='min-w-0 flex-1'>Student view outline</span>
-            <span aria-hidden='true' className='text-xs'>{showStudentView ? 'On' : 'Off'}</span>
-          </button>
-          <div>
-            <button
-              type='button'
-              disabled={!studentHere}
-              aria-label='Show my view to student'
-              aria-describedby={!studentHere ? 'student-view-sharing-help' : undefined}
-              title={studentHere ? 'Bring student to my view' : 'Connect a student to share your view'}
-              onClick={onShareView}
-              className='flex min-h-11 w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-violet-50 disabled:cursor-not-allowed disabled:text-slate-400 motion-reduce:transition-none'
-            >
-              <Crosshair className='h-4 w-4 shrink-0' aria-hidden='true' />
-              Bring student to my view
-            </button>
-            {!studentHere && <p id='student-view-sharing-help' className='mt-1 px-3 text-xs leading-5 text-slate-500'>Connect a student to share your view</p>}
-          </div>
-          <div className='[&>button]:min-h-11 [&>button]:w-full [&>button]:justify-start [&>button]:gap-2 [&>button]:rounded-lg [&>button]:border-slate-200 [&>button]:px-3 [&>button]:py-2'>
-            <FocusButton onClick={onFocus} />
-          </div>
-        </div>
-      </section>
-      {joinHelp}
-    </div>
-  );
-}
 
 export default function TutorRoom() {
   const [room, setRoom] = useState(loadSaved); // { code, key } once the server hands them out
@@ -177,44 +116,8 @@ export default function TutorRoom() {
   const closePictureLibrary = () => { clearPreparedMaterial(); setBrowsing(null); setPicturePreviewOpen(false); setPictureOpenRequest(null); };
   const [studentBrowse, setStudentBrowse] = useState({ open: false, pic: null }); // where the student is browsing
   const [guidePic, setGuidePic] = useState(null); // the picture this tutor is pointing at
-  // The picture library, which this tutor's live room can draw from.
-  const [library, setLibrary] = useState([]);
-  const [libraryState, setLibraryState] = useState({ status: 'waiting' });
   // Saved room credentials are not authorized until this connection's room reply.
   const [confirmedRoom, setConfirmedRoom] = useState(null);
-  const [libraryAttempt, setLibraryAttempt] = useState(0);
-  const retryLibrary = useCallback(() => setLibraryAttempt((attempt) => attempt + 1), []);
-  // One private object URL per image per room, shared by the panel and drawer.
-  // Lazy thumbnail components request an image only when it approaches the viewport.
-  const libraryPreviews = useMemo(() => new Map(), [room.code, room.key]);
-  useEffect(() => () => {
-    for (const preview of libraryPreviews.values()) {
-      preview.cancelled = true;
-      preview.controller.abort();
-      if (preview.url) URL.revokeObjectURL(preview.url);
-    }
-    libraryPreviews.clear();
-  }, [libraryPreviews]);
-  const loadLibraryImage = useCallback((id) => {
-    if (!room.code || !room.key) return Promise.reject(new Error('The lesson is reconnecting.'));
-    if (libraryPreviews.has(id)) return libraryPreviews.get(id).promise;
-    const preview = { controller: new AbortController(), cancelled: false, url: null };
-    preview.promise = fetch(`/api/rooms/${room.code}/library/${encodeURIComponent(id)}/image`, {
-      headers: { 'X-Room-Key': room.key }, signal: preview.controller.signal,
-    }).then(async (response) => {
-      if (!response.ok) throw new Error('The picture could not be loaded.');
-      const blob = await response.blob();
-      if (preview.cancelled) throw new Error('The lesson changed.');
-      preview.url = URL.createObjectURL(blob);
-      return preview.url;
-    }).catch((error) => {
-      if (libraryPreviews.get(id) === preview) libraryPreviews.delete(id);
-      throw error;
-    });
-    libraryPreviews.set(id, preview);
-    return preview.promise;
-  }, [libraryPreviews, room.code, room.key]);
-
   const [studentMarker, setStudentMarker] = useFrameState(null);
   const [myMarker, setMyMarker] = useFrameState(null);
   const roomRef = useRef(room);
@@ -400,39 +303,7 @@ export default function TutorRoom() {
     }
   }, [status, wb.cancelPictureWrites]);
 
-  // A WebSocket opening is not enough: wait for the server to confirm the room.
-  // Rejoining after a restart gets a new confirmation and reloads the catalog.
-  useEffect(() => {
-    if (status !== 'open' || !confirmedRoom?.code || !confirmedRoom?.key) {
-      setLibraryState({ status: 'waiting' });
-      return undefined;
-    }
-    const controller = new AbortController();
-    let live = true;
-    let timedOut = false;
-    setLibraryState({ status: 'loading' });
-    const timeout = setTimeout(() => { timedOut = true; controller.abort(); }, 50000);
-    fetch(`/api/rooms/${confirmedRoom.code}/library`, {
-      headers: { 'X-Room-Key': confirmedRoom.key }, signal: controller.signal,
-    }).then(async (response) => {
-      if (!response.ok) throw new Error('The picture library could not be loaded.');
-      const data = await response.json();
-      if (!Array.isArray(data.cards)) throw new Error('The picture library could not be loaded.');
-      if (live) {
-        setLibrary(data.cards);
-        setLibraryState({ status: 'ready' });
-      }
-    }).catch(() => {
-      if (live) setLibraryState({ status: 'error', message: timedOut
-        ? 'The picture library is taking too long to respond. Please try again.'
-        : 'The picture library could not be loaded. Please try again.' });
-    }).finally(() => clearTimeout(timeout));
-    return () => {
-      live = false;
-      clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [confirmedRoom, status, libraryAttempt]);
+  const { library, libraryState, retryLibrary, loadLibraryImage } = usePictureLibrary(room, confirmedRoom, status);
 
   useEffect(() => {
     const onKey = (event) => {

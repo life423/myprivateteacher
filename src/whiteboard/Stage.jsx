@@ -1,6 +1,7 @@
+import { Backdrop, Marker } from './BoardBackdrop.jsx';
+import { useStageViewport } from './useStageViewport.js';
 import { DEFAULT_LINES } from '../../shared/lines.js';
-import { guideRows } from './guides.js';
-import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Hand from './Hand.jsx';
 import InkCanvas from './InkCanvas.jsx';
 import Tile from './Tile.jsx';
@@ -8,16 +9,13 @@ import PieceImage from './PieceImage.jsx';
 import PictureLayers from './PictureLayers.jsx';
 import { soundBoxAt, soundBoxButtonRect, soundTapCanFinish, SOUND_TAP_SLOP } from './soundBoxInteraction.js';
 import ObjectToolbar from './ObjectToolbar.jsx';
-import { EraserMarker, PenMarker } from './Markers.jsx';
-import { INK, STUDENT_LAYER, TUTOR_LAYER, insideBoard } from './board.js';
-import { BOARD, CELL_WIDTH, LETTERS, STAGE, STRIP, boardRect, clamp, letterAt } from './stage.js';
+import { STUDENT_LAYER, TUTOR_LAYER, insideBoard } from './board.js';
+import { BOARD, STAGE, boardRect, clamp, letterAt } from './stage.js';
 import { TILE_HEIGHT, clampTile, snapTile, soundBoxTarget, soundBoxes, tileWidth } from '../../shared/tiles.js';
 import { isFacePiece } from '../../shared/pieces.js';
 import { getTeachingMark } from '../../shared/teachingMarks.js';
 import { Minus, Plus, Scan } from 'lucide-react';
-import ResizeIcon from './ResizeIcon.jsx';
-import { BELOW_STRIP, BoardFit, fillView, frame, soundBoxView, viewAt, viewBoxOf } from './viewport.js';
-import { useTutorGuideView } from './useTutorGuideView.js';
+import { ResizeIcon } from './ObjectSizeControl.jsx';
 import { picturePlacementBounds } from './picturePlacement.js';
 import { nativePieceHit, nativePieceNudge, pieceCenteredResize, pieceResizeHandle, pieceSelectionOutline, pictureOverlapState } from './pictureGeometry.js';
 import { pictureDragPosition, usePointerLifecycle } from './pointerLifecycle.js';
@@ -37,73 +35,6 @@ const overTile = (p, t) => p.x >= t.x && p.x <= t.x + tileWidth(t.text) && p.y >
 // Picture pieces: selected with the pointer tools, then moved, resized (keeping their shape),
 // duplicated or deleted. Sizes here are in stage units.
 const overRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
-// Letter highlights: violet under the student's hand, blue under the tutor's.
-// A letter a hand points at lights up in the hands' blue. `pointed` is those letters as one string.
-function letterTone(letter, pointed) {
-  if (!pointed.includes(letter)) return { cell: 'fill-white stroke-slate-200', text: 'fill-slate-800', width: 3 };
-  return { cell: 'fill-blue-100 stroke-blue-500', text: 'fill-blue-800', width: 5 };
-}
-
-// The bottom layer: the alphabet strip (unless hidden), the board, its guide lines and the sound boxes.
-const Backdrop = memo(function Backdrop({ pointed, strip, boxes, lines, viewBox, bar = false, activeBox = null, boxTaps = [] }) {
-  const board = boardRect(strip);
-  return (
-    <svg viewBox={viewBox} preserveAspectRatio='xMidYMid meet' className='absolute inset-0 h-full w-full' aria-hidden='true'>
-      <rect width={STAGE.width} height={STAGE.height} rx='28' className='fill-slate-100' />
-      {strip &&
-        !bar && // the alphabet has its own bar (phones): no second alphabet on the board
-        LETTERS.map((letter, i) => {
-          const tone = letterTone(letter, pointed);
-          const x = STRIP.x + i * CELL_WIDTH;
-          return (
-            <g key={letter}>
-              <rect x={x + 3} y={STRIP.y} width={CELL_WIDTH - 6} height={STRIP.height} rx='14' strokeWidth={tone.width} className={tone.cell} />
-              <text
-                x={x + CELL_WIDTH / 2}
-                y={STRIP.y + STRIP.height / 2}
-                textAnchor='middle'
-                dominantBaseline='central'
-                className={tone.text}
-                style={{ fontSize: 56, fontWeight: 800 }}
-              >
-                {letter}
-              </text>
-            </g>
-          );
-        })}
-      <rect x={board.x} y={board.y} width={board.width} height={board.height} rx='20' strokeWidth='3' className='fill-white stroke-slate-200' />
-      {/* Handwriting lines: top line, dashed midline, and a slightly stronger baseline per row. */}
-      {guideRows(board, lines).map((row) => (
-        <g key={row.top} strokeWidth='3'>
-          <line x1={board.x + 40} x2={board.x + board.width - 40} y1={row.top} y2={row.top} className='stroke-slate-200' />
-          <line x1={board.x + 40} x2={board.x + board.width - 40} y1={row.mid} y2={row.mid} strokeDasharray='16 14' className='stroke-slate-200' />
-          <line x1={board.x + 40} x2={board.x + board.width - 40} y1={row.base} y2={row.base} className='stroke-slate-300' />
-        </g>
-      ))}
-      {soundBoxes(boxes).map((box, index) => {
-        const pressed = boxTaps.includes(index);
-        const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-        return <g key={box.x}>
-          <rect data-sound-box={index} data-sound-pressed={pressed ? 'true' : 'false'} data-drop-target={activeBox === index ? 'true' : undefined}
-            x={box.x} y={box.y} width={box.width} height={box.height} rx='16' strokeWidth='4'
-            strokeDasharray={activeBox === index || pressed ? undefined : '14 10'}
-            className={activeBox === index || pressed ? 'fill-violet-50 stroke-violet-500' : 'fill-slate-50 stroke-slate-400'} />
-          <circle cx={cx} cy={cy} r='25' strokeWidth='3' className={pressed ? 'fill-violet-600 stroke-violet-600' : 'fill-white stroke-violet-300'} />
-          {pressed ? <path d={`M${cx - 11} ${cy}l8 8 15-18`} fill='none' stroke='white' strokeWidth='5' strokeLinecap='round' strokeLinejoin='round' /> : <circle cx={cx} cy={cy} r='7' className='fill-violet-200' />}
-        </g>;
-      })}
-
-    </svg>
-  );
-});
-
-// Each person's pen or eraser where they are. (The hands are shared, and drawn separately.)
-function Marker({ kind, x, y, by, smooth }) {
-  if (kind === 'pen') return <PenMarker x={x} y={y} color={INK[by]} smooth={smooth} />;
-  if (kind === 'eraser') return <EraserMarker x={x} y={y} smooth={smooth} />;
-  return null;
-}
-
 // The shared stage in layers: the letters and board, the tutor's ink, the student's
 // ink, then tiles and pointers on top. `tool` decides what this viewer's pointer does.
 // Tiles can be dragged whatever the tool; the two shared hands with the pointer tools
@@ -161,28 +92,10 @@ export default function Stage({
   const lastPen = useRef(-Infinity); // no Apple Pencil yet, so no touch counts as a palm
   const live = useRef({});
   live.current = { onPoint, onLeave, onStroke, hands, handActions, canHoldHands, barApi, tiles, tileActions, pieceActions, pieces, canEditPieces, canManageTiles, strip, boxes, boxTaps, boxEpoch, onToggleSoundBox, canTapSoundBoxes, tool };
-  // The board's frame on screen: all of it fitted (view is null), or zoomed and panned by this
-  // person alone. The board's own coordinates never change, so the other screen never notices.
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  const { fill, bar: alphabetBar, align, sticky, tutorGuideFit } = useContext(BoardFit);
-  const [baseView, setView] = useTutorGuideView(me === 'tutor' && Boolean(tutorGuideFit));
-  const fillTop = alphabetBar && strip ? BELOW_STRIP : 0; // the alphabet has its own bar, so start at the writing
-  // Keep the original frame so a manual pan, zoom or Fit always takes priority.
-  const firstPictureCentre = useRef(null);
-  const initialFill = useRef(null);
-  const filled = useRef(false);
-  // Derive the practice view from this screen's current space, including
-  // rotation and Focus mode. Removing the boxes restores the underlying view.
-  const [autoFill, setAutoFill] = useState(true);
-  const view = useMemo(() => fill && boxes && autoFill
-    ? soundBoxView(size.width, size.height, fillTop, boxes)
-    : baseView, [fill, boxes, autoFill, size.width, size.height, fillTop, baseView]);
-  const layout = frame(size.width, size.height, view, align, fillTop);
-  const viewBox = viewBoxOf(layout, size.width, size.height);
-  const layoutRef = useRef(layout);
-  layoutRef.current = layout;
-  const sizeRef = useRef(size);
-  sizeRef.current = size;
+  const {
+    size, sizeRef, layout, layoutRef, view, viewBox, fillTop, seen, setView, setAutoFill,
+    local, boardPoint, zoomTo, zoomAroundCentre, showRect, showSoundBoxes,
+  } = useStageViewport({ me, wrapRef, live, onView, focus, strip, boxes, pieces, tiles, board, drawing });
   const gesture = useRef({ touches: new Map(), pinch: null, pan: null });
   const pointers = usePointerLifecycle(event => onPointerMove(event), event => finishPointer(event));
   const handEpoch = handActions?.interactionEpoch;
@@ -192,31 +105,6 @@ export default function Stage({
     previousHandEpoch.current = handEpoch;
   }, [handEpoch, pointers]);
 
-  // The part of the board this screen shows, for the other person's outline.
-  const seen = layout.scale
-    ? (() => {
-        const x = clamp(-layout.left / layout.scale, 0, STAGE.width);
-        const y = clamp(-layout.top / layout.scale, 0, STAGE.height);
-        const right = clamp((size.width - layout.left) / layout.scale, 0, STAGE.width);
-        const bottom = clamp((size.height - layout.top) / layout.scale, 0, STAGE.height);
-        return { x: Math.round(x), y: Math.round(y), w: Math.round(right - x), h: Math.round(bottom - y) };
-      })()
-    : null;
-  const seenKey = seen ? `${seen.x},${seen.y},${seen.w},${seen.h}` : '';
-  const onViewRef = useRef(onView);
-  onViewRef.current = onView;
-  useEffect(() => {
-    if (seen) onViewRef.current?.(seen);
-  }, [seenKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // The tutor asked this screen to show a part of the board: as big as fits, in the middle.
-  useEffect(() => {
-    if (!focus || !size.width) return;
-    setAutoFill(false);
-    const scale = Math.min(size.width / focus.w, size.height / focus.h);
-    if (scale <= frame(size.width, size.height, null, 'center', fillTop).fit * 1.02) setView(null);
-    else setView({ scale, cx: focus.x + focus.w / 2, cy: focus.y + focus.h / 2 });
-  }, [focus?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [grip, setGrip] = useState(null); // 'grab', 'grabbing' or 'remove', for the cursor
   const [selectedPieceId, setSelectedPieceId] = useState(null);
   const [localTileId, setLocalTileId] = useState(null);
@@ -322,87 +210,6 @@ export default function Stage({
     pointers.cancelAll('context-change');
     finishSizeAdjustment();
   }, [tool, canEditPieces, pieceActions, handEpoch]);
-
-  // Upright screens initially show the left edge. Bring the first shared picture
-  // into that default view once, without following drags or overriding a chosen view.
-  useLayoutEffect(() => {
-    const picture = pieces[0];
-    if (me !== 'student' || !fill || !view || view !== initialFill.current || !seen || focus) return;
-    if (firstPictureCentre.current !== null || pieces.length !== 1 || picture.content) return;
-    if (boxes || tiles.length || board.strokes.length || drawing.current !== null) return;
-    if (picture.x >= seen.x && picture.x + picture.w <= seen.x + seen.w) {
-      firstPictureCentre.current = view.cx;
-      return;
-    }
-    firstPictureCentre.current = picture.x + picture.w / 2;
-    setView({ ...view, cx: firstPictureCentre.current });
-  }, [pieces, me, fill, view, seen, focus, boxes, tiles, board, setView]);
-
-  // The space the board has. Upright phones start with the board filling the height.
-  useLayoutEffect(() => {
-    const el = wrapRef.current;
-    const update = () => {
-      const width = el.clientWidth;
-      const height = el.clientHeight;
-      setSize({ width, height });
-      const initial = fill && !filled.current && width && height / width > (STAGE.height / STAGE.width) * 1.15;
-      if (autoFill && (initial || (filled.current && sticky && width && height))) {
-        filled.current = true;
-        initialFill.current = fillView(width, height, fillTop, firstPictureCentre.current);
-        setView(initialFill.current);
-      }
-    };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [fill, fillTop, sticky, autoFill, setView]);
-
-  // Zooming and panning. Everything is in the board box's own pixels.
-  const local = (clientX, clientY) => {
-    const box = wrapRef.current.getBoundingClientRect();
-    return { x: clientX - box.left, y: clientY - box.top };
-  };
-  const boardPoint = (p) => {
-    const f = layoutRef.current;
-    return { x: (p.x - f.left) / f.scale, y: (p.y - f.top) / f.scale };
-  };
-  // Shows board point (x, y) at box point (px, py) at a scale; all the way out means 'fit'.
-  const zoomTo = (scale, x, y, px, py) => {
-    const f = layoutRef.current;
-    // A tap on empty paper also ends a pan gesture. Keep the automatic view
-    // until the student actually moves or zooms the board.
-    if (scale === f.scale && Math.hypot(f.left + x * scale - px, f.top + y * scale - py) < 1) return;
-    setAutoFill(false);
-    if (scale <= f.fit * 1.02) return setView(null);
-    const { width, height } = sizeRef.current;
-    const next = viewAt(width, height, Math.min(scale, f.max), x, y, px, py);
-    if (live.current.boxes) next.centerPaper = true;
-    setView(next);
-  };
-
-  // Trackpad pinch (or Ctrl + scroll) zooms; scrolling pans once zoomed in.
-  useEffect(() => {
-    const el = wrapRef.current;
-    const onWheel = (event) => {
-      if (event.target.closest?.('[data-object-size-control]')) return;
-      const f = layoutRef.current;
-      if (!f.scale) return;
-      const p = local(event.clientX, event.clientY);
-      if (event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-        const at = boardPoint(p);
-        zoomTo(f.scale * Math.exp(-event.deltaY * 0.01), at.x, at.y, p.x, p.y);
-      } else if (f.scale > f.fit * 1.02) {
-        event.preventDefault();
-        const { width, height } = sizeRef.current;
-        const middle = boardPoint({ x: width / 2, y: height / 2 });
-        zoomTo(f.scale, middle.x + event.deltaX / f.scale, middle.y + event.deltaY / f.scale, width / 2, height / 2);
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Changing tools (or losing them) ends any stroke in progress.
   useEffect(() => {
@@ -732,25 +539,6 @@ export default function Stage({
   if (grip === 'remove') cursor = 'cursor-pointer';
   const picById = new Map(pictures.map((p) => [p.id, p]));
 
-  const showSoundBoxes = () => {
-    const list = soundBoxes(boxes);
-    if (!list.length || !size.width || !size.height) return;
-    if (fill) {
-      setAutoFill(true);
-      return;
-    }
-    const width = list.at(-1).x + list.at(-1).width - list[0].x;
-    const scale = Math.min(size.width / (width + 80), size.height / (list[0].height + 100));
-    zoomTo(scale, STAGE.width / 2, list[0].y + list[0].height / 2, size.width / 2, size.height / 2);
-  };
-
-  const showRect = (rect) => {
-    const { width, height } = sizeRef.current;
-    if (!width || !height || !rect || ![rect.x, rect.y, rect.w, rect.h].every(Number.isFinite) || rect.w <= 0 || rect.h <= 0) return false;
-    zoomTo(Math.min(width / rect.w, height / rect.h), rect.x + rect.w / 2, rect.y + rect.h / 2, width / 2, height / 2);
-    return true;
-  };
-
   // Lets the Pictures panel drop a part exactly where the pointer lets go over the board.
   const publicStageApi = {
       scale: layout.width / STAGE.width,
@@ -783,10 +571,6 @@ export default function Stage({
   const stacked = [...tiles].sort((a, b) => a.z - b.z);
   const paperTop = Math.max(8, layout.top + clip.y * layout.scale + 8);
   const reserved = resizeHandle ? [{ x: resizeHandle.left, y: resizeHandle.top, w: 44, h: 44 }] : [];
-  const zoomAroundCentre = (scale) => {
-    const point = boardPoint({ x: size.width / 2, y: size.height / 2 });
-    zoomTo(scale, point.x, point.y, size.width / 2, size.height / 2);
-  };
   const zoomControl = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-violet-100 disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500';
   const pieceLabel = selectedPiece?.content?.kind === 'mark' ? getTeachingMark(selectedPiece.content.mark)?.label || 'Mark' : selectedPiece?.content?.kind === 'breve' ? 'Breve' : selectedPiece?.content?.kind === 'text' ? 'Text' : 'Picture';
 
