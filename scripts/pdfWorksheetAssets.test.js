@@ -1,7 +1,7 @@
 import { Writable } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
 import { pdfWorksheetAssets } from './pdfWorksheetAssets.mjs';
-import { PDFJS_VERSION } from '../src/whiteboard/pdfWorksheets.js';
+import { PDFJS_VERSION } from '../src/whiteboard/materials/pdfWorksheets.js';
 
 const response = () => {
   const chunks = [];

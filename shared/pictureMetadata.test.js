@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { cleanPictureMetadata } from './pictureMetadata.js';
-import { createPictureUploads } from '../src/whiteboard/pictureUploads.js';
+import { createPictureUploads } from '../src/whiteboard/materials/pictureUploads.js';
 
 it('keeps only the explicit material classifications and bounded plain-text filenames', () => {
   expect(cleanPictureMetadata({ material: 'worksheet', title: ' <Lesson>\n1.png ' })).toEqual({ material: 'worksheet', title: 'Lesson1.png' });

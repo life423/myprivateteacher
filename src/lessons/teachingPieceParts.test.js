@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { regionAt } from '../whiteboard/regions.js';
+import { regionAt } from '../whiteboard/materials/regions.js';
 import { partsForTeachingImage, selectionPartsForTeachingImage } from './teachingPieceParts.js';
 
 const source = name => {

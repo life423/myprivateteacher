@@ -1,5 +1,5 @@
 import { MAX_DISTRACTORS, MAX_GAPS, MAX_LENGTH, MIN_LENGTH } from '../../shared/bridge.js';
-import GameStartButton from '../whiteboard/GameStartButton.jsx';
+import GameStartButton from '../whiteboard/controls/GameStartButton.jsx';
 
 const options = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 

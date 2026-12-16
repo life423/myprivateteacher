@@ -2,10 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const hooks = vi.hoisted(() => ({ current: null, guards: [] }));
 vi.mock('react', () => ({ useState: value => hooks.current.useState(value), useRef: value => hooks.current.useRef(value), useEffect: setup => hooks.current.useEffect(setup) }));
 vi.mock('../router.jsx', () => ({ Link: () => null, useNavigationGuard: enabled => hooks.guards.push(enabled) }));
-vi.mock('../whiteboard/TeachingMarks.jsx', () => ({ default: function TeachingMarks() { return null; } }));
+vi.mock('../whiteboard/materials/TeachingMarks.jsx', () => ({ default: function TeachingMarks() { return null; } }));
 import LessonPanel, { directionBlocks } from './LessonPanel.jsx';
 import LessonMaterials, { teachingMaterials } from './LessonMaterials.jsx';
-import TeachingMarks from '../whiteboard/TeachingMarks.jsx';
+import TeachingMarks from '../whiteboard/materials/TeachingMarks.jsx';
 function mount(Component, initialProps) {
   const slots = []; let index = 0, props = initialProps;
   const runtime = {

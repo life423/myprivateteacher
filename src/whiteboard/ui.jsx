@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronDown, Copy, Maximize2, SlidersHorizontal, X } from 'lucide-react';
 import { Link } from '../router.jsx';
-import { lessonControlsPosition } from './lessonControlsPosition.js';
+import { lessonControlsPosition } from './controls/lessonControlsPosition.js';
 
 // A stable, labelled entry keeps lesson controls discoverable at every width.
 // The floating surface scrolls independently without taking space from the board.

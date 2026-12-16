@@ -1,13 +1,13 @@
 import { useFrameState } from './useFrameState.js';
-import { useBoardObjects } from './useBoardObjects.js';
+import { useBoardObjects } from './objects/useBoardObjects.js';
 import { DEFAULT_LINES, isLineSize } from '../../shared/lines.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Board, MAX_STROKE_NUMBERS } from './board.js';
+import { Board, MAX_STROKE_NUMBERS } from './stage/board.js';
 import { BOX_COUNTS, MAX_TILES, TILE_HEIGHT, clampTile, cleanTileText, tileWidth } from '../../shared/tiles.js';
 import { cleanBoxTap, cleanSoundBoxState } from '../../shared/soundBoxes.js';
 import { cleanPieceContent, isPictureId } from '../../shared/pieces.js';
-import { newPictureId, pictureUrl, shrinkPicture } from './pictures.js';
-import { createPictureUploads, uploadPicture } from './pictureUploads.js';
+import { newPictureId, pictureUrl, shrinkPicture } from './materials/pictures.js';
+import { createPictureUploads, uploadPicture } from './materials/pictureUploads.js';
 import { createPageSession } from './pageSession.js';
 import { MAX_PAGES, isPageId, cleanPageTitle } from '../../shared/pages.js';
 

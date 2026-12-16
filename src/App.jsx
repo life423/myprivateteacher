@@ -2,7 +2,7 @@ import { Suspense, useEffect } from 'react';
 import { setPreloader, useRoute } from './router.jsx';
 import LandingPage from './landing/LandingPage.jsx';
 import { PageBoundary, PageLoading, lazyPage } from './lazyPage.jsx';
-import { isRoomCode } from './whiteboard/stage.js';
+import { isRoomCode } from './whiteboard/stage/stage.js';
 import { isLessonId } from '../shared/lessons.js';
 
 const SITE = 'My Private Teacher';

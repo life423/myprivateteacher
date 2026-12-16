@@ -5,7 +5,7 @@ vi.mock('./api.js', () => ({ listLessonTemplates: (...args) => test.list(...args
 vi.mock('../router.jsx', () => ({ Link: () => null, navigate: (...args) => test.navigate(...args), useNavigationGuard: vi.fn() }));
 vi.mock('../account/account.js', () => ({ useAccount: vi.fn() }));
 vi.mock('../account/GoogleButton.jsx', () => ({ default: () => null }));
-vi.mock('../whiteboard/PdfWorksheetImport.jsx', () => ({ default: () => null }));
+vi.mock('../whiteboard/materials/PdfWorksheetImport.jsx', () => ({ default: () => null }));
 import { IncludedLessons } from './PreparationPage.jsx';
 const deferred = () => { let resolve, reject; const promise = new Promise((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
 const template = { id: 'short-a', title: 'Short a practice', description: 'Original four-activity sample', knownLetters: ['a', 'm', 's', 't', 'p'], activityCount: 4 };
