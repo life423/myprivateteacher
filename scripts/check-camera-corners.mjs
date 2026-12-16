@@ -1,3 +1,4 @@
+import { checkFloatingVideo } from './check-floating-video.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
@@ -50,7 +51,7 @@ async function checkPlayback(page) {
 }
 
 async function checkCorner(page, corner, expanded = false) {
-  const preview = page.locator('.lesson-self-preview');
+  const preview = page.locator(expanded ? '[data-video-stage] .lesson-self-preview' : '[data-video-media] .lesson-self-preview');
   await expect(preview).toHaveCount(1);
   await expect(preview).toHaveAttribute('data-corner', corner);
   await expect(preview).toBeVisible();
@@ -71,7 +72,7 @@ async function checkCorner(page, corner, expanded = false) {
   return Math.round(bounds.width);
 }
 
-export async function checkCameraCorners({ tutor, student }, { out, materials, media }) {
+export async function checkCameraCorners({ tutor, student }, { out, materials, media, drag }) {
   const pages = [tutor, student];
   const shot = name => tutor.screenshot({ path: join(out, name + '.png') });
   const grip = tutor.getByRole('separator', { name: 'Resize lesson sidebar' });
@@ -106,12 +107,14 @@ export async function checkCameraCorners({ tutor, student }, { out, materials, m
   await button(tutor, 'Expand video').click();
   await checkCorner(tutor, 'left', true);
   await checkCorner(student, 'right', true);
-  await button(student, 'Move your video to the left').click();
+  await expect(button(student, 'Move your video to the left')).toHaveCount(0);
+  await student.locator('.lesson-self-preview').click();
   await button(tutor, 'Move your video to the right').click();
   await button(tutor, 'Back to board').click();
-  await checkCorner(student, 'left');
+  await checkCorner(student, 'right');
   await checkCorner(tutor, 'right');
   if (media) await Promise.all(pages.map(checkPlayback));
+  await checkFloatingVideo({ tutor, student }, { out, media, checkPlayback, drag });
   await button(tutor, 'Turn camera off').click();
   await expect(tutor.locator('.lesson-self-preview')).toHaveCount(0);
   await button(tutor, 'Turn camera on').click();

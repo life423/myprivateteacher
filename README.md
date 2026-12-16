@@ -72,6 +72,12 @@ The workspace layout follows the recorded [teaching workspace design decisions](
 
 The whiteboard has a one-to-one video call in a collapsible panel beside the board. Camera and microphone stay off until each person clicks Start video. The room's WebSocket carries only the call setup (`rtc:*` messages, relayed between the two people in a room); audio and video go directly between the browsers, never through the app server. The client uses the perfect-negotiation pattern, with the student as the polite side.
 
+During a call, a teacher can choose **Float** to free the sidebar. Drag the incoming video to move it, drag its corner handle to resize it, or activate the handle to choose a corner and use the size slider. **Dock** returns it to the sidebar. Narrow screens already float the call and use a compact layout when space is tight. The browser remembers desktop and compact positions separately. Students have a fixed preview and still control their own microphone and camera.
+
+Only **Expand** starts the shared teacher-led video view. **Back to board** restores the teacher's previous layout. Local window changes keep the same incoming player and never send placement to the student.
+
+Run `node scripts/check-whiteboard.mjs --filter "Camera corners"` after building to check player continuity, board geometry and the student's independent layout. The **Touch resize** scenario checks the next tap after a drag. WebKit uses stand-in tracks for layout, so verify real Safari calls separately.
+
 A confirmed room rejoin reannounces active video without requesting camera/microphone permission again or changing mute settings. Readiness generations reject duplicate setup and stale descriptions/candidates while accepting older clients. Ending a lesson or replacing its browser tab stops local media, including a pending camera-start request.
 
 When a direct connection isn't possible (strict school or office networks), the call goes through our own TURN relay on Azure:

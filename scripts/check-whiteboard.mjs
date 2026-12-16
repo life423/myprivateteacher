@@ -253,7 +253,7 @@ try {
     const room = await session(base, false);
     if (browserName === 'webkit') await stubWebKitMedia(room);
     const { checkCameraCorners } = await import('./check-camera-corners.mjs');
-    await check(room, layoutCase, () => checkCameraCorners(room, { out, materials, media: browserName !== 'webkit' }));
+    await check(room, layoutCase, () => checkCameraCorners(room, { out, materials, drag, media: browserName !== 'webkit' }));
     await room.context.close();
   }
   const retryCase = 'Retry video after a blocked connection';
@@ -300,6 +300,14 @@ try {
     const { checkEdgeCall } = await import('./edge-call.mjs');
     const result = await checkEdgeCall({ base, browser, out, instrument });
     report.cases.push({ name: caseFilter, ...result, passed: true });
+  }
+  const touchCase = 'Touch resize of teacher video';
+  if (!caseFilter || touchCase.includes(caseFilter)) {
+    const room = await session(base, true);
+    if (browserName === 'webkit') await stubWebKitMedia(room);
+    const { checkTouchWindow } = await import('./check-floating-video.mjs');
+    await check(room, touchCase, () => checkTouchWindow(room, { drag, out }));
+    await room.context.close();
   }
   const videoCase = 'Face to face video stays visible across lesson layouts';
   if (browserName !== 'webkit' && (!caseFilter || videoCase.includes(caseFilter))) {
