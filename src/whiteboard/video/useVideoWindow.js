@@ -1,20 +1,21 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { moveWindow, placementKey, readPlacement, resizeWindow, windowGeometry } from './windowGeometry.js';
 
-const empty = { left: 0, top: 0, width: 0, height: 0, panelHeight: 0 };
+const empty = { left: 0, top: 0, width: 0, height: 0 };
 
 // Presentation only. The player stays in its original DOM parent, even when
 // its panel changes from a flex item in the sidebar to a fixed window.
-export function useVideoWindow(panel, { teacher, mobile, available, pinned }) {
+export function useVideoWindow(panel, { teacher, mobile, available, pinned, ratio }) {
   const [placement, setPlacement] = useState(() => teacher ? readPlacement(mobile) : null);
   const [area, setArea] = useState(empty);
   const drag = useRef(null);
   const dragged = useRef(false);
   const detached = !mobile && available && placement?.detached;
-  const movable = Boolean(teacher && !pinned && (mobile || detached));
+  const picture = Boolean(teacher && available && (mobile || detached));
+  const movable = picture && !pinned;
 
   useLayoutEffect(() => {
-    if (!movable) return;
+    if (!picture) return;
     const node = panel.current;
     const frame = mobile ? node.closest('[data-video-boundary]') :
       node.closest('[data-workspace-sidebar]').parentElement.querySelector('.wb-board');
@@ -27,13 +28,11 @@ export function useVideoWindow(panel, { teacher, mobile, available, pinned }) {
         top: mobile ? 0 : box.top + inset,
         width: Math.max(0, Math.floor(box.width - inset * 2)),
         height: Math.max(0, Math.floor(box.height - inset * 2 - (footer?.offsetHeight || 0))),
-        panelHeight: node.offsetHeight,
       };
       setArea(old => Object.keys(next).every(k => next[k] === old[k]) ? old : next);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(frame);
-    observer.observe(node);
     if (footer) observer.observe(footer);
     if (!mobile) {
       // Centering can change just the board's origin when the sidebars move.
@@ -43,7 +42,7 @@ export function useVideoWindow(panel, { teacher, mobile, available, pinned }) {
     const claimDrag = event => {
       if (event.cancelable && !event.target.closest('button:not([data-resize-video]), input, dialog')) event.preventDefault();
     };
-    node.addEventListener('touchstart', claimDrag, { passive: false });
+    if (movable) node.addEventListener('touchstart', claimDrag, { passive: false });
     window.addEventListener('resize', measure);
     measure();
     return () => {
@@ -52,7 +51,7 @@ export function useVideoWindow(panel, { teacher, mobile, available, pinned }) {
       window.removeEventListener('resize', measure);
       drag.current = null;
     };
-  }, [movable, mobile, panel]);
+  }, [picture, movable, mobile, panel]);
 
   if (!teacher) return null;
   const save = next => {
@@ -62,11 +61,11 @@ export function useVideoWindow(panel, { teacher, mobile, available, pinned }) {
   const toggle = () => {
     const keyboard = panel.current.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
     save({ ...placement, detached: !placement.detached });
-    if (keyboard) requestAnimationFrame(() => panel.current?.querySelector('[data-video-dock]')?.focus());
+    if (keyboard) requestAnimationFrame(() => panel.current?.querySelector('[data-video-dock], [data-call-options]')?.focus());
   };
-  if (!movable || !area.width) return { detached, toggle };
+  if (!picture || !area.width) return { detached, toggle };
 
-  const layout = windowGeometry(area, placement, mobile);
+  const layout = windowGeometry(area, placement, ratio);
   const left = drag.current?.left ?? placement.x > 0.5;
   const start = event => {
     if (!event.isPrimary || event.button !== 0 || drag.current) return;
@@ -95,12 +94,12 @@ export function useVideoWindow(panel, { teacher, mobile, available, pinned }) {
     else setPlacement(current.placement);
   };
   return {
-    detached, toggle, layout, placement, left, save, dragged,
+    detached, toggle, layout, placement, left, save, dragged, movable, pinned,
     style: {
-      left: Math.round(area.left + layout.x), top: Math.round(area.top + layout.y),
-      width: layout.width, maxHeight: area.height,
+      left: area.left + (pinned ? layout.dx : layout.x), top: area.top + (pinned ? 0 : layout.y),
+      width: layout.width, height: layout.height,
     },
-    events: {
+    events: movable && {
       onPointerDown: start, onPointerMove: move, onPointerUp: finish,
       onPointerCancel: finish, onLostPointerCapture: finish,
     },

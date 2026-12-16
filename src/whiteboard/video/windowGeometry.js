@@ -7,7 +7,7 @@ export function readPlacement(mobile) {
   try {
     const value = JSON.parse(localStorage.getItem(placementKey(mobile)));
     if (value && [value.x, value.y, value.width].every(Number.isFinite) &&
-      value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1 && value.width >= 192 && value.width <= 640)
+      value.x >= 0 && value.x <= 1 && value.y >= 0 && value.y <= 1 && value.width >= 128 && value.width <= 640)
       return { x: value.x, y: value.y, width: value.width, detached: value.detached === true };
   } catch { /* The call also works with storage blocked. */ }
   return fallback;
@@ -15,15 +15,19 @@ export function readPlacement(mobile) {
 
 export const placementKey = mobile => mobile ? 'mpt.teacher.video.compact' : 'mpt.teacher.video.desktop';
 
-export function windowGeometry(area, placement, mobile) {
-  // 4:3 frame, 8px padding and one control row (two on compact screens).
-  const extra = mobile ? 120 : 68;
-  const min = Math.min(area.width, mobile ? 192 : 288);
-  const max = Math.min(area.width, Math.max(min, Math.min(640, Math.floor((area.height - extra) * 4 / 3) + 16)));
-  const width = clamp(placement.width, min, max);
-  const dx = area.width - width;
-  const dy = Math.max(0, area.height - area.panelHeight);
-  return { width, min, max, dx, dy, x: Math.round(dx * placement.x), y: Math.round(dy * placement.y) };
+// The saved size is the long edge. A rotated phone takes up the same
+// amount of space without cropping the feed or adding empty side panels.
+export function windowGeometry(area, placement, ratio = 4 / 3) {
+  const scaleX = Math.min(1, ratio);
+  const scaleY = Math.min(1, 1 / ratio);
+  const max = Math.max(1, Math.floor(Math.min(640, area.width / scaleX, area.height / scaleY)));
+  const min = Math.min(max, 128);
+  const size = clamp(placement.width, min, max);
+  const width = size * scaleX;
+  const height = size * scaleY;
+  const dx = Math.max(0, area.width - width);
+  const dy = Math.max(0, area.height - height);
+  return { width, height, size, scaleX, min, max, dx, dy, x: dx * placement.x, y: dy * placement.y };
 }
 
 function snap(pixel, travel, previous) {
@@ -48,9 +52,11 @@ export function moveWindow(start, deltaX, deltaY) {
 export function resizeWindow(start, deltaX) {
   const { layout, placement, left } = start;
   const room = left ? layout.x : layout.dx - layout.x;
-  const width = Math.round(clamp(layout.width + (left ? -deltaX : deltaX),
-    layout.min, Math.min(layout.max, layout.width + room)));
-  const dx = layout.dx + layout.width - width;
-  const x = layout.x + (left ? layout.width - width : 0);
-  return { ...placement, width, x: dx ? x / dx : placement.x };
+  const limit = Math.floor(layout.size + room / layout.scaleX);
+  const width = Math.round(clamp(layout.size + (left ? -deltaX : deltaX) / layout.scaleX,
+    layout.min, Math.min(layout.max, limit)));
+  const change = (layout.size - width) * layout.scaleX;
+  const dx = layout.dx + change;
+  const x = layout.x + (left ? change : 0);
+  return { ...placement, width, x: dx > 0.01 ? clamp(x / dx, 0, 1) : placement.x };
 }
