@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Maximize2 } from 'lucide-react';
 import { matchingLetters } from './materials.js';
 import { BOX_COUNTS, MAX_TILES } from '../../shared/tiles.js';
 import TeachingMarks from './TeachingMarks.jsx';
@@ -6,7 +7,7 @@ import { TEACHING_MARKS } from '../../shared/teachingMarks.js';
 
 // The tutor's tile controls, a card in the side column: add tiles, change a selected one,
 // send them all home, clear them, and set the sound boxes.
-export default function TileBar({ count, selected, onAdd, onEdit, onCancelEdit, onReset, onClear, boxes, onBoxes, boxTaps = [], onResetSoundBoxes, onShowSoundBoxes, onAddMark, marksDisabled = false, query = '', embedded = false, canAdd = true, tiles = [], toolsOn = false }) {
+export default function TileBar({ count, selected, onAdd, onEdit, onCancelEdit, onReset, onClear, boxes, onBoxes, boxTaps = [], onResetSoundBoxes, onShowSoundBoxes, onAddMark, onBrowseMarks, marksDisabled = false, query = '', embedded = false, canAdd = true, tiles = [], toolsOn = false }) {
   const [text, setText] = useState('');
   const [note, setNote] = useState(null);
   const [armed, setArmed] = useState(false);
@@ -54,12 +55,6 @@ export default function TileBar({ count, selected, onAdd, onEdit, onCancelEdit, 
   </section>;
   return (
     <section aria-label='Letter tiles' className={embedded ? 'flex flex-col gap-3' : 'flex flex-col gap-3 rounded-2xl bg-white p-3 shadow'}>
-      <div className='flex items-center justify-between'>
-        <h2 className='text-sm font-bold text-slate-700'>Letter tiles</h2>
-        <span className='text-xs font-semibold text-slate-500'>
-          {count}/{MAX_TILES}
-        </span>
-      </div>
       <div>
         <p id='sound-boxes-label' className='mb-1.5 text-xs font-semibold text-slate-600'>
           Sound boxes
@@ -103,7 +98,7 @@ export default function TileBar({ count, selected, onAdd, onEdit, onCancelEdit, 
           spellCheck={false}
           className='min-w-0 flex-1 rounded-xl border-2 border-slate-200 px-3 py-2 font-mono text-lg text-slate-900 focus:border-violet-500 focus:outline-none'
         />
-        <button type='submit' className={`${pill} bg-violet-600 text-white hover:bg-violet-700`}>
+        <button type='submit' className={`${pill} min-h-11 bg-violet-600 text-white hover:bg-violet-700`}>
           {selected ? 'Change' : 'Add'}
         </button>
       </form>
@@ -120,13 +115,18 @@ export default function TileBar({ count, selected, onAdd, onEdit, onCancelEdit, 
           'Spaces between tiles. Click a tile to change it.'
         )}
       </p>
-      {onAddMark && <details open={query.trim() && TEACHING_MARKS.some(mark => `${mark.label} ${mark.id}`.toLowerCase().includes(query.trim().toLowerCase())) ? true : undefined} className='rounded-xl border border-slate-200 bg-slate-50/60 px-3'>
-        <summary className='min-h-11 cursor-pointer py-3 text-sm font-semibold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>Teaching marks</summary>
-        <div className='pb-3'><TeachingMarks onAdd={onAddMark} disabled={marksDisabled} query={query} /></div>
-      </details>}
+      {onBrowseMarks && <button type="button" aria-haspopup="dialog" onClick={onBrowseMarks}
+        className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
+        Teaching marks <Maximize2 size={16} aria-hidden="true" />
+      </button>}
+      {onAddMark && query.trim() && TEACHING_MARKS.some(mark => `${mark.label} ${mark.id}`.toLowerCase().includes(query.trim().toLowerCase())) &&
+        <TeachingMarks onAdd={onAddMark} disabled={marksDisabled} query={query} />}
       <div>
-        <p className='mb-2 text-xs font-semibold text-slate-600'>Choose a letter or sound</p>
-        <div aria-label='Letter choices' className='grid grid-cols-5 gap-1.5'>
+        <div className="mb-2 flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+          <h2>Letters and sounds</h2>
+          <span>{count}/{MAX_TILES}</span>
+        </div>
+        <div aria-label='Letter choices' className='grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1.5'>
           {choices.map((letter) => <button key={letter} type='button' disabled={count >= MAX_TILES} aria-label={`Add ${letter} tile`} onClick={() => onAdd(letter)} className='min-h-11 rounded-lg border border-slate-200 bg-slate-50 px-1 font-mono text-lg font-bold text-slate-800 hover:border-violet-400 hover:bg-violet-50 disabled:opacity-40'>{letter}</button>)}
         </div>
         {!choices.length && <p className='text-xs text-slate-500'>No letter choices match. You can still type tiles above.</p>}

@@ -25,7 +25,8 @@ import AlphabetBar from './AlphabetBar.jsx';
 import { ClearButton, HandsTool, LinesButton, Switch, ToolButton, ToolRail } from './Toolbar.jsx';
 import { isLineSize } from '../../shared/lines.js';
 import TileBar from './TileBar.jsx';
-import PicturesPanel, { PictureDrawer } from './PicturesPanel.jsx';
+import PicturesPanel, { MaterialDialog } from './PicturesPanel.jsx';
+import TeachingMarks from './TeachingMarks.jsx';
 import { newPictureId, pictureUrl } from './pictures.js';
 import { cleanPictureLibraryView, emptyPictureLibraryView, loadPictureLibraryView, savePictureLibraryView } from './pictureLibraryView.js';
 import { LessonGate } from '../account/TeachGate.jsx';
@@ -136,10 +137,11 @@ export default function TutorRoom() {
   const myView = useRef(null);
   const stageApi = useRef(null);
   const barApi = useRef(null); // the phone alphabet bar, for hands dragged between it and the board
-  const [browsing, setBrowsing] = useState(null); // picture or worksheet
+  const [browsing, setBrowsing] = useState(null); // picture, worksheet, or marks
   const [worksheetView, setWorksheetView] = useState(emptyPictureLibraryView);
   const [recent, setRecent] = useState([]);
   const worksheets = browsing === 'worksheet';
+  const marksOpen = browsing === 'marks';
   const rememberMaterial = id => {
     if (id) setRecent(previous => [id, ...previous.filter(item => item !== id)].slice(0, 32));
   };
@@ -504,8 +506,9 @@ export default function TutorRoom() {
   const markers = [studentMarker && { key: 'student', ...studentMarker }, myMarker && { key: 'me', ...myMarker }].filter(Boolean);
 
   // The Pictures panel's settings, shared by the side column (or sheet) and the slide-out.
+  const marksDisabled = status !== 'open' || !wb.pageReady || wb.pagePending || Boolean(bridge.game) || phoneme.active;
   const addTeachingMark = (mark) => {
-    if (status !== 'open' || !wb.pageReady || wb.pagePending || bridge.game || phoneme.active) return null;
+    if (marksDisabled) return null;
     const surface = stageApi.current;
     const id = wb.pieceActions.addMark(mark, { bounds: surface?.bounds(), centre: surface?.centre() });
     if (id) {
@@ -716,7 +719,7 @@ export default function TutorRoom() {
       panels={[{
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
         content: <MaterialsWorkspace shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
-          { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || !wb.pageReady || wb.pagePending || Boolean(bridge.game) || phoneme.active} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!bridge.game && !phoneme.active ? () => stageApi.current?.showSoundBoxes() : null} /> },
+          { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} onBrowseMarks={() => browse('marks')} marksDisabled={marksDisabled} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!bridge.game && !phoneme.active ? () => stageApi.current?.showSoundBoxes() : null} /> },
           libraryTab('picture', 'Pictures'),
           libraryTab('worksheet', 'Worksheets'),
         ]} lesson={{ trigger: plansTrigger, open: false, onOpen: () => setLessonOpen(true), title: lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans', detail: lessonRunner.lesson ? `${lessonRunner.lesson.title}${lessonRunner.index >= 0 ? ` · ${lessonRunner.index + 1}/${lessonRunner.lesson.activities.length}` : ''}` : null, content: null }} activity={{
@@ -734,12 +737,22 @@ export default function TutorRoom() {
     <TutorGuide popupVideo={popupVideo} title={lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans'} open={lessonOpen} onClose={closeGuide} returnFocusRef={guideTrigger} actions={room.code && lessonRunner.lesson ? <span className='min-[360px]:hidden'><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span> : null}>
       <LessonPanel runner={lessonRunner} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={openLessonMaterial} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || Boolean(bridge.game) || phoneme.active} />
     </TutorGuide>
-    <PictureDrawer fromLeft popupVideo={popupVideo} id="tutor-picture-library" icon={worksheets ? FileText : LayoutGrid}
-      title={preparedMaterial ? 'Choose teaching pieces' : worksheets ? 'Worksheet library' : 'Picture library'}
+    <MaterialDialog centered compact={marksOpen} popupVideo={popupVideo} id="tutor-picture-library" icon={worksheets ? FileText : LayoutGrid}
+      title={marksOpen ? 'Teaching marks' : preparedMaterial ? 'Choose teaching pieces' : worksheets ? 'Worksheet library' : 'Picture library'}
       open={Boolean(browsing)} onClose={closePictureLibrary} previewOpen={picturePreviewOpen}
-      catalogReady={worksheets || libraryState.status === 'ready'} catalogScrollTop={catalog.scrollTop}
-      onCatalogScroll={scrollTop => updateCatalog({ scrollTop })}>
-      <PicturesPanel
+      catalogReady={marksOpen || worksheets || libraryState.status === 'ready'} catalogScrollTop={marksOpen ? 0 : catalog.scrollTop}
+      onCatalogScroll={marksOpen ? undefined : scrollTop => updateCatalog({ scrollTop })}>
+      {marksOpen ? <>
+        <p className="mb-3 text-sm text-slate-600">Choose a mark to add it to the board.</p>
+        <TeachingMarks disabled={marksDisabled} onAdd={mark => {
+          const id = addTeachingMark(mark);
+          if (id) {
+            closePictureLibrary();
+            layout.current?.closeSheet();
+          }
+          return id;
+        }} />
+      </> : <PicturesPanel
         {...pictureProps}
         openPictureRequest={pictureOpenRequest}
         preparedPicture={preparedMaterial}
@@ -764,8 +777,8 @@ export default function TutorRoom() {
             layout.current?.closeSheet();
           }
         }}
-      />
-    </PictureDrawer>
+      />}
+    </MaterialDialog>
     </>
   );
 }

@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, webkit } from '@playwright/test';
+import { chromium, expect, webkit } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
 import { memoryLessons } from '../server/lessonFixtures.js';
@@ -248,9 +248,12 @@ async function run(base, config) {
     })) return;
     if (!await check(room, 'Live Materials uses the same palette and marks use Size, Duplicate and Delete consistently', async () => {
       await materials(room);
-      await activate(room, tutor.locator('summary').filter({ hasText: /^Teaching marks$/ }));
+      await activate(room, tutor.getByRole('button', { name: 'Teaching marks', exact: true }));
+      await expect(tutor.getByRole('dialog', { name: 'Teaching marks', exact: true })).toBeVisible();
+      await tutor.screenshot({ path: join(out, `mark-chooser-${config.name}.png`), animations: 'disabled' });
       const palette = tutor.getByRole('group', { name: 'Teaching marks', exact: true }); const measured = await geometry(palette); assertGeometry(measured);
       await activate(room, palette.getByRole('button', { name: 'Add Schwa', exact: true }));
+      await expect(tutor.getByRole('dialog', { name: 'Teaching marks', exact: true })).toBeHidden();
       await bothCount(room, 12); await closeMaterials(room);
       room.selectedId = [...live(room).board.pieces.keys()].at(-1);
       await selectPiece(room, tutor, room.selectedId);
@@ -315,6 +318,9 @@ async function run(base, config) {
       await activate(room, tutor.getByRole('button', { name: 'Picture options', exact: true }));
       await activate(room, tutor.getByRole('button', { name: 'Remove all session images', exact: true }));
       await activate(room, tutor.getByRole('button', { name: 'Remove images', exact: true }));
+      // The mark count stays at twelve throughout the asynchronous image removal.
+      await until(() => live(room).pictures.size === 0, 'The shared page should remove the uploaded image');
+      for (const page of [tutor, student]) await expect(page.locator('[data-board-surface] [data-picture-piece]')).toHaveCount(12);
       await bothCount(room, 12); assert.equal(live(room).pictures.size, 0); assert.equal(live(room).board.pieces.size, 12);
       await closeMaterials(room);
       const clear = tutor.getByRole('button', { name: 'Clear board', exact: true });

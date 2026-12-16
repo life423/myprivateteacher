@@ -19,7 +19,16 @@ export async function checkSidebar(room, { out, drag, activate, materials, sizes
   const grip = resize(tutor);
   const sidebar = tutor.locator('[data-workspace-sidebar]');
   const library = tutor.locator('#tutor-picture-library');
-  const shot = name => tutor.screenshot({ path: join(out, 'sidebar-' + name + '.png') });
+  const checkWindow = async (w, h) => {
+    const rect = await library.boundingBox();
+    assert(Math.abs(rect.x * 2 + rect.width - w) < 2 && Math.abs(rect.y * 2 + rect.height - h) < 2,
+      `Material window must be centered at ${w}×${h}`);
+    if (w >= 640 && h > 500) assert(rect.x >= 15 && rect.y >= 15, 'Leave space around the window');
+    else assert(rect.width === w && rect.height === h, 'Use the available space on small screens');
+    await expect(button(library, 'Close')).toBeFocused();
+    await expect(student.getByRole('dialog')).toHaveCount(0);
+  };
+  const shot = name => tutor.screenshot({ path: join(out, 'sidebar-' + name + '.png'), animations: 'disabled' });
   const layout = async (page, width, height) => {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(160);
@@ -31,6 +40,20 @@ export async function checkSidebar(room, { out, drag, activate, materials, sizes
     await drag(room, { x, y }, { x: x - distance, y });
   };
   await layout(tutor, 1440, 900);
+  const marks = button(tutor, 'Teaching marks');
+  await marks.press('Enter');
+  await expect(library).toHaveAccessibleName('Teaching marks');
+  await checkWindow(1440, 900);
+  await tutor.keyboard.press('Shift+Tab');
+  await expect(button(library, 'Add Syllable scoop')).toBeFocused();
+  await tutor.keyboard.press('Escape');
+  await expect(marks).toBeFocused();
+  await tutor.getByRole('tab', { name: 'Pictures' }).press('Enter');
+  await expect(library).toHaveAccessibleName('Picture library');
+  await tutor.mouse.click(12, 400);
+  await expect(library).toBeHidden();
+  await expect(tutor.getByRole('tab', { name: 'Pictures' })).toBeFocused();
+  await materials(tutor, 'Letters');
   await button(tutor, 'Add a tile').click();
   await expect(student.locator('[data-letter-tile]')).toHaveCount(1);
   await move(120);
@@ -74,12 +97,14 @@ export async function checkSidebar(room, { out, drag, activate, materials, sizes
     await materials(tutor, 'Pictures');
     await expect(library).toBeInViewport({ ratio: 0.99 });
     await expect(button(library, 'Upload picture')).toBeVisible();
+    await checkWindow(w, h);
     if ([320, 393, 740, 768, 1024, 1440].includes(w)) await shot(w + '-library');
     assert(await library.evaluate(el => el.scrollWidth <= el.clientWidth && el.querySelector('[data-picture-library-scroll]').scrollWidth <= el.clientWidth));
     await activate(room, button(library, 'Close'));
     await materials(tutor, 'Worksheets');
     await expect(library).toHaveAccessibleName('Worksheet library');
     await expect(button(library, 'Upload worksheet')).toBeVisible();
+    await checkWindow(w, h);
     if ([393, 1440].includes(w)) await shot(w + '-worksheets');
     await tutor.keyboard.press('Escape');
     await expect(library).toHaveAttribute('aria-label', 'Picture library');

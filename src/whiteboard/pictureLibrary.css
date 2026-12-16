@@ -1,3 +1,26 @@
+.material-overlay {
+  --gutter: clamp(16px, 4vmin, 48px);
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: max(var(--gutter), env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
+           max(var(--gutter), env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
+}
+.material-overlay[aria-hidden="true"] { visibility: hidden; }
+.material-window { max-height: 100%; }
+.material-window [data-library-view] { padding: 0; box-shadow: none; background: transparent; }
+.material-window .picture-library-header { padding-block: 0.75rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .material-overlay[aria-hidden="false"] { animation: material-open 150ms ease-out; }
+  @keyframes material-open { from { opacity: 0; } to { opacity: 1; } }
+}
+@media (max-width: 639px), (max-height: 500px) {
+  .material-overlay { --gutter: 0px; }
+  .material-window:not(.material-compact) { max-width: none; height: 100%; border-radius: 0; }
+  .material-compact { width: calc(100% - 24px); max-height: calc(100% - 24px); }
+  .material-window .picture-library-header { padding-block: 0.5rem; }
+}
+
 [data-video-media][data-beside-drawer] {
   z-index: 51;
   pointer-events: none;
