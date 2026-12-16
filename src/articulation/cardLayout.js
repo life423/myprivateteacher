@@ -23,7 +23,7 @@ export const MOUTH_REGION = {
 };
 
 // Wraps text into lines of at most `max` characters, keeping words whole.
-export function wrap(text, max) {
+function wrap(text, max) {
   const lines = [];
   for (const word of text.split(' ')) {
     const last = lines.at(-1);

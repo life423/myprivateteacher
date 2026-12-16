@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { Check, Grid, Move, RotateCcw, Type, Wand2 } from 'lucide-react';
-import { findRegions, regionAt } from '../whiteboard/regions.js';
+import { findRegions, regionAt } from '../whiteboard/materials/regions.js';
 import { movePreviewLetter, PREVIEW_LETTERS, SOUND_WORDS } from './previewState.js';
 import './lesson-preview.css';
 

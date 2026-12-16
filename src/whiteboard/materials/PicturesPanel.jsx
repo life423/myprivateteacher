@@ -1,0 +1,441 @@
+import { PictureEditor } from './PictureEditor.jsx';
+import { LibraryCatalog } from './LibraryCatalog.jsx';
+import { card, primary, secondary } from './pictureStyles.js';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Check, Eye, LayoutGrid, Plus } from 'lucide-react';
+import PdfWorksheetImport from './PdfWorksheetImport.jsx';
+import { MAX_PICTURES } from '../../../shared/pieces.js';
+import { defaultPictureCrop, picturePlacement } from '../objects/picturePlacement.js';
+import { matchingMaterials } from './materialsView.js';
+import { cleanPictureLibraryView, emptyPictureLibraryView, libraryFaceCrop } from './libraryCatalog.js';
+import './pictureLibrary.css';
+
+// The Pictures tab. The tutor adds pictures (a file, or paste), lifts any part out with Magic
+// Select (or a drawn box), and chooses which parts the student may take: each one once, while
+// the student's tools are on. The student sees only those parts. Parts are copies, so the
+// picture itself stays whole.
+export default function PicturesPanel({
+  pictures,
+  offers = [],
+  srcFor,
+  canAdd = false,
+  uploadsReady = true,
+  onAddFile,
+  onAddPreparedPicture,
+  pdfWriteContext = null,
+  popupVideo,
+  library = [],
+  libraryState = { status: 'ready' },
+  onRetryLibrary,
+  loadLibraryImage,
+  catalogView,
+  onCatalogViewChange,
+  onViewerChange,
+  onAddFromLibrary,
+  onGiveAll,
+  onBrowse,
+  layout = 'side', // Compact session list or expanded material browser.
+  browseOnly = false, // Session gallery without uploads or paste.
+  showLibrary = false, // a tutor can browse the full resource catalog before adding session pictures
+  peerPic = null, // the picture the student is looking at (shown to the tutor, violet)
+  guidePic = null, // the picture the tutor is pointing at (blue)
+  onGuide, // tutor: show a picture on the student's screen, or stop (null)
+  onOpenChange, // told which picture is open (or null)
+  notice = null, // a line at the top: { text, tone: 'violet' | 'sky', action?: { label, onClick } }
+  onPlace,
+  onPlaced,
+  onOffer,
+  onWithdraw,
+  onReset,
+  canTake = false,
+  stageApi,
+  onShow,
+  material = 'picture',
+  searchQuery,
+  embedded = false,
+  recent = null, // teacher sidebar, ordered by use on this device
+  openPictureRequest,
+  onViewPicture,
+  onCropPiece,
+  onCancelCrop,
+  preparedPicture = null, // Tutor-private lesson source, never placed as a whole page.
+  onAddPreparedSource,
+  onClosePreparedPicture,
+  onAddPreparedLetter,
+  onAddPreparedBoxes,
+}) {
+  const student = !canAdd;
+  const [openId, setOpenId] = useState(null);
+  const [previewCardId, setPreviewCardId] = useState(null);
+  const [preview, setPreview] = useState({ status: 'idle', src: null });
+  const [previewAttempt, setPreviewAttempt] = useState(0);
+  const [mode, setMode] = useState('magic');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState(null);
+  const [libraryNote, setLibraryNote] = useState(null);
+  const [placedNote, setPlacedNote] = useState(null);
+  const [localView, setLocalView] = useState(emptyPictureLibraryView);
+  const view = catalogView || localView;
+  const updateView = (patch) => onCatalogViewChange ? onCatalogViewChange(patch) : setLocalView((current) => cleanPictureLibraryView({ ...current, ...patch }));
+  const catalogQuery = searchQuery === undefined ? view.query : searchQuery;
+  const setCatalogQuery = (query) => updateView({ query, scrollTop: 0 });
+  const [pendingCards, setPendingCards] = useState(new Set());
+  const pendingCardIds = useRef(new Set());
+  const busyCount = useRef(0);
+  const busyRef = useRef(false);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  useEffect(() => {
+    onOpenChangeRef.current?.(openId);
+  }, [openId]);
+  const fileRef = useRef(null);
+  const uploadTrigger = useRef(null);
+  const [pdfFile, setPdfFile] = useState(null);
+  const pdfContextRef = useRef(pdfWriteContext);
+  pdfContextRef.current = pdfWriteContext;
+  const pdfPlaced = useRef(new Set());
+
+  const worksheet = material === 'worksheet';
+  const panelTitle = worksheet ? 'Worksheets' : 'Pictures';
+  const visiblePictures = student ? pictures.filter(picture => picture.material !== 'lesson-source') : pictures;
+  const scopedPictures = student && layout === 'drawer' && searchQuery === undefined ? visiblePictures : matchingMaterials(visiblePictures, material, recent ? '' : catalogQuery);
+  const catalogVisible = canAdd && showLibrary && !worksheet;
+  const catalogReady = libraryState.status === 'ready';
+  const catalogIds = useMemo(() => new Set(library.map((item) => item.id)), [library]);
+  // A library card appears once in the tutor's catalog, even after it enters the lesson.
+  const sessionPictures = catalogVisible ? scopedPictures.filter((item) => !item.library || (catalogReady && !catalogIds.has(item.library))) : scopedPictures;
+  const shown = visiblePictures; // Source sheets back board pieces; they are not student worksheets.
+
+  const previewCard = library.find((item) => item.id === previewCardId) || null;
+  const pic = preparedPicture || previewCard || shown.find((p) => p.id === openId) || null;
+  const sessionPic = preparedPicture ? pictures.find((item) => item.id === preparedPicture.id) || null : previewCard ? pictures.find((item) => item.library === previewCard.id) || null : pic;
+  const src = preparedPicture ? preparedPicture.src : previewCard ? preview.src : pic ? srcFor(pic.id) : null;
+  const cropMode = !student && Boolean(openPictureRequest?.pieceId && openPictureRequest.id === pic?.id);
+  useLayoutEffect(() => { onViewerChange?.(Boolean(pic)); }, [Boolean(pic), onViewerChange]);
+  useEffect(() => {
+    if (!previewCard) { setPreview({ status: 'idle', src: null }); return undefined; }
+    let live = true;
+    setPreview({ status: 'loading', src: null });
+    Promise.resolve().then(() => loadLibraryImage(previewCard.id)).then((image) => {
+      if (live) setPreview({ status: 'ready', src: image });
+    }).catch(() => { if (live) setPreview({ status: 'error', src: null }); });
+    return () => { live = false; };
+  }, [previewCard?.id, loadLibraryImage, previewAttempt]);
+  const uploads = pictures.filter((p) => !p.library).length; // library cards have their own limit
+  const working = (value) => {
+    busyCount.current = Math.max(0, busyCount.current + (value ? 1 : -1));
+    busyRef.current = busyCount.current > 0;
+    setBusy(busyRef.current);
+  };
+
+  const backToCatalog = () => { if (preparedPicture) { onClosePreparedPicture?.(); return; } setOpenId(null); setPreviewCardId(null); if (cropMode) onCancelCrop?.(); };
+  const viewCard = (item) => { if (onViewPicture) { onViewPicture({ id: item.id, library: true }); return; } setNote(null); setPlacedNote(null); setOpenId(null); setPreview({ status: 'loading', src: null }); setPreviewCardId(item.id); };
+  useEffect(() => {
+    if (!openPictureRequest?.id) return;
+    setNote(null);
+    if (openPictureRequest.library) { setOpenId(null); setPreviewCardId(openPictureRequest.id); }
+    else { setPreviewCardId(null); setOpenId(openPictureRequest.id); }
+  }, [openPictureRequest]);
+  const ensureSessionPicture = async (picture) => {
+    if (preparedPicture && picture.id === preparedPicture.id) {
+      const result = await onAddPreparedSource?.(preparedPicture);
+      if (result?.error || !result?.id) throw new Error(result?.error || 'This lesson material could not be added. Please try again.');
+      return { ...picture, ...result };
+    }
+    if (!library.some((item) => item.id === picture.id)) return picture;
+    const existing = pictures.find((item) => item.library === picture.id);
+    if (existing) return existing;
+    const result = await onAddFromLibrary(picture);
+    if (result?.error || !result?.id) throw new Error(result?.error || 'That card could not be added. Please try again.');
+    return { ...picture, ...result, library: picture.id };
+  };
+
+  const placePicture = (picture, title = 'Picture', { crop, keepOpen = false } = {}) => {
+    const centre = stageApi?.current?.centre?.();
+    const bounds = stageApi?.current?.bounds?.();
+    const placement = picturePlacement(picture, centre, { bounds, crop });
+    if (!placement || !onPlace) return false;
+    const pieceId = onPlace({ ...placement, automatic: true, centre, bounds });
+    const status = stageApi?.current?.placementStatus?.();
+    if (!pieceId) {
+      setNote(status?.error || 'This picture could not be added to the board. Please try again.');
+      return false;
+    }
+    stageApi?.current?.selectPiece?.(pieceId);
+    stageApi?.current?.reportPlacement?.(status);
+    setPlacedNote({ id: picture.id, text: `${title} added to the board. Drag to move it; drag the corner or use Size to resize.` });
+    backToCatalog();
+    onPlaced?.({ keepOpen, id: picture.id });
+    return true;
+  };
+
+  const addFile = async (file) => {
+    if (!file || !canAdd || !onAddFile || busyRef.current) return;
+    if (!uploadsReady) { setNote('Reconnect to your lesson before uploading.'); return; }
+    if (worksheet && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''))) {
+      if (!onAddPreparedPicture || pdfWriteContext === null) { setNote('Reconnect to your lesson before importing a PDF.'); return; }
+      pdfPlaced.current.clear();
+      setPdfFile(file);
+      return;
+    }
+    working(true);
+    setNote(null);
+    setPlacedNote(null);
+    try {
+      const result = await onAddFile(file, { ...(worksheet ? { material: 'worksheet' } : {}), title: file.name || (worksheet ? 'Worksheet image' : 'Uploaded picture') });
+      if (result?.error) setNote(result.error);
+      else if (result?.id) {
+        const picture = { ...pictures.find((p) => p.id === result.id), ...result };
+        if (!placePicture(picture, picture.title, { keepOpen: view.keepOpen })) {
+          setOpenId(result.id);
+          setNote('Picture uploaded. Add it to the board below, or choose a part.');
+        }
+      }
+    } catch {
+      setNote('The picture couldn’t be uploaded. Please try again.');
+    } finally {
+      working(false);
+    }
+  };
+
+  // Adding a face is a mutation; viewing the complete card remains read-only.
+  const addCard = async (item, options = {}) => {
+    if (!canAdd || !onAddFromLibrary || pendingCardIds.current.has(item.id)) return;
+    pendingCardIds.current.add(item.id);
+    setPendingCards(new Set(pendingCardIds.current));
+    working(true);
+    setNote(null);
+    setPlacedNote(null);
+    try {
+      const picture = await ensureSessionPicture(item);
+      placePicture(picture, item.title || 'Picture', { crop: libraryFaceCrop(item) || defaultPictureCrop(item), ...options });
+    } catch (error) {
+      setNote(error.message || 'That picture couldn’t be added. Please try again.');
+    } finally {
+      pendingCardIds.current.delete(item.id);
+      setPendingCards(new Set(pendingCardIds.current));
+      working(false);
+    }
+  };
+
+  // Pasting an image anywhere on the page adds it (tutor only).
+  useEffect(() => {
+    if (!canAdd || !uploadsReady || browseOnly || pdfFile || pic) return undefined;
+    const onPaste = (event) => {
+      const file = [...(event.clipboardData?.files || [])].find((f) => f.type.startsWith('image/'));
+      if (!file) return;
+      event.preventDefault();
+      onShow?.();
+      addFile(file);
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
+
+  const activity = { busy, busyRef, working };
+  if (pic) return <PictureEditor
+    source={{ pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode }}
+    sharing={{ guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw }}
+    placement={{ stageApi, onAddPreparedBoxes, onAddPreparedLetter, onCropPiece, onPlace, onPlaced, ensureSessionPicture }}
+    activity={activity}
+    {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog }}
+  />;
+
+  if (recent) {
+    const order = id => recent.includes(id) ? recent.indexOf(id) : recent.length;
+    const items = [...scopedPictures].reverse().sort((a, b) => order(a.id) - order(b.id)).slice(0, 8);
+    return <>
+      {note && <p role="status" className="mb-2 text-sm text-amber-800">{note}</p>}
+      {placedNote && <p role="status" className="sr-only">{placedNote.text}</p>}
+      {items.length ? <ul aria-label={`Recent ${panelTitle.toLowerCase()}`} className="grid grid-cols-[repeat(auto-fill,minmax(min(6rem,100%),1fr))] gap-2">
+        {items.map(item => {
+          const crop = libraryFaceCrop(item);
+          const name = item.title || (worksheet ? 'Worksheet' : 'Picture');
+          return <li key={item.id} className={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-white ${guidePic === item.id ? 'border-sky-500' : 'border-slate-200'}`}>
+            <button type="button" aria-label={`Choose a part of ${name}`} title={name} onClick={() => onViewPicture({ id: item.id })}
+              className="hover:bg-slate-50 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
+              <img src={srcFor(item.id)} alt="" loading="lazy" className="aspect-square w-full object-contain p-1" />
+              <span className="block truncate px-2 pb-2 text-left text-xs font-bold text-slate-800">{name}</span>
+            </button>
+            <button type="button" aria-label={crop ? `Add face from ${name}` : `Add ${name} to board`}
+              onClick={() => { setNote(null); placePicture(item, name, { crop }); }}
+              className="flex min-h-11 items-center justify-center gap-1 border-t border-violet-100 bg-violet-50 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
+              <Plus size={14} aria-hidden="true" />{crop ? 'Add face' : 'Add'}
+            </button>
+            {guidePic === item.id && <button type="button" onClick={() => onGuide(null)} className="min-h-11 bg-sky-50 text-xs font-bold text-sky-800">Stop showing</button>}
+          </li>;
+        })}
+      </ul> : <p className="text-sm leading-relaxed text-slate-600">{panelTitle} you add to this page will appear here.</p>}
+    </>;
+  }
+
+  return (
+    <section aria-label={panelTitle} data-library-view='catalog' aria-busy={busy || (catalogVisible && libraryState.status === 'loading')} className={embedded ? 'flex flex-col gap-3' : card}>
+      {pdfFile && worksheet && canAdd && !browseOnly && <PdfWorksheetImport popupVideo={popupVideo} file={pdfFile} uploadCount={uploads} writeContext={pdfWriteContext} returnFocusRef={uploadTrigger} onClose={() => setPdfFile(null)} onImportPage={async (prepared, options) => {
+        const result = await onAddPreparedPicture(prepared, options);
+        if (result?.id && !result.error && !options.signal.aborted && options.writeContext === pdfContextRef.current && !pdfPlaced.current.has(result.id)) {
+          const placed = placePicture(result, result.title || options.title, { keepOpen: true });
+          if (placed) pdfPlaced.current.add(result.id);
+          return { ...result, placementFailed: !placed };
+        }
+        return result;
+      }} />}
+
+      {canAdd && !browseOnly && <>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {worksheet && <input type="search" aria-label="Search worksheets" placeholder="Search worksheets" autoComplete="off"
+            value={catalogQuery} onChange={event => setCatalogQuery(event.target.value)}
+            className="min-h-11 min-w-0 flex-1 basis-44 rounded-xl border border-slate-300 px-3 text-sm focus-visible:outline-violet-600" />}
+          <button ref={uploadTrigger} type="button" aria-label={worksheet ? 'Upload worksheet' : 'Upload picture'} disabled={busy || !uploadsReady || uploads >= MAX_PICTURES}
+            onClick={() => fileRef.current?.click()} className={primary}>
+            <Plus size={16} aria-hidden="true" />
+            {busy ? 'Adding…' : <span>Upload<span className="max-[399px]:sr-only">{worksheet ? ' worksheet' : ' picture'}</span></span>}
+          </button>
+          <input ref={fileRef} type="file" accept={worksheet ? 'application/pdf,.pdf,image/*' : 'image/*'} className="hidden"
+            onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              addFile(file);
+            }} />
+          {uploads > 0 && <span className="text-xs font-semibold text-slate-600">{uploads}/{MAX_PICTURES}<span className="max-sm:sr-only"> uploads</span></span>}
+          <label className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+            <input type="checkbox" checked={view.keepOpen} onChange={event => updateView({ keepOpen: event.target.checked })} className="h-4 w-4 accent-violet-600" />
+            <span>Keep<span className="max-sm:sr-only"> library</span> open</span>
+          </label>
+        </div>
+        <p className="text-xs leading-relaxed text-slate-600">{worksheet ? 'Add PDF pages or an image to the board for this session.' : 'Upload or paste to add to the board for this session.'}</p>
+        {!uploadsReady && <p role="status" className="text-xs font-semibold text-slate-600">Reconnect to your lesson to upload {worksheet ? 'worksheets' : 'pictures'}.</p>}
+      </>}
+      {placedNote && !catalogVisible && (
+        <div role='status' className='rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900'>
+          <p className='flex items-start gap-2'><Check className='mt-0.5 h-4 w-4 shrink-0' aria-hidden='true' />{placedNote.text}</p>
+          <button type='button' onClick={() => onViewPicture ? onViewPicture({ id: placedNote.id }) : setOpenId(placedNote.id)} className='mt-1 min-h-10 rounded-lg px-2 text-xs font-bold underline underline-offset-2 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700'>
+            Choose a part of this picture
+          </button>
+        </div>
+      )}
+      {note && (
+        <p data-editor-control role='status' className='text-xs font-semibold text-amber-700'>
+          {note}
+        </p>
+      )}
+      {catalogVisible && <LibraryCatalog
+        {...{ library, libraryState, catalogReady, loadLibraryImage, onRetryLibrary, viewCard,
+          pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll,
+          searchQuery, catalogQuery, setCatalogQuery, view, updateView,
+          activity, libraryNote, setLibraryNote }}
+      />}
+      {notice && (
+        <div
+          role='status'
+          className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3 py-2 text-sm font-semibold ${
+            notice.tone === 'sky' ? 'bg-sky-50 text-sky-800' : 'bg-violet-50 text-violet-800'
+          }`}
+        >
+          <span className={`h-2 w-2 shrink-0 rounded-full ${notice.tone === 'sky' ? 'bg-sky-500' : 'bg-violet-500'}`} aria-hidden='true' />
+          {/* The text keeps room to read; in a narrow column the button wraps onto its own line. */}
+          <span className='min-w-0 flex-1 basis-40'>{notice.text}</span>
+          {notice.action && (
+            <button type='button' onClick={notice.action.onClick} className='shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold shadow-sm ring-1 ring-current/20 hover:bg-slate-50'>
+              {notice.action.label}
+            </button>
+          )}
+        </div>
+      )}
+      {!student && sessionPictures.length > 0 && (
+        <h3 className='mt-1 text-xs font-bold uppercase tracking-wide text-slate-500'>{catalogVisible ? 'Your session uploads' : 'In this session'} · {sessionPictures.length}</h3>
+      )}
+      {student && layout === 'side' && onBrowse && shown.length > 0 && (
+        <button type='button' onClick={onBrowse} className={secondary}>
+          <LayoutGrid className='h-4 w-4' aria-hidden='true' />
+          Open picture library
+        </button>
+      )}
+      {sessionPictures.length === 0 ? (catalogVisible ? null : (
+        <p className='text-sm text-slate-500'>
+          {catalogQuery ? 'No materials match your search.' : worksheet ? (student ? 'Your tutor hasn’t added any worksheets yet.' : 'Choose a page to add the whole worksheet or select a part with Magic Select.') : student ? 'Your tutor hasn’t added any pictures yet.' : 'Pick a library picture or upload your own. It appears on the board, ready to move and resize.'}
+        </p>
+      )) : (
+        <ul aria-label='Session pictures' className={layout === 'drawer' ? 'grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3' : embedded ? 'flex flex-col gap-2' : '-mx-1 flex max-h-[45vh] flex-col gap-2 overflow-y-auto px-1'}>
+          {sessionPictures.map((p, i) => (
+            <li
+              key={p.id}
+              // shrink-0: in the scrolling column a card keeps its height; without it, many pictures squash flat.
+              className={`relative flex shrink-0 flex-col overflow-hidden rounded-xl border-2 bg-white hover:border-violet-400 ${
+                p.id === guidePic
+                  ? 'border-sky-400'
+                  : p.id === peerPic
+                    ? 'border-violet-400 ring-4 ring-violet-300'
+                    : 'border-slate-200'
+              }`}
+            >
+              {p.id === guidePic && (
+                // Only the outline pulses: the picture itself stays solid.
+                <span aria-hidden='true' className='pointer-events-none absolute inset-0 z-10 rounded-[10px] ring-4 ring-inset ring-sky-300 motion-safe:animate-pulse' />
+              )}
+              {((student && p.id === guidePic) || (!student && p.id === peerPic)) && (
+                <span
+                  className={`pointer-events-none absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-xs font-bold text-white shadow ${
+                    student ? 'bg-sky-500' : 'bg-violet-600'
+                  }`}
+                >
+                  {student ? 'Your tutor picked this' : 'Student is here'}
+                </span>
+              )}
+              <button
+                type='button'
+                aria-label={student ? `Open ${p.title || `picture ${i + 1}`}` : `Choose a part of ${p.title || `picture ${i + 1}`}`}
+                onClick={() => {
+                  if (onViewPicture) { onViewPicture({ id: p.id }); return; }
+                  setNote(null);
+                  setOpenId(p.id);
+                }}
+                className='block w-full'
+              >
+                <img
+                  src={srcFor(p.id)}
+                  alt=''
+                  draggable={false}
+                  loading='lazy'
+                  decoding='async'
+                  className={layout === 'drawer' ? 'block aspect-square h-auto w-full object-contain' : 'mx-auto block max-h-40 w-auto'}
+                />
+                {(layout === 'drawer' || embedded) && p.title && (
+                  <span className='block truncate border-t border-slate-100 px-2 py-1.5 text-left text-sm font-bold text-slate-800'>{p.title}</span>
+                )}
+              </button>
+              {!student && (
+                <button
+                  type='button'
+                  aria-label={`Add ${p.title || `picture ${i + 1}`} to board`}
+                  onClick={() => {
+                    setNote(null);
+                    placePicture(p, p.title || `Picture ${i + 1}`, { keepOpen: view.keepOpen });
+                  }}
+                  className='flex min-h-11 items-center justify-center gap-2 border-t border-violet-100 bg-violet-50 px-3 py-2 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'
+                >
+                  <Plus className='h-4 w-4' aria-hidden='true' />
+                  Add to board
+                </button>
+              )}
+              {onGuide && (
+                <button
+                  type='button'
+                  aria-pressed={p.id === guidePic}
+                  title={p.id === guidePic ? 'On your student’s screen now: click to stop' : 'Put this picture on your student’s screen'}
+                  onClick={() => onGuide(p.id === guidePic ? null : p.id)}
+                  className={`flex min-h-11 items-center justify-center gap-1.5 border-t px-2 py-2 text-sm font-bold ${
+                    p.id === guidePic ? 'border-sky-500 bg-sky-500 text-white hover:bg-sky-600' : 'border-slate-100 text-sky-700 hover:bg-sky-50'
+                  }`}
+                >
+                  <Eye className='h-4 w-4' aria-hidden='true' />
+                  {p.id === guidePic ? 'Showing · Stop' : 'Show student'}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

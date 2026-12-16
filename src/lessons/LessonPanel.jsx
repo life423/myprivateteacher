@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, Check, EyeOff, Flag } from 'lucide-react';
 import { Link, useNavigationGuard } from '../router.jsx';
 import LessonMaterials from './LessonMaterials.jsx';
-import TeachingMarks from '../whiteboard/TeachingMarks.jsx';
+import TeachingMarks from '../whiteboard/materials/TeachingMarks.jsx';
 
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40';
 const names = { review: 'Review', build: 'Build words', dictation: 'Dictation', read: 'Read' };

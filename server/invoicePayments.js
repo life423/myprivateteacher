@@ -6,7 +6,7 @@ import { stripeMode } from './accounts.js';
 import { isInvoiceId } from '../shared/invoices.js';
 import { scheduleInstant } from '../shared/scheduling.js';
 
-export const INVOICE_FEE_BPS = 500;
+const INVOICE_FEE_BPS = 500;
 export const invoiceFeeCents = amount => {
   if (!Number.isSafeInteger(amount) || amount < 0 || amount > 100000000) throw new Error('Invalid payment amount.');
   return Math.floor((amount * INVOICE_FEE_BPS + 5000) / 10000);

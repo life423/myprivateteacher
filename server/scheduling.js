@@ -3,7 +3,7 @@ import { DATABASE } from './library.js';
 import { isLessonId } from '../shared/lessons.js';
 import { MAX_APPOINTMENTS, MAX_OCCURRENCE_CHANGES, belongsToAppointment, cleanAppointment, cleanScheduleRange, expandAppointments, isScheduleDate, makeOccurrence, parseOccurrenceId, scheduleInstant, scheduleTimeZone } from '../shared/scheduling.js';
 
-export const SCHEDULE = 'scheduledLessons';
+const SCHEDULE = 'scheduledLessons';
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const view = doc => ({ id: doc._id, studentName: doc.studentName, localDate: doc.localDate, localTime: doc.localTime, timeZone: doc.timeZone, durationMinutes: doc.durationMinutes, repeat: doc.repeat, untilDate: doc.untilDate, lessonId: doc.lessonId, revision: doc.revision, exceptions: structuredClone(doc.exceptions || []), createdAt: +doc.createdAt, updatedAt: +doc.updatedAt, cancelled: doc.cancelled });
 

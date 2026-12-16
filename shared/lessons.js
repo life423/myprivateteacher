@@ -4,7 +4,7 @@ import { TEACHING_MARKS, getTeachingMark } from './teachingMarks.js';
 export const MAX_LESSON_ACTIVITIES = 24;
 export const MAX_LESSON_ASSETS = 8;
 export const MAX_LESSONS = 100;
-export const LESSON_TYPES = ['review', 'build', 'dictation', 'read'];
+const LESSON_TYPES = ['review', 'build', 'dictation', 'read'];
 export const isLessonId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const invalid = message => { throw Object.assign(new Error(message), { status: 400 }); };
 function text(value, limit, label) {

@@ -46,7 +46,7 @@ export const FRONT_PHOTOS = {
 export const FRONT_PHOTO_STAND_INS = {};
 
 // How each sound is written on a card. Two sounds share the spelling th, so they say which.
-export const SOUND_LABELS = { th: '/th/ as in think', dh: '/th/ as in this', j: '/j/ as in jump', y: '/y/ as in yes', a: '/a/ as in cat', o: '/o/ as in hot', oh: '/oh/ as in go' };
+const SOUND_LABELS = { th: '/th/ as in think', dh: '/th/ as in this', j: '/j/ as in jump', y: '/y/ as in yes', a: '/a/ as in cat', o: '/o/ as in hot', oh: '/oh/ as in go' };
 export const soundLabel = (sound) => SOUND_LABELS[sound] || `/${sound}/`;
 
 // The line at the bottom of a card: Makes the /f/ and /v/ sounds.

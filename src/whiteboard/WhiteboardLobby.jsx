@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { navigate } from '../router.jsx';
-import { isRoomCode } from './stage.js';
+import { isRoomCode } from '../../shared/whiteboard.js';
 import { TopBar } from './ui.jsx';
 
 const digitsOnly = (value) =>

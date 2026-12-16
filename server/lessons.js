@@ -5,7 +5,7 @@ import { connectLessonAssets } from './lessonAssets.js';
 import { MAX_LESSONS, MAX_LESSON_ASSETS, cleanLessonInput, isLessonId } from '../shared/lessons.js';
 import { MAX_PICTURE_BYTES, MAX_PICTURE_SIDE } from '../shared/pieces.js';
 
-export const LESSONS = 'lessons';
+const LESSONS = 'lessons';
 export const lessonTemplateCopyId = (owner, templateId) => createHash('sha256').update(`${templateId}\0${owner}`).digest('hex');
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const assetView = ({ id, w, h, type, bytes }) => ({ id, w, h, type, bytes });
@@ -16,7 +16,7 @@ const lessonView = doc => ({ id: doc._id, title: doc.title, revision: doc.revisi
 const familyTemplateId = template => template.schemaVersion === 2 && template.id === 'starter-short-a-amstp-v2' && template.familyId === 'short-a-amstp' && template.edition === 2 && template.supersedes === 'starter-short-a-amstp-v1' ? template.supersedes : template.id;
 const originalContent = value => {
   const clean = cleanLessonInput(value);
-  return { title: clean.title, activities: clean.activities.map(({ reviewNextTime, reviewNote, ...activity }) => activity) };
+  return { title: clean.title, activities: clean.activities.map(({ reviewNextTime: _reviewNextTime, reviewNote: _reviewNote, ...activity }) => activity) };
 };
 const untouchedOriginal = (doc, original) => {
   if (!original || doc.sourceTemplate?.id !== original.id || doc.sourceTemplate.sourceHash !== original.sourceHash || JSON.stringify(originalContent(doc)) !== JSON.stringify(originalContent(original)) || doc.assets.length !== original.assets.length) return false;

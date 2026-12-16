@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useWhiteboard } from './useWhiteboard.js';
 import { MAX_PIECES, pieceSize } from '../../shared/pieces.js';
 import { getTeachingMark } from '../../shared/teachingMarks.js';
-import { rectangleIntersection } from './pictureGeometry.js';
+import { rectangleIntersection } from './objects/pictureGeometry.js';
 
 // Run the production hook with retained state/refs and explicit effect replay, as in
 // StrictMode/Fast Refresh. Transport and frame clocks remain controlled by the tests.

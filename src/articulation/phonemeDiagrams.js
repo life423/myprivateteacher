@@ -7,7 +7,7 @@ const clone = (key, patch = {}) => ({ ...existing[key], ...patch });
 // Schematic vowel surfaces vary independently from the shared lips, teeth,
 // palate and jaw. Front is left; the throat is right. They model relative
 // tongue height/backness, rather than claiming a photographed speaker's MRI.
-function vowelPose(id, title, { jaw, front, frontY, backY, round = false, relaxed = false }) {
+function vowelPose(id, title, { jaw, frontY, backY, round = false, relaxed = false }) {
   const base = existing[round ? 'vowel-rounded-back' : relaxed ? 'vowel-open' : 'vowel-front'];
   const tongue = `M 182 ${frontY + 30} C 196 ${frontY + 12} 218 ${frontY} 246 ${frontY} C 288 ${(frontY + backY) / 2} 334 ${backY} 366 ${backY + 24} C 384 ${backY + 42} 396 ${backY + 60} 402 252 L 410 310 L 190 310 C 182 260 174 ${frontY + 48} 182 ${frontY + 30} Z`;
   const tongueHighlight = `M 212 ${frontY + 16} C 246 ${frontY + 2} 294 ${backY + 8} 338 ${backY + 14}`;
@@ -15,16 +15,16 @@ function vowelPose(id, title, { jaw, front, frontY, backY, round = false, relaxe
 }
 
 const newVowels = [
-  vowelPose('vowel-open', 'Low back unrounded vowel', { jaw: 8, front: false, frontY: 218, backY: 195, relaxed: true }),
-  vowelPose('vowel-low-central', 'Low central unrounded vowel', { jaw: 8, front: true, frontY: 208, backY: 208, relaxed: true }),
-  vowelPose('vowel-near-high-front', 'Near-high front vowel', { jaw: 3, front: true, frontY: 139, backY: 166 }),
-  vowelPose('vowel-close-mid-front', 'Close-mid front vowel', { jaw: 4, front: true, frontY: 151, backY: 174 }),
-  vowelPose('vowel-mid-front', 'Open-mid front vowel', { jaw: 5, front: true, frontY: 171, backY: 185 }),
-  vowelPose('vowel-low-front', 'Near-low front vowel', { jaw: 7, front: true, frontY: 194, backY: 206 }),
-  vowelPose('vowel-mid-central', 'Central vowel', { jaw: 4, front: true, frontY: 179, backY: 181, relaxed: true }),
-  vowelPose('vowel-open-mid-back', 'Open-mid back rounded vowel', { jaw: 6, front: false, frontY: 199, backY: 163, round: true }),
-  vowelPose('vowel-mid-back', 'Close-mid back rounded vowel', { jaw: 4, front: false, frontY: 187, backY: 145, round: true }),
-  vowelPose('vowel-near-high-back', 'Near-high back rounded vowel', { jaw: 3, front: false, frontY: 178, backY: 136, round: true }),
+  vowelPose('vowel-open', 'Low back unrounded vowel', { jaw: 8, frontY: 218, backY: 195, relaxed: true }),
+  vowelPose('vowel-low-central', 'Low central unrounded vowel', { jaw: 8, frontY: 208, backY: 208, relaxed: true }),
+  vowelPose('vowel-near-high-front', 'Near-high front vowel', { jaw: 3, frontY: 139, backY: 166 }),
+  vowelPose('vowel-close-mid-front', 'Close-mid front vowel', { jaw: 4, frontY: 151, backY: 174 }),
+  vowelPose('vowel-mid-front', 'Open-mid front vowel', { jaw: 5, frontY: 171, backY: 185 }),
+  vowelPose('vowel-low-front', 'Near-low front vowel', { jaw: 7, frontY: 194, backY: 206 }),
+  vowelPose('vowel-mid-central', 'Central vowel', { jaw: 4, frontY: 179, backY: 181, relaxed: true }),
+  vowelPose('vowel-open-mid-back', 'Open-mid back rounded vowel', { jaw: 6, frontY: 199, backY: 163, round: true }),
+  vowelPose('vowel-mid-back', 'Close-mid back rounded vowel', { jaw: 4, frontY: 187, backY: 145, round: true }),
+  vowelPose('vowel-near-high-back', 'Near-high back rounded vowel', { jaw: 3, frontY: 178, backY: 136, round: true }),
 ];
 
 const nasalAir = [curvedArrow([376, 150], [398, 98], [366, 67]), curvedArrow([366, 67], [258, 42], [132, 43]), arrow([132, 43], [92, 43])];

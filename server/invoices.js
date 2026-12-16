@@ -3,7 +3,7 @@ import { DATABASE } from './library.js';
 import { cleanInvoiceInput, cleanRecordedPayment, invoicePaidCents, invoiceBalanceCents, invoiceStatus, invoiceToday, isInvoiceId, MAX_INVOICES } from '../shared/invoices.js';
 import { parseOccurrenceId } from '../shared/scheduling.js';
 
-export const INVOICES = 'teacherInvoices';
+const INVOICES = 'teacherInvoices';
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const ms = value => value instanceof Date ? value.getTime() : value;
 const view = doc => {

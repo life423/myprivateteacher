@@ -1,4 +1,4 @@
-export class ScheduleError extends Error {
+class ScheduleError extends Error {
   constructor(message, status = 0) { super(message); this.name = 'ScheduleError'; this.status = status; }
 }
 async function request(path, options = {}) {
@@ -16,4 +16,3 @@ export const createAppointment = async (input, options) => (await request('', js
 export const saveAppointment = async (id, input, options) => (await request(`/${encodeURIComponent(id)}`, json('PUT', input, options))).appointment;
 export const changeOccurrence = async (id, date, input, options) => (await request(`/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(date)}`, json('PATCH', input, options))).appointment;
 export const cancelAppointment = async (id, revision, options) => (await request(`/${encodeURIComponent(id)}`, json('DELETE', { revision }, options))).appointment;
-export const getScheduledOccurrence = async (id, options) => (await request(`/occurrences/${encodeURIComponent(id)}`, options)).occurrence;

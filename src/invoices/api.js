@@ -1,4 +1,4 @@
-export class InvoiceError extends Error {
+class InvoiceError extends Error {
   constructor(message, status = 0) { super(message); this.name = 'InvoiceError'; this.status = status; }
 }
 async function request(path, { signal, ...options } = {}) {

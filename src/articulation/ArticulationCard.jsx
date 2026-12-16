@@ -9,7 +9,7 @@ import { BANNER, CARD, COLUMN, DIAGRAM, FONT, INSTRUCTION, MOUTH_REGION, PALETTE
 const DIAGRAMS = import.meta.glob('../assets/articulation/*.svg', { eager: true, query: '?url', import: 'default' });
 const PHOTOS = import.meta.glob('../assets/articulation/photos/*.{jpg,jpeg,png,webp}', { eager: true, query: '?url', import: 'default' });
 
-export const diagramFor = (id) => DIAGRAMS[`../assets/articulation/${id}.svg`] || null;
+const diagramFor = (id) => DIAGRAMS[`../assets/articulation/${id}.svg`] || null;
 // The photo file for a photo key: src/assets/articulation/photos/<key>.webp (or .jpg, .png).
 function fileFor(key) {
   const path = key && Object.keys(PHOTOS).find((file) => file.split('/').pop().split('.')[0] === key);

@@ -1,7 +1,7 @@
 import { forwardRef, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, Users, X } from 'lucide-react';
 import { navigate } from '../router.jsx';
-import { isRoomCode } from '../whiteboard/stage.js';
+import { isRoomCode } from '../../shared/whiteboard.js';
 
 // Students enter the tutor's code here without an account or a second join page.
 // One real input supports pasting, a phone's numeric keyboard and screen readers.

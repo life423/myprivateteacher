@@ -3,9 +3,9 @@
 // 1600 x 1000 stage coordinates.
 
 export const MAX_TILES = 60;
-export const MAX_TILE_LETTERS = 4;
+const MAX_TILE_LETTERS = 4;
 export const TILE_HEIGHT = 112;
-export const TILE_GAP = 16;
+const TILE_GAP = 16;
 export const BOX_COUNTS = [0, 2, 3, 4, 5]; // 0 means the boxes are off
 
 // Tiles can sit anywhere on the working area: the board, plus the strip's space.

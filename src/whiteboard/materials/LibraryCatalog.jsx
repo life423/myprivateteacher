@@ -1,0 +1,186 @@
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Gift, Plus, X } from 'lucide-react';
+import { catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, libraryFaceCrop } from './libraryCatalog.js';
+
+// Catalog previews remain private and do not consume session-picture slots.
+function LibraryPhoto({ card, loadImage, onOpen, disabled }) {
+  const button = useRef(null);
+  const [state, setState] = useState({ src: null, error: false, loading: false });
+  const active = useRef(true);
+  const load = () => {
+    if (state.loading) return;
+    setState({ src: null, error: false, loading: true });
+    Promise.resolve().then(() => loadImage(card.id)).then((src) => {
+      if (active.current) setState({ src, error: false, loading: false });
+    }).catch(() => {
+      if (active.current) setState({ src: null, error: true, loading: false });
+    });
+  };
+  useEffect(() => {
+    active.current = true;
+    setState({ src: null, error: false, loading: false });
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) { observer.disconnect(); load(); }
+    }, { rootMargin: '240px' });
+    observer.observe(button.current);
+    return () => { active.current = false; observer.disconnect(); };
+  }, [card.id, loadImage]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <button ref={button} type='button' onClick={() => state.error ? load() : onOpen()} disabled={disabled || (!state.src && !state.error)}
+      aria-label={state.error ? `Retry picture for ${card.title}` : `Preview ${card.title}`}
+      className='relative block aspect-square min-h-11 w-full bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'>
+      {state.src ? <img src={state.src} alt={card.title} width={card.w} height={card.h} loading='lazy' decoding='async' draggable={false} className='block h-full w-full object-contain' /> : (
+        <span className='absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-slate-500'>
+          {state.error ? 'Picture unavailable. Tap to retry.' : <span role='status'>Loading picture…</span>}
+        </span>
+      )}
+    </button>
+  );
+}
+
+export function LibraryCatalog({
+  library, libraryState, catalogReady, loadLibraryImage, onRetryLibrary, viewCard,
+  pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll,
+  searchQuery, catalogQuery, setCatalogQuery, view, updateView,
+  activity, libraryNote, setLibraryNote,
+}) {
+  const { busy, busyRef, working } = activity;
+  const catalogCollection = view.collection;
+
+  const setCatalogCollection = (collection) => updateView({ collection, scrollTop: 0 });
+
+  const faceGesture = useRef(null);
+  const catalogSearch = useRef(null);
+  const filtersTrigger = useRef(null);
+  const filtersId = useId();
+  const filtersOpen = view.filtersOpen === true;
+  const collections = useMemo(() => catalogCollections(library), [library]);
+  const activeCollection = collections.includes(catalogCollection) ? catalogCollection : '';
+  const filteredLibrary = useMemo(() => filterLibraryCards(library, { collection: activeCollection, query: catalogQuery }), [library, activeCollection, catalogQuery]);
+  const filtersActive = Boolean(catalogQuery.trim() || activeCollection);
+  const toggleFilters = () => {
+    updateView({ filtersOpen: !filtersOpen });
+    if (filtersOpen) filtersTrigger.current?.focus({ preventScroll: true });
+  };
+  const clearFilters = () => {
+    updateView({ query: '', collection: '', scrollTop: 0 });
+    setLibraryNote(null);
+    catalogSearch.current?.focus({ preventScroll: true });
+  };
+
+  const inSession = (card) => pictures.some((p) => p.library === card.id);
+
+  // Share the catalog selection, so a search or collection filter also limits bulk sharing.
+  const giveAll = async () => {
+    if (!onGiveAll || busyRef.current || !filteredLibrary.length) return;
+    working(true);
+    setLibraryNote(null);
+    try {
+      const result = await onGiveAll(filteredLibrary);
+      setLibraryNote(result?.error || (result?.added ? `${result.added} card${result.added === 1 ? '' : 's'} added. Your student can open them from Pictures.` : 'These cards are already in this session.'));
+    } catch {
+      setLibraryNote('The library couldn’t be shared. Please try again.');
+    } finally {
+      working(false);
+    }
+  };
+
+  // macOS Control-click may dispatch contextmenu as well as click. Each pointer
+  // gesture activates the action once; a new press can add another face normally.
+  const facePointerDown = (event) => { faceGesture.current = { element: event.currentTarget, handled: false }; };
+  const activateFace = (item, event) => {
+    if (event.type === 'contextmenu') {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+    }
+    const gesture = faceGesture.current;
+    if ((event.detail !== 0 || event.type === 'contextmenu') && gesture?.element === event.currentTarget) {
+      if (gesture.handled) return;
+      gesture.handled = true;
+    }
+    addCard(item, { keepOpen: keepPictureLibraryOpen(event, view.keepOpen) });
+  };
+
+  return (
+    <section aria-label='Picture library catalog' className='flex flex-col gap-1.5'>
+      {placedNote && <p role='status' className='sr-only'>{placedNote.text}</p>}
+      {libraryState.status === 'waiting' && <p role='status' className='rounded-xl bg-slate-100 px-3 py-3 text-sm text-slate-700'>Reconnecting to your lesson. The picture library will load automatically.</p>}
+      {libraryState.status === 'loading' && <p role='status' className='rounded-xl bg-violet-50 px-3 py-3 text-sm font-semibold text-violet-800'>Loading picture library…</p>}
+      {libraryState.status === 'error' && (
+        <div role='alert' className='rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-900'>
+          <p>{libraryState.message || 'The picture library could not be loaded. Please try again.'}</p>
+          <button type='button' onClick={onRetryLibrary} className='mt-2 inline-flex min-h-11 items-center rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-bold hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700'>Retry picture library</button>
+        </div>
+      )}
+      {searchQuery === undefined && <div data-catalog-filters className='min-w-0'>
+        <div className='flex min-h-11 flex-wrap items-center gap-1.5'>
+          <input ref={catalogSearch} type='search' aria-label='Search picture library'
+            placeholder='Search pictures' value={catalogQuery}
+            onChange={(event) => { setCatalogQuery(event.target.value); setLibraryNote(null); }}
+            autoComplete='off' spellCheck={false}
+            className='min-h-11 min-w-0 flex-1 rounded-xl border border-slate-300 px-3 text-sm text-slate-800 focus-visible:outline-violet-500' />
+          <button ref={filtersTrigger} type='button' onClick={toggleFilters} aria-expanded={filtersOpen} aria-controls={filtersId}
+            className={`inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded-lg border px-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${filtersActive ? 'border-violet-200 bg-violet-50 text-violet-800' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+            <span className='truncate'>{activeCollection ? collectionLabel(activeCollection) : 'Filter & share'}</span>
+            <ChevronDown className={`h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 ${filtersOpen ? 'rotate-180' : ''}`} aria-hidden='true' />
+          </button>
+          {catalogReady && <p role='status' aria-label={`${filteredLibrary.length} of ${library.length} cards`} className='ml-auto shrink-0 text-xs text-slate-600 max-sm:sr-only'>{filtersActive ? `${filteredLibrary.length}/${library.length}` : library.length} cards</p>}
+          {filtersActive && <button type='button' onClick={clearFilters} aria-label='Clear filters' title='Clear filters' className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'><X className='h-4 w-4' aria-hidden='true' /></button>}
+        </div>
+        <div id={filtersId} aria-hidden={!filtersOpen} inert={filtersOpen ? undefined : ''} className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${filtersOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+          <div className='min-h-0 overflow-hidden'>
+            <div role='group' aria-label='Picture library filters' className='mt-2 grid min-w-0 gap-2'>
+            <label className='flex min-w-0 flex-col gap-1'>
+              <span className='text-xs font-semibold text-slate-600'>Collection</span>
+              <select
+                aria-label='Card collection'
+                value={activeCollection}
+                onChange={(event) => { setCatalogCollection(event.target.value); setLibraryNote(null); }}
+                className='min-h-11 min-w-0 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'
+              >
+                <option value=''>All collections</option>
+                {collections.map((name) => <option key={name} value={name}>{collectionLabel(name)}</option>)}
+              </select>
+            </label>
+            {onGiveAll && (
+              <button
+                type='button'
+                disabled={busy || !catalogReady || !filteredLibrary.length || filteredLibrary.every(inSession)}
+                onClick={giveAll}
+                className='inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'
+              >
+                <Gift className='h-3.5 w-3.5' aria-hidden='true' />
+                {busy ? 'Adding…' : `Give all ${filteredLibrary.length} to student`}
+              </button>
+            )}
+            </div>
+          </div>
+        </div>
+      </div>}
+      {libraryNote && (
+        <p role='status' className='text-xs font-semibold text-slate-600'>
+          {libraryNote}
+        </p>
+      )}
+      <ul aria-label='Library cards' className='grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4'>
+        {filteredLibrary.map((item) => {
+          const existing = pictures.find((picture) => picture.library === item.id);
+          const showing = existing?.id === guidePic;
+          return (
+            <li key={item.id} data-library-card={item.id} className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white ${showing ? 'border-sky-400' : existing?.id === peerPic ? 'border-violet-400 ring-2 ring-violet-200' : 'border-slate-200'}`}>
+              <LibraryPhoto card={item} loadImage={loadLibraryImage} disabled={!catalogReady} onOpen={() => viewCard(item)} />
+              <h3 className='border-t border-slate-100 px-2 py-1 text-[13px] font-bold leading-snug text-slate-800'>{item.title}</h3>
+              <div data-card-actions className='mt-auto grid grid-cols-1 border-t border-slate-100 min-[420px]:grid-cols-2'>
+                <button type='button' disabled={pendingCards.has(item.id) || !catalogReady} aria-label={`${libraryFaceCrop(item) ? 'Add face from' : 'Add'} ${item.title}`} onPointerDown={facePointerDown} onClick={(event) => activateFace(item, event)} onContextMenu={(event) => activateFace(item, event)} className='flex min-h-11 min-w-0 items-center justify-center gap-1 bg-violet-600 px-1.5 py-2 text-[11px] font-bold text-white hover:bg-violet-700 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-300'>
+                  <Plus className='h-3 w-3 shrink-0' aria-hidden='true' /> {pendingCards.has(item.id) ? 'Adding…' : libraryFaceCrop(item) ? 'Add face' : 'Add'}
+                </button>
+                <button type='button' disabled={!catalogReady} aria-label={`View ${item.title}`} onClick={() => viewCard(item)} className='hidden min-h-11 min-w-0 items-center justify-center border-l border-slate-200 min-[420px]:flex px-1.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'>View card</button>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {catalogReady && !filteredLibrary.length && <p className='rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600'>{library.length ? 'No cards match. Try another sound or keyword, or clear the filters.' : 'No library cards are available yet.'}</p>}
+    </section>
+  );
+}
