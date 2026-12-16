@@ -1,5 +1,7 @@
+import { useVideoWindow } from './useVideoWindow.js';
+import { DockButton, VideoPosition } from './VideoPosition.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, Maximize2, Mic, MicOff, Minimize2, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react';
+import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, Maximize, Maximize2, Mic, MicOff, Minimize2, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react';
 import '../objects/ObjectSizeControl.css';
 import './videoPanel.css';
 
@@ -48,6 +50,11 @@ export function SelfPreview({ stream, left, onMove }) {
     video.srcObject = stream;
     return () => { video.srcObject = null; };
   }, [stream]);
+  if (!onMove) return <div className="camera-inset">
+    <div className="lesson-self-preview" data-corner="right">
+      <video ref={ref} autoPlay playsInline muted aria-hidden="true" />
+    </div>
+  </div>;
   const label = left ? 'Move your video to the right' : 'Move your video to the left';
   return <div className="camera-inset">
     <button type="button" aria-label={label} title={label} onClick={onMove}
@@ -203,7 +210,7 @@ const activeStatuses = new Set(['starting', 'waiting', 'connecting', 'connected'
 
 // Idle video takes one compact row. Opening or hiding the picture never changes the call;
 // the same remote media element stays mounted so audio also continues while minimized.
-export default function VideoPanel({ call, player, preview, peerName, floating = false, collapse = false, onExpand }) {
+export default function VideoPanel({ call, player, preview, peerName, teacher = false, floating = false, pinned = false, collapse = false, onExpand }) {
   const on = Boolean(call.localStream);
   const connected = call.status === 'connected';
   const active = on || Boolean(call.remoteStream) || activeStatuses.has(call.status);
@@ -252,14 +259,14 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
     if (!host) return;
     const measure = () => {
       // Short laptop windows still need room for both cameras and controls.
-      const reserve = floating ? 0 : Math.min(280, Math.max(0, host.clientHeight - 168));
+      const reserve = floating ? 0 : Math.min(280, Math.max(0, host.clientHeight - (teacher ? 224 : 168)));
       setBudget(Math.max(60, host.clientHeight - reserve));
     };
     const observer = new ResizeObserver(measure);
     observer.observe(host);
     measure();
     return () => observer.disconnect();
-  }, [active, floating]);
+  }, [active, floating, teacher]);
 
   const changeOpen = (next) => {
     userMinimized.current = !next;
@@ -281,7 +288,9 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
   const needsRetry = on && Boolean(call.problem);
   const expandedPicture = open && active && !needsRetry;
   const incoming = expandedPicture && call.remoteStream;
-  const slim = incoming && budget < 220;
+  const windowState = useVideoWindow(panel, { teacher, mobile: floating, available: Boolean(on && incoming), pinned });
+  const detached = windowState?.detached;
+  const slim = incoming && !detached && budget < 220;
   const tiny = floating && on && budget < (needsRetry ? 140 : 112);
   const folded = tiny && !incoming;
   // The short floating layout has only an 80–96px-wide picture beside the
@@ -306,26 +315,34 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
       <span className='min-w-0 whitespace-normal text-center leading-snug'>{startLabel}</span>
     </button>
   );
-  const size = floating ? 'p-2 shadow-xl ring-1 ring-slate-200' : 'p-3 shadow';
+  const size = floating || detached ? 'p-2 shadow-xl ring-1 ring-slate-200' : 'p-3 shadow';
 
+  const expand = (
+    <button type="button" onClick={onExpand} aria-label="Expand video" aria-haspopup="dialog" title="Expand video"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl bg-violet-50 px-1.5 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
+      <Maximize size={detached ? 19 : 16} aria-hidden="true" /><span className={slim || detached ? 'sr-only' : ''}>Expand</span>
+    </button>
+  );
+  const resize = windowState?.layout && incoming && !slim && (
+    <VideoPosition windowState={windowState} />
+  );
   return (
     <aside ref={panel} aria-label='Video call' data-video-state={open ? 'expanded' : 'compact'}
-      style={expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined}
+      data-video-window={detached ? 'floating' : floating ? 'compact' : 'sidebar'}
+      data-movable={windowState?.layout ? '' : undefined}
+      {...windowState?.events}
+      style={windowState?.style || (expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined)}
       className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
       {needsRetry && <p role="status" className={tiny ? 'sr-only' : 'text-center text-sm font-semibold text-slate-700'}>{call.problem}</p>}
-      <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1 ${floating && open ? 'cursor-grab' : ''}`}>
-        {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming ? (
-          <button type="button" onClick={onExpand} aria-label="Expand video" aria-haspopup="dialog" title="Expand video"
-            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl bg-violet-50 px-1.5 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
-            <Maximize2 size={16} aria-hidden="true" /><span className={slim ? 'sr-only' : ''}>Expand</span>
-          </button>
-        ) : compactFloating && !on ? startButton : !folded && (
+      {!detached && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1`}>
+        {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming ? expand : compactFloating && !on ? startButton : !folded && (
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-700">
             <Video className='h-4 w-4 shrink-0' aria-hidden='true' />
             {!open && call.status === 'connecting' ? 'Connecting…' : 'Video'}
             {connected && <span className='h-2 w-2 shrink-0 rounded-full bg-emerald-500' role='img' aria-label='Connected' />}
           </span>
         )}
+        {incoming && teacher && !floating && <DockButton windowState={windowState} />}
         {launcher && startButton}
         {!needsRetry && <button
           type='button'
@@ -337,7 +354,7 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
         >
           {open ? <Hide className='h-4 w-4' aria-hidden='true' /> : <ChevronDown className='h-4 w-4' aria-hidden='true' />}
         </button>}
-      </div>
+      </div>}
       {/* Keep this wrapper and remote player mounted when folding, preserving remote audio. */}
       <div data-video-media aria-hidden={!expandedPicture || folded}
         style={slim ? { height: previewHeight } : undefined}
@@ -354,8 +371,10 @@ export default function VideoPanel({ call, player, preview, peerName, floating =
       {open && !active && !call.problem && <p className='break-words text-xs leading-relaxed text-slate-600'>{message}</p>}
       {!on && call.problem && <p role="status" className="break-words text-xs font-semibold text-slate-700">{call.problem}</p>}
       {on ? !(tiny && incoming) && (
-        <div className={`col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
+        <div className={detached ? 'video-window-actions' : resize ? 'video-compact-actions' : `col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
+          {detached && <><DockButton windowState={windowState} />{expand}</>}
           <CallActions call={call} />
+          {resize}
         </div>
       ) : open && floating ? startButton : null}
     </aside>

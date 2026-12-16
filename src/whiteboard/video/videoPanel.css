@@ -173,3 +173,92 @@
 
 /* Leave the original player running for audio without showing a duplicate. */
 body:has(.lesson-video[open]) :is([data-video-state], [data-call-preview]) { visibility: hidden; }
+
+/* Move only the presentation box. The original call player stays mounted. */
+[data-video-boundary] > [data-video-window="compact"] {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: min(100%, 12rem);
+  pointer-events: auto;
+}
+@media (min-width: 640px) {
+  [data-video-boundary] > [data-video-window="compact"] { width: min(100%, 13rem); }
+}
+[data-video-state][data-video-window="floating"] {
+  position: fixed;
+  z-index: 24;
+  padding: 8px;
+  box-shadow: 0 0 0 1px #cbd5e1, 0 6px 24px #0f172a26;
+}
+.teacher-sidebar [data-video-window="floating"] [data-video-media].camera-frame {
+  max-height: none;
+}
+[data-movable] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+[data-movable]:active { cursor: grabbing; }
+[data-movable] dialog { cursor: auto; touch-action: auto; }
+.video-window-actions,
+.video-compact-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+}
+.video-placement-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 6px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 12px;
+}
+.video-window-actions > button,
+.video-compact-actions > button {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+}
+.video-window-actions .video-placement-button:not([data-resize-video]) {
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  line-height: 1;
+}
+.video-placement-button:hover,
+.video-placement-button:focus-visible { color: #5b21b6; background: #f5f3ff; }
+.video-placement-button:focus-visible { outline: 2px solid #7c3aed; }
+[data-resize-video] { color: #6d28d9; touch-action: none; }
+[data-resize-video="left"] { order: -1; cursor: nesw-resize; }
+[data-resize-video="right"] { cursor: nwse-resize; }
+
+/* Leave the whole picture visible. Reveal controls below it on approach
+   or keyboard focus. Touch devices always show the controls. */
+@media (hover: hover) and (pointer: fine) {
+  [data-video-window="floating"]:not(:hover, :focus-within, :active) {
+    background: transparent;
+    box-shadow: none;
+    pointer-events: none;
+  }
+  [data-video-window="floating"] [data-video-media] {
+    pointer-events: auto;
+    background: #f1f5f9;
+    box-shadow: 0 0 0 1px #cbd5e1, 0 4px 14px #0f172a26;
+  }
+  [data-video-window="floating"]:not(:hover, :focus-within, :active) .video-window-actions {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .video-window-actions { transition: opacity 140ms ease-out; }
+  }
+}

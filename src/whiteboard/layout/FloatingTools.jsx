@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 
 // The drawing tools on narrower screens: a labelled Tools button that opens the tool rail.
@@ -65,67 +65,11 @@ export function FloatingTools({ tools, focus, docked = false, onOpen }) {
   );
 }
 
-// The lane excludes the footer, Materials and the tool palette. Re-clamp a
-// moved window whenever the available lane or the call controls change size.
+// Keep the call clear of the tools, footer and Materials sheet on narrow screens.
 export function FloatingVideo({ children, docked = false }) {
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const box = useRef(null);
-  const drag = useRef(null);
-  const bounds = useRef(null);
-  useLayoutEffect(() => {
-    drag.current = null;
-    const player = box.current;
-    const lane = player.parentElement;
-    const measure = () => {
-      const minX = Math.min(0, player.offsetWidth - lane.clientWidth);
-      const maxY = Math.max(0, lane.clientHeight - player.offsetHeight);
-      bounds.current = (x, y) => ({
-        x: Math.max(minX, Math.min(x, 0)),
-        y: Math.min(maxY, Math.max(y, 0)),
-      });
-      setOffset(({ x, y }) => docked ? { x: 0, y: 0 } : bounds.current(x, y));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(lane);
-    observer.observe(player);
-    // A quick drag can be interpreted as a fling, consuming the next tap.
-    // Claim touches on the draggable surface only. Buttons keep native taps.
-    const claimDrag = event => {
-      if (!docked && event.cancelable && !event.target.closest('button')) event.preventDefault();
-    };
-    player.addEventListener('touchstart', claimDrag, { passive: false });
-    return () => {
-      player.removeEventListener('touchstart', claimDrag);
-      observer.disconnect();
-    };
-  }, [docked]);
-  const onDown = (event) => {
-    if (docked || event.target.closest('button')) return;
-    drag.current = { id: event.pointerId, x: event.clientX - offset.x, y: event.clientY - offset.y };
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  const onMove = (event) => {
-    const d = drag.current;
-    if (!d || d.id !== event.pointerId) return;
-    setOffset(bounds.current(event.clientX - d.x, event.clientY - d.y));
-  };
-  const onUp = () => {
-    drag.current = null;
-  };
   return (
     <div data-video-boundary className={docked ? 'relative h-full w-48 shrink-0 sm:w-52' : 'video-lane absolute z-20 pointer-events-none'}>
-      <div
-        ref={box}
-        style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
-        className="pointer-events-auto absolute right-0 top-0 w-48 max-w-full touch-none sm:w-52"
-        onPointerDown={onDown}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={onUp}
-      >
-        {children}
-      </div>
+      {children}
     </div>
   );
 }

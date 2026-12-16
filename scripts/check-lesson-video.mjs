@@ -56,11 +56,11 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
   }
   await handle.dblclick();
   await student.locator('.lesson-self-preview').tap();
-  await expect(student.locator('.lesson-self-preview')).toHaveAttribute('data-corner', 'left');
+  await expect(student.locator('.lesson-self-preview')).toHaveAttribute('data-corner', 'right');
   await expect(tutor.locator('.lesson-self-preview')).toHaveAttribute('data-corner', 'right');
   await expand(tutor).click();
   await expect(stage(student)).toBeVisible();
-  await expect(student.locator('dialog .lesson-self-preview')).toHaveAttribute('data-corner', 'left');
+  await expect(student.locator('dialog .lesson-self-preview')).toHaveAttribute('data-corner', 'right');
   await student.locator('dialog .lesson-self-preview').tap();
   await expect(student.getByRole('button', { name: 'Back to board' })).toHaveCount(0);
   await student.keyboard.press('Escape');
@@ -263,11 +263,13 @@ export async function stubWebKitMedia({ tutor, student }) {
       Object.defineProperty(HTMLMediaElement.prototype, 'srcObject', { writable: true, value: null });
       window.RTCPeerConnection = class {
         addTrack(track) {
-          if (track.kind === 'video') {
-            this.ontrack({ streams: [stream()] });
+          // Real events arrive after addTrack returns. A synchronous callback
+          // gets overwritten by the subsequent transition to connecting.
+          if (track.kind === 'video') queueMicrotask(() => {
+            this.ontrack?.({ streams: [stream()] });
             this.connectionState = 'connected';
-            this.onconnectionstatechange();
-          }
+            this.onconnectionstatechange?.();
+          });
         }
         close() {}
         async getStats() { return new Map(); }
