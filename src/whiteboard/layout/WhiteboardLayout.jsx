@@ -3,7 +3,7 @@ import { FloatingTools, FloatingVideo } from './FloatingTools.jsx';
 import SidebarResize, { useSidebarWidth } from './SidebarResize.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
-import { BOARD_SHAPE } from '../stage/stage.js';
+import { BOARD_SHAPE } from '../../../shared/whiteboard.js';
 import VideoPanel, { FaceToFace, SelfPreview } from '../video/VideoPanel.jsx';
 import { BoardFit } from '../stage/viewport.js';
 import { chooseArrangement } from './arrangement.js';

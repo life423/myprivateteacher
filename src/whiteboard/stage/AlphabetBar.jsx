@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import Hand, { GLOVE_BOX } from './Hand.jsx';
-import { BOARD, CELL_WIDTH, LETTERS, STRIP } from './stage.js';
+import { BOARD, CELL_WIDTH, LETTERS, STRIP } from '../../../shared/whiteboard.js';
 import { usePointerLifecycle } from './pointerLifecycle.js';
 
 // The alphabet on phones: two rows of 13, pinned above the zoomable board and sized to the

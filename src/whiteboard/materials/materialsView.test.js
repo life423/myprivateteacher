@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanMaterialsView, emptyMaterialsView, matchingLetters, matchingMaterials, materialKind } from './materials.js';
+import { cleanMaterialsView, emptyMaterialsView, matchingLetters, matchingMaterials, materialKind } from './materialsView.js';
 describe('materials browsing', () => {
   it('keeps independent tab queries and scroll when sanitizing saved state', () => {
     const view = cleanMaterialsView({ active: 'worksheets', letters: { query: 'sh', scrollTop: 80 }, pictures: { query: 'vowel', scrollTop: 1000 }, worksheets: { query: 'lesson 2', scrollTop: 400 } });

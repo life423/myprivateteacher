@@ -10,7 +10,7 @@ import PictureLayers from '../objects/PictureLayers.jsx';
 import { soundBoxAt, soundBoxButtonRect, soundTapCanFinish, SOUND_TAP_SLOP } from './soundBoxInteraction.js';
 import ObjectToolbar from '../objects/ObjectToolbar.jsx';
 import { STUDENT_LAYER, TUTOR_LAYER, insideBoard } from './board.js';
-import { BOARD, STAGE, boardRect, clamp, letterAt } from './stage.js';
+import { BOARD, STAGE, boardRect, clamp, letterAt } from '../../../shared/whiteboard.js';
 import { TILE_HEIGHT, clampTile, snapTile, soundBoxTarget, soundBoxes, tileWidth } from '../../../shared/tiles.js';
 import { isFacePiece } from '../../../shared/pieces.js';
 import { getTeachingMark } from '../../../shared/teachingMarks.js';

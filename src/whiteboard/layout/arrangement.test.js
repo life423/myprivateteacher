@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CELL_WIDTH } from '../stage/stage.js';
+import { CELL_WIDTH } from '../../../shared/whiteboard.js';
 import { LETTER_MIN, boardScales, chooseArrangement } from './arrangement.js';
 
 const sizes = (list) => list.map(([name, w, h]) => ({ name, w, h }));

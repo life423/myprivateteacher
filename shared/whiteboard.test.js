@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD, CELL_WIDTH, STRIP, isRoomCode, letterAt } from './stage.js';
+import { BOARD, CELL_WIDTH, STRIP, isRoomCode, letterAt } from './whiteboard.js';
 
 const middleOf = (i) => STRIP.x + CELL_WIDTH * (i + 0.5);
 const stripY = STRIP.y + STRIP.height / 2;

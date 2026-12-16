@@ -1,7 +1,6 @@
+import { LETTERS } from '../../shared/whiteboard.js';
 import { isHandSize } from '../../shared/handSizes.js';
 import { POINTER_PER_SECOND } from './limits.js';
-
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 const MODES = new Set(['pen', 'eraser', 'none']); // what a shared pointer shows
 

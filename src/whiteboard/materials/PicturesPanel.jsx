@@ -6,7 +6,7 @@ import { Check, Eye, LayoutGrid, Plus } from 'lucide-react';
 import PdfWorksheetImport from './PdfWorksheetImport.jsx';
 import { MAX_PICTURES } from '../../../shared/pieces.js';
 import { defaultPictureCrop, picturePlacement } from '../objects/picturePlacement.js';
-import { matchingMaterials } from './materials.js';
+import { matchingMaterials } from './materialsView.js';
 import { cleanPictureLibraryView, emptyPictureLibraryView, libraryFaceCrop } from './libraryCatalog.js';
 import './pictureLibrary.css';
 

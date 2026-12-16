@@ -1,7 +1,6 @@
+import { STAGE } from '../../shared/whiteboard.js';
 
 import { DRAW_PER_SECOND, MAX_STROKES, totalStrokes, isStrokeId } from './limits.js';
-
-const STAGE = { width: 1600, height: 1000 };
 
 const TOOLS = new Set(['pen', 'eraser']);
 

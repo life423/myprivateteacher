@@ -21,7 +21,7 @@ import { useWhiteboard } from './useWhiteboard.js';
 import Stage from './stage/Stage.jsx';
 import BoardPages from './controls/BoardPages.jsx';
 import { INK } from './stage/board.js';
-import { STAGE } from './stage/stage.js';
+import { STAGE } from '../../shared/whiteboard.js';
 import { useHands } from './stage/useHands.js';
 import WhiteboardLayout from './layout/WhiteboardLayout.jsx';
 import AlphabetBar from './stage/AlphabetBar.jsx';

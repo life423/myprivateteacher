@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, BookOpen, Gamepad2, Search, X } from 'lucide-react';
-import { cleanMaterialsView, loadMaterialsView, saveMaterialsView } from './materials.js';
+import { cleanMaterialsView, loadMaterialsView, saveMaterialsView } from './materialsView.js';
 
 const destination = 'flex min-h-11 w-full min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-2 text-sm font-bold leading-5 text-violet-900 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-600';
 

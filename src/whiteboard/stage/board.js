@@ -1,4 +1,4 @@
-import { BOARD, STAGE } from './stage.js';
+import { BOARD, STAGE } from '../../../shared/whiteboard.js';
 
 export const INK = { tutor: '#2563eb', student: '#111827' };
 const PEN_WIDTH = 6;

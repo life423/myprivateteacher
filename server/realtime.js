@@ -1,3 +1,4 @@
+import { clamp, isRoomCode, STAGE } from '../shared/whiteboard.js';
 import { DRAW_PER_SECOND } from './realtime/limits.js';
 import { createPageHandlers, initializePages, pagePictureIds, pageHeader, cachedPage, freshPage } from './realtime/pages.js';
 import { createDrawingHandlers } from './realtime/drawing.js';
@@ -24,9 +25,8 @@ import { cleanIntent } from '../shared/phoneme.js';
 const REPLACED = 4000; // close code: the same person connected again somewhere else
 const MAX_GAME_CHARS = 8000; // a game's state, as JSON: the bridge's letters, or Phoneme Pop's word and sounds
 
-const isCode = (value) =>
-  typeof value === 'string' && value.length === 4 && [...value].every((c) => c >= '0' && c <= '9');
 const isKey = (value) => typeof value === 'string' && value.length === 32;
+
 // The tutor's game state, if it's a reasonable size. Only the tutor can send it, so it's kept as sent.
 function cleanGame(game) {
   if (!game || typeof game !== 'object' || Array.isArray(game)) return undefined;
@@ -37,10 +37,10 @@ function cleanGame(game) {
 // A part of the board (x, y, w, h in board units), tidied up, or null.
 function viewRect(m) {
   if (![m.x, m.y, m.w, m.h].every(Number.isFinite)) return null;
-  const x = Math.min(Math.max(Math.round(m.x), 0), 1600);
-  const y = Math.min(Math.max(Math.round(m.y), 0), 1000);
-  const w = Math.min(Math.round(m.w), 1600 - x);
-  const h = Math.min(Math.round(m.h), 1000 - y);
+  const x = clamp(Math.round(m.x), 0, STAGE.width);
+  const y = clamp(Math.round(m.y), 0, STAGE.height);
+  const w = Math.min(Math.round(m.w), STAGE.width - x);
+  const h = Math.min(Math.round(m.h), STAGE.height - y);
   return w >= 20 && h >= 20 ? { x, y, w, h } : null;
 }
 
@@ -323,7 +323,7 @@ export function attachRealtime(server, options = {}) {
     },
     // A tutor opens a room, or takes theirs back after a reconnect or a server restart.
     create(ws, msg, cleared = false) {
-      let room = isCode(msg.code) ? rooms.get(msg.code) : undefined;
+      let room = isRoomCode(msg.code) ? rooms.get(msg.code) : undefined;
       if (room && room.key !== msg.key) room = undefined;
       // A new lesson needs the go-ahead (once billing is on: a signed-in tutor with a trial or
       // plan). Rejoining your own lesson, with its key, never does, so nobody is cut off mid-lesson.
@@ -343,7 +343,7 @@ export function attachRealtime(server, options = {}) {
       }
       let fresh = false;
       if (!room) {
-        const reuse = isCode(msg.code) && isKey(msg.key) && !rooms.has(msg.code);
+        const reuse = isRoomCode(msg.code) && isKey(msg.key) && !rooms.has(msg.code);
         const code = reuse ? msg.code : newCode();
         let owned = 0;
         for (const r of rooms.values()) if (r.ip === ws.ip) owned += 1;
@@ -392,7 +392,7 @@ export function attachRealtime(server, options = {}) {
     // their own seat after a dropped connection.
     join(ws, msg) {
       if (tooManyMisses(ws.ip)) return send(ws, { t: 'error', reason: 'slow-down' });
-      const room = isCode(msg.code) ? rooms.get(msg.code) : undefined;
+      const room = isRoomCode(msg.code) ? rooms.get(msg.code) : undefined;
       if (!room) {
         recordMiss(ws.ip);
         return send(ws, { t: 'error', reason: 'no-room' });
@@ -569,14 +569,14 @@ export function attachRealtime(server, options = {}) {
     // Capture before awaiting Blob storage or reading an upload body. These tickets never
     // leave the server; a clear, tutor reconnect, or reused room code makes them stale.
     beginWrite(code, key, scope = {}) {
-      const room = isCode(code) ? rooms.get(code) : undefined;
+      const room = isRoomCode(code) ? rooms.get(code) : undefined;
       if (!room || !isKey(key) || room.key !== key || !matchesPageScope(scope || {}, room.pageId, room.pageEpoch, room.pages.size)) return null;
       const ticket = {};
       pictureWrites.set(ticket, { room, tutor: room.tutor, generation: room.pictureGeneration, pageId: room.pageId, pageEpoch: room.pageEpoch });
       return ticket;
     },
     add({ code, key, id, w, h, type, bytes, regions, library, title, material, writeToken }) {
-      const room = isCode(code) ? rooms.get(code) : undefined;
+      const room = isRoomCode(code) ? rooms.get(code) : undefined;
       if (writeToken !== undefined) {
         const pending = pictureWrites.get(writeToken);
         pictureWrites.delete(writeToken);
@@ -601,12 +601,12 @@ export function attachRealtime(server, options = {}) {
       return { status: 201 };
     },
     get(code, id) {
-      const room = isCode(code) ? rooms.get(code) : undefined;
+      const room = isRoomCode(code) ? rooms.get(code) : undefined;
       return (room && isPictureId(id) && room.pictures.get(id)) || null;
     },
     // Whether this is the tutor of a live room (their room key matches).
     isTutor(code, key) {
-      const room = isCode(code) ? rooms.get(code) : undefined;
+      const room = isRoomCode(code) ? rooms.get(code) : undefined;
       return Boolean(room && isKey(key) && room.key === key);
     },
   };

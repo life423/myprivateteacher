@@ -2,7 +2,7 @@ import { guideRows } from './guides.js';
 import { memo } from 'react';
 import { EraserMarker, PenMarker } from './Markers.jsx';
 import { INK } from './board.js';
-import { CELL_WIDTH, LETTERS, STAGE, STRIP, boardRect } from './stage.js';
+import { CELL_WIDTH, LETTERS, STAGE, STRIP, boardRect } from '../../../shared/whiteboard.js';
 import { soundBoxes } from '../../../shared/tiles.js';
 
 // Letter highlights: violet under the student's hand, blue under the tutor's.

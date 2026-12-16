@@ -1,6 +1,6 @@
 import { cleanCrop, clampPiece, nativePieceMetrics, pieceSize, startingWidth } from '../../../shared/pieces.js';
 import { WORK } from '../../../shared/tiles.js';
-import { BOARD } from '../stage/stage.js';
+import { BOARD } from '../../../shared/whiteboard.js';
 import { rectangleIntersection, rectangleUnionArea, validRectangle } from './pictureGeometry.js';
 
 const GAP = 12;

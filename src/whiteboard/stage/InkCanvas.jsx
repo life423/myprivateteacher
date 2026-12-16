@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from 'react';
 import { drawAll, drawStroke } from './board.js';
-import { STAGE } from './stage.js';
+import { STAGE } from '../../../shared/whiteboard.js';
 
 // One ink layer: a canvas laid exactly over the stage, in stage coordinates, clipped
 // to the board (`clip`), drawing the strokes that `include` picks. New points draw

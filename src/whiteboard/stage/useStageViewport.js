@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { STAGE, clamp } from './stage.js';
+import { STAGE, clamp } from '../../../shared/whiteboard.js';
 import { soundBoxes } from '../../../shared/tiles.js';
 import { BELOW_STRIP, BoardFit, fillView, frame, soundBoxView, viewAt, viewBoxOf } from './viewport.js';
 import { useTutorGuideView } from './useTutorGuideView.js';

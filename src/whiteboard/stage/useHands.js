@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { STAGE } from './stage.js';
+import { STAGE } from '../../../shared/whiteboard.js';
 import { DEFAULT_HAND_SIZE, HAND_SCALES, isHandSize } from '../../../shared/handSizes.js';
 
 // The two shared hands, right (r) and left (l), as the server has them, plus this person's

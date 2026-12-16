@@ -1,5 +1,5 @@
 import { createContext } from 'react';
-import { STAGE, clamp } from './stage.js';
+import { STAGE, clamp } from '../../../shared/whiteboard.js';
 import { soundBoxes } from '../../../shared/tiles.js';
 import { SOUND_TARGET_PX } from './soundBoxInteraction.js';
 

@@ -1,4 +1,4 @@
-import { CELL_WIDTH, STAGE } from '../stage/stage.js';
+import { CELL_WIDTH, STAGE } from '../../../shared/whiteboard.js';
 
 // Which arrangement gives the board the most room on this screen, worked out from the space
 // there actually is, never from what the device is:

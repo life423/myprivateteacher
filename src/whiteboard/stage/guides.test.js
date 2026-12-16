@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { guideRows } from './guides.js';
-import { BOARD, OPEN_BOARD } from './stage.js';
+import { BOARD, OPEN_BOARD } from '../../../shared/whiteboard.js';
 
 const inside = (rect, rows) => rows.every((r) => r.top > rect.y + 40 && r.base < rect.y + rect.height - 40);
 

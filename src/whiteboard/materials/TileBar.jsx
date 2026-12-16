@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Maximize2 } from 'lucide-react';
-import { matchingLetters } from './materials.js';
+import { matchingLetters } from './materialsView.js';
 import { BOX_COUNTS, MAX_TILES } from '../../../shared/tiles.js';
 import TeachingMarks from './TeachingMarks.jsx';
 import { TEACHING_MARKS } from '../../../shared/teachingMarks.js';
