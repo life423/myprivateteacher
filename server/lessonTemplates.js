@@ -7,7 +7,7 @@ import { DATABASE, CONTAINER } from './library.js';
 import { cleanLessonInput, isLessonId } from '../shared/lessons.js';
 import { validateStarterTemplate } from './starterLesson.js';
 
-export const LESSON_TEMPLATES = 'lesson_templates';
+const LESSON_TEMPLATES = 'lesson_templates';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const fail = message => { throw Object.assign(new Error(message), { templateMessage: true, status: 409 }); };
 export function templateAssetPath(id, sourceHash) {

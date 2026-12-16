@@ -3,11 +3,11 @@ import { MAX_PICTURE_BYTES } from '../../shared/pieces.js';
 export const PDFJS_VERSION = '6.4.299';
 export const MAX_PDF_BYTES = 20_000_000;
 export const MAX_PDF_PAGES = 200;
-export const MAX_PDF_RENDER_SIDE = 2400;
+const MAX_PDF_RENDER_SIDE = 2400;
 const THUMBNAIL_SIDE = 320;
 const JPEG_QUALITIES = [0.94, 0.88, 0.8];
 
-export class PdfWorksheetError extends Error {
+class PdfWorksheetError extends Error {
   constructor(code, message, cause) {
     super(message, cause ? { cause } : undefined);
     this.name = 'PdfWorksheetError';

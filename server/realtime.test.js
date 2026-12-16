@@ -1240,7 +1240,7 @@ describe('Phoneme Pop in a room', () => {
 });
 
 it('relays worksheet upload metadata in live updates and reconnect snapshots without exposing bytes', async () => {
-  const { tutor, code, key } = await openRoom();
+  const { code, key } = await openRoom();
   const { student, key: studentKey } = await joinRoom(code);
   const id = '9'.repeat(32);
   expect(realtime.pictures.add({ code, key: 'wrong', id, w: 400, h: 300, type: 'image/jpeg', bytes: Buffer.alloc(10), material: 'worksheet', title: 'Lesson.png' }).status).toBe(403);

@@ -28,7 +28,7 @@ export function memoryLessonCollection() {
     async deleteMany(query) { const docs = [...records.values()].filter(doc => matches(doc, query)); docs.forEach(doc => records.delete(doc._id)); return { deletedCount: docs.length }; },
   };
 }
-export function memoryLessonAssets() {
+function memoryLessonAssets() {
   const records = new Map(), key = (owner, lesson, asset) => `${owner}/${lesson}/${asset}`;
   return {
     records,

@@ -10,7 +10,7 @@ const failure = (status) => ({ status, error: ({
   415: 'This file could not be read as a picture. Try another file.',
 })[status] || 'The picture could not be uploaded. Check your connection and try again.' });
 
-export function validPreparedPicture(value) {
+function validPreparedPicture(value) {
   const side = (n) => Number.isInteger(n) && n > 0 && n <= MAX_PICTURE_SIDE;
   return value?.blob instanceof Blob && value.blob.size > 0 && value.blob.size <= MAX_PICTURE_BYTES &&
     ['image/jpeg', 'image/png', 'image/webp'].includes(value.blob.type) && side(value.w) && side(value.h);

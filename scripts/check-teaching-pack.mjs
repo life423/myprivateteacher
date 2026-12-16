@@ -119,11 +119,6 @@ async function request(context,base,path,method='GET',data){
 }
 async function documentFor(room){const result=await request(room.context,room.base,`/${room.id}`);assert.equal(result.status,200);return result.data.lesson;}
 async function activate(room,locator){if(room.mobile&&browserName!=='webkit')await locator.tap();else await locator.click();}
-async function activityList(room){
-  const toggle=room.tutor.getByRole('button',{name:/^Activities \(\d+\)$/});
-  if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')==='false')await activate(room,toggle);
-}
-const prep=page=>page.getByRole('region',{name:'Activity editor',exact:true});
 const panel=page=>page.getByRole('region',{name:'Prepared lesson',exact:true});
 async function openLesson(room){
   if(!await panel(room.tutor).isVisible())await activate(room,room.tutor.locator('[data-whiteboard-topbar]').getByRole('button',{name:'Tutor guide',exact:true}));

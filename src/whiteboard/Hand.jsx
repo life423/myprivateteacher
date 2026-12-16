@@ -2,7 +2,7 @@
 // the same colour. The pointing fingertip sits exactly on (x, y). While someone holds a hand, a soft
 // glow in their colour (the tutor blue, the student violet) shows who has it.
 const GLOVE = { glove: '#dbeafe', line: '#1e3a8a', cuff: '#2563eb' };
-export const HOLD_GLOW = { tutor: '#3b82f6', student: '#8b5cf6' };
+const HOLD_GLOW = { tutor: '#3b82f6', student: '#8b5cf6' };
 // The glove's picture around its fingertip, shadow included, for each side.
 export const GLOVE_BOX = { r: { left: -50, width: 106, height: 152 }, l: { left: -56, width: 106, height: 152 } };
 

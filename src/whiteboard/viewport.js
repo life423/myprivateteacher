@@ -9,7 +9,7 @@ import { SOUND_TARGET_PX } from './soundBoxInteraction.js';
 // per board unit, and the board point in the middle of the screen.
 
 // How far in anyone can zoom: four times the size that fills the screen's longer side.
-export const MAX_ZOOM = 4;
+const MAX_ZOOM = 4;
 
 // Set by the layout: on narrower screens a board held upright starts filling the height, and
 // with the alphabet bar pinned above it (phones), it starts at the writing area below the strip.

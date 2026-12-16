@@ -23,7 +23,7 @@ function Thumbnail({ piece, picture, src }) {
 }
 
 const nativeNameFor = piece => piece.content?.kind === 'mark' ? getTeachingMark(piece.content.mark)?.label : piece.content?.kind === 'breve' ? 'Breve' : piece.content?.text;
-export function pictureNames(pieces, pictures) {
+function pictureNames(pieces, pictures) {
   return new Map(pieces.map((piece) => {
     const picture = pictures.find((p) => p.id === piece.pic);
     const number = pictures.findIndex((p) => p.id === piece.pic) + 1;

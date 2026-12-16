@@ -241,7 +241,7 @@ async function run(base,mobile){
       await bothCount(room,'[data-letter-tile]',2);await bothCount(room,'[data-picture-piece]',0);
       assert.equal(realtime.rooms.get(room.code).pages.size,1);assert.equal(realtime.rooms.get(room.code).pictures.size,0,'Review suggestions and later worksheets remain private until explicitly added');
       assert(await panel(tutor).getByRole('button',{name:'Activity page is open',exact:true}).isDisabled());
-      const guide=tutor.getByRole('complementary',{name:'Tutor guide',exact:true}),surface=tutor.locator('[data-board-surface]');
+      const guide=tutor.getByRole('complementary',{name:'Tutor guide',exact:true});
       const geometry=async(page=tutor)=>({bounds:await page.locator('[data-board-surface]').boundingBox(),zoom:await page.getByRole('button',{name:'Zoom to 100%',exact:true}).innerText()});
       const docked=await guide.getAttribute('data-docked')==='true';
       const opened=await geometry(),studentView=await geometry(student);await activate(room,tutor.getByRole('button',{name:'Close tutor guide',exact:true}));

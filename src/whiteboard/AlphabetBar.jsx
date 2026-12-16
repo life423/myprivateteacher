@@ -13,7 +13,7 @@ const PER_ROW = 13;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // Above the board, so shown here rather than on the board.
-export const inBar = (hand) => hand.y < BOARD.y;
+const inBar = (hand) => hand.y < BOARD.y;
 
 // Where a hand sits on this bar: its row, and how far across and down that row (0 to 1).
 function barSpot(hand) {

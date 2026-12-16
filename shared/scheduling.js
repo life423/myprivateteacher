@@ -1,7 +1,7 @@
 import { isLessonId } from './lessons.js';
 
 export const MAX_APPOINTMENTS = 500;
-export const MAX_SCHEDULE_DAYS = 92;
+const MAX_SCHEDULE_DAYS = 92;
 export const MAX_OCCURRENCE_CHANGES = 256;
 const DAY = 86400000;
 const fail = message => { throw Object.assign(new Error(message), { status: 400 }); };
@@ -11,7 +11,7 @@ export const isScheduleDate = value => {
   const date = new Date(`${value}T00:00:00Z`);
   return Number.isFinite(+date) && date.toISOString().slice(0, 10) === value;
 };
-export const isScheduleTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const isScheduleTime = value => typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 export const addScheduleDays = (date, amount) => new Date(Date.parse(`${date}T00:00:00Z`) + amount * DAY).toISOString().slice(0, 10);
 export function scheduleTimeZone(value) {
   if (typeof value !== 'string' || value.length > 100) fail('Choose a valid time zone.');
@@ -61,7 +61,7 @@ export function cleanScheduleRange(input) {
   if (!isScheduleDate(input?.from) || !isScheduleDate(input?.to) || input.from > input.to || (Date.parse(input.to) - Date.parse(input.from)) / DAY >= MAX_SCHEDULE_DAYS) fail(`Choose a calendar range of up to ${MAX_SCHEDULE_DAYS} days.`);
   return { from: input.from, to: input.to, timeZone: scheduleTimeZone(input.timeZone) };
 }
-export const occurrenceId = (seriesId, date) => `${seriesId}~${date}`;
+const occurrenceId = (seriesId, date) => `${seriesId}~${date}`;
 export function parseOccurrenceId(id) {
   if (typeof id !== 'string') return null;
   const parts = id.split('~');

@@ -12,7 +12,7 @@ export const MAX_PIECES = 40; // per room
 export const MAX_OFFERS = 20; // parts the tutor has given the student, per room
 export const MAX_PICTURE_BYTES = 1_500_000; // after the browser shrinks it, usually far less
 export const MAX_PICTURE_SIDE = 4096;
-export const PIECE_MIN = 48; // the short side of a piece never gets smaller than this
+const PIECE_MIN = 48; // the short side of a piece never gets smaller than this
 
 // Only deliberately selected, known teaching content becomes native board ink.
 // Source/crop authorization is still required for extracted content. The fixed

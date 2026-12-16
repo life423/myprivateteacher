@@ -6,7 +6,7 @@ import { DEFAULT_HAND_SIZE, HAND_SCALES, isHandSize } from '../../shared/handSiz
 // holding: grab, move, let go. Positions here are stage units. While a hand is held, this
 // screen tells the server every 2 seconds, so a held hand never lets go on its own; if the
 // tutor takes it (or it's switched off), the hand stops following this person at once.
-export const SIDES = ['l', 'r'];
+const SIDES = ['l', 'r'];
 const KEEP_HOLDING_MS = 2000;
 const round4 = (n) => Math.round(n * 10000) / 10000;
 const fromServer = (h) => ({

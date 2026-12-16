@@ -8,7 +8,7 @@ import { CELL_WIDTH, STAGE } from './stage.js';
 //  - 'floating': the board fills the screen; tools, video and panels float over it. Phones.
 // The numbers are about people, not screens: the room each arrangement's controls take, and
 // the smallest alphabet letter a finger can comfortably hit on the board's own strip.
-export const SPACE = { header: 64, padding: 24, rail: 96, side: 304, sheet: 0.36 };
+const SPACE = { header: 64, padding: 24, rail: 96, side: 304, sheet: 0.36 };
 export const LETTER_MIN = 22; // screen pixels across one letter of the strip
 
 // How big the board would be (screen pixels per board unit) in the side and stacked arrangements.

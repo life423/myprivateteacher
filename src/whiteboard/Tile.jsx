@@ -1,7 +1,7 @@
 import { TILE_HEIGHT, tileWidth } from '../../shared/tiles.js';
 
 // Default colour groups. Each tile stores its kind, so a tutor's own scheme can replace these later.
-export const TILE_COLORS = {
+const TILE_COLORS = {
   vowel: { fill: '#fde68a', edge: '#d97706' },
   consonant: { fill: '#ffffff', edge: '#94a3b8' },
   team: { fill: '#bfdbfe', edge: '#3b82f6' },

@@ -1,7 +1,7 @@
 import { BOARD, STAGE } from './stage.js';
 
 export const INK = { tutor: '#2563eb', student: '#111827' };
-export const PEN_WIDTH = 6;
+const PEN_WIDTH = 6;
 export const ERASER_WIDTH = 44;
 export const MAX_STROKE_NUMBERS = 8000; // matches the server's cap (4,000 points)
 

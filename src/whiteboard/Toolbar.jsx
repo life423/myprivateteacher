@@ -197,7 +197,7 @@ export function Switch({ checked, onChange, label }) {
 }
 
 // A row of handwriting lines: top line, dashed midline, baseline.
-export function LinesIcon({ className }) {
+function LinesIcon({ className }) {
   return (
     <svg viewBox='0 0 24 24' fill='none' stroke='currentColor' strokeWidth='2' strokeLinecap='round' className={className} aria-hidden='true'>
       <path d='M3 6h18' />

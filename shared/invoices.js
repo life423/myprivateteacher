@@ -3,8 +3,8 @@ import { parseOccurrenceId, scheduleLocalParts, scheduleTimeZone } from './sched
 export const INVOICE_CURRENCIES = ['USD', 'CAD', 'GBP', 'EUR', 'AUD', 'NZD'];
 export const MAX_INVOICES = 1000;
 export const MAX_INVOICE_LINES = 40;
-export const MAX_INVOICE_TOTAL_CENTS = 100000000;
-export const PAYMENT_METHODS = ['cash', 'check', 'bank-transfer', 'other'];
+const MAX_INVOICE_TOTAL_CENTS = 100000000;
+const PAYMENT_METHODS = ['cash', 'check', 'bank-transfer', 'other'];
 export const isInvoiceId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const invalid = message => { throw Object.assign(new Error(message), { status: 400 }); };
 const text = (value, max, label, required = false) => {

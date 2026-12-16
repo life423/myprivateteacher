@@ -78,8 +78,8 @@ async function check(session, name, action) {
     await session.tutor.screenshot({ path: join(out, `failure-${report.cases.length}.png`) }).catch(() => {});
     const trace = {};
     for (const [role, page] of [['tutor', session.tutor], ['student', session.student]]) trace[role] = await page.evaluate(() => ({
-      sent: window.pageSent.slice(-80).map(({ key, ...msg }) => msg),
-      received: window.pageReceived.slice(-80).map(({ key, ...msg }) => msg),
+      sent: window.pageSent.slice(-80).map(({ key: _key, ...msg }) => msg),
+      received: window.pageReceived.slice(-80).map(({ key: _key, ...msg }) => msg),
       geometry: [...document.querySelectorAll('button[aria-label^="Board pages"], button[aria-label="Show drawing tools"]')].map(node => {
         const r=node.getBoundingClientRect(); return { label:node.getAttribute('aria-label'), x:r.x,y:r.y,width:r.width,height:r.height,hit:node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)) };
       }),

@@ -24,7 +24,7 @@ async function requestJson(url, { signal, headers, ...options } = {}) {
   if (data === null && response.status !== 204) throw new LessonError('The server returned an incomplete reply. Please try again.', response.status);
   return data;
 }
-export const lessonRequest = (path = '', options) => requestJson(`/api/lessons${path}`, options);
+const lessonRequest = (path = '', options) => requestJson(`/api/lessons${path}`, options);
 export const listLessonTemplates = async (options) => required(await requestJson('/api/lesson-templates', options), 'templates', Array.isArray);
 export const createLessonFromTemplate = async (id, options) => documentReply(await lessonRequest(`/from-template/${segment(id)}`, { ...options, method: 'POST' }));
 const json = (method, body, options) => ({ ...options, method, headers: { 'Content-Type': 'application/json', ...options?.headers }, body: JSON.stringify(body) });

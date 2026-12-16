@@ -11,7 +11,7 @@
 
 const PAPER_TOLERANCE = 36; // summed RGB difference still counted as paper
 
-export function paperColour({ data }) {
+function paperColour({ data }) {
   const counts = new Map();
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 128) continue;
@@ -29,7 +29,7 @@ export function paperColour({ data }) {
   return n ? [r / n, g / n, b / n] : [255, 255, 255];
 }
 
-export function inkMask(image, paper = paperColour(image)) {
+function inkMask(image, paper = paperColour(image)) {
   const { width, height, data } = image;
   const mask = new Uint8Array(width * height);
   for (let p = 0, i = 0; p < mask.length; p++, i += 4) {

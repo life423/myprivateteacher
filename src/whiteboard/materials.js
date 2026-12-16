@@ -1,4 +1,4 @@
-export const MATERIAL_TABS = ['letters', 'pictures', 'worksheets'];
+const MATERIAL_TABS = ['letters', 'pictures', 'worksheets'];
 export const emptyMaterialsView = () => ({ active: 'letters', letters: { query: '', scrollTop: 0 }, pictures: { query: '', scrollTop: 0 }, worksheets: { query: '', scrollTop: 0 } });
 export function cleanMaterialsView(input) {
   const value = input && typeof input === 'object' ? input : {};
@@ -22,7 +22,7 @@ export function matchingMaterials(pictures, kind, query = '') {
   const terms = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
   return pictures.filter((picture) => materialKind(picture) === kind && terms.every((term) => `${picture.title || ''} ${(picture.sounds || []).join(' ')}`.toLowerCase().includes(term)));
 }
-export const QUICK_LETTERS = [...'abcdefghijklmnopqrstuvwxyz', 'sh', 'ch', 'th', 'wh', 'ck', 'ng', 'qu', 'ee', 'oa', 'ai', 'igh'];
+const QUICK_LETTERS = [...'abcdefghijklmnopqrstuvwxyz', 'sh', 'ch', 'th', 'wh', 'ck', 'ng', 'qu', 'ee', 'oa', 'ai', 'igh'];
 export function matchingLetters(query = '') {
   const wanted = String(query).trim().toLowerCase();
   return QUICK_LETTERS.filter((letter) => !wanted || letter.includes(wanted));

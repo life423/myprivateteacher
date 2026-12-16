@@ -113,11 +113,6 @@ async function closeGuide(room){
   await room.tutor.waitForFunction(()=>document.querySelector('[data-tutor-guide]')?.getAttribute('data-state')==='closed');
   await guide.waitFor({state:'hidden'});
 }
-async function endButton(room){
-  const button=room.tutor.getByRole('button',{name:'End session',exact:true});
-  if(!await button.isVisible())await activate(room,room.tutor.getByRole('button',{name:'Lesson controls',exact:true}));
-  await button.waitFor();return button;
-}
 async function waitActive(room,index){
   await panel(room.tutor).getByRole('button',{name:'Activity page is open',exact:true}).waitFor();
   assert.equal(await panel(room.tutor).getByRole('combobox',{name:'Lesson activity',exact:true}).inputValue(),String(index));
@@ -125,7 +120,6 @@ async function waitActive(room,index){
   for(const page of[room.tutor,room.student])await page.waitForFunction(id=>window.lessonReceived.filter(msg=>msg.t==='board').at(-1)?.pageId===id,live.pageId);
   return live.board;
 }
-async function chooseActivity(room,index){await openLesson(room);await panel(room.tutor).getByRole('combobox',{name:'Lesson activity',exact:true}).selectOption(String(index));return waitActive(room,index);}
 async function bothCount(room,selector,count){for(const page of[room.tutor,room.student])await page.waitForFunction(({selector,count})=>document.querySelectorAll(selector).length===count,{selector,count});}
 async function privacy(room){
   await Promise.allSettled([...room.responseChecks]);
