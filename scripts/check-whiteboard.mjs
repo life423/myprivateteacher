@@ -325,6 +325,13 @@ try {
     await check(room, videoCase, () => checkVideo(room, { dismissLibrary, drag, materials, out, pause, root, settleSheet }));
     await room.close();
   }
+  const bingoCase = 'Sound Bingo solo, two cards, confirmations and video';
+  if (browserName === 'chrome' && (!caseFilter || bingoCase.includes(caseFilter))) {
+    const { checkSoundBingo } = await import('./check-sound-bingo.mjs');
+    const room = await session(base, true, { width: 393, height: 852 });
+    await check(room, bingoCase, () => checkSoundBingo(room, base, out));
+    await room.close();
+  }
   const ladderCase = 'Word Ladder stays playable with video';
   if (browserName === 'chrome' && (!caseFilter || ladderCase.includes(caseFilter))) {
     const { checkWordLadder } = await import('./check-word-ladder.mjs');

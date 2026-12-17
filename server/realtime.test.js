@@ -3,7 +3,8 @@ import http from 'node:http';
 import WebSocket from 'ws';
 import { createHmac } from 'node:crypto';
 import { newLadder, studentLadder } from '../shared/ladder.js';
-import { LADDER_VERSION } from '../shared/games.js';
+import { BINGO_VERSION, LADDER_VERSION } from '../shared/games.js';
+import { applyBingo, bingoView, defaultBingo, newBingo } from '../shared/bingo.js';
 import { attachRealtime } from './realtime.js';
 import { MAX_TILES, TILE_HEIGHT, soundBoxes, tileWidth } from '../shared/tiles.js';
 import { pieceSize, startingWidth } from '../shared/pieces.js';
@@ -1155,6 +1156,38 @@ describe('starting a lesson', () => {
       rt.close?.();
       gated.close();
     }
+  });
+});
+
+describe('Sound Bingo in a room', () => {
+  it('restores the teacher and learner views separately and only accepts taps on the current call', async () => {
+    const tutor = await connect();
+    tutor.send({ t:'create', bingoVersion:BINGO_VERSION });
+    const { code, pageId, pageEpoch } = await tutor.take('room');
+    await tutor.take('presence');
+    const legacy = await joinRoom(code);
+    expect((await tutor.take('presence')).bingoReady).toBe(false);
+    const game = newBingo({ ...defaultBingo, two:true });
+    tutor.send({ t:'game', game, pageId, pageEpoch, announce:true });
+    expect((await legacy.student.take('game')).game).toBeNull();
+    const student = await connect();
+    student.send({ t:'join', code, key:legacy.key, bingoVersion:BINGO_VERSION });
+    await student.take('room');
+    expect((await student.take('board')).game).toEqual(bingoView(game));
+    expect((await tutor.take('presence')).bingoReady).toBe(true);
+    const act = { a:'mark', cell:game.card.indexOf(game.order[0]), round:game.round, turn:0 };
+    student.send({ t:'game:act', act:{...act,a:'show'} });
+    student.send({ t:'game:act', act:{...act,turn:1} });
+    student.send({ t:'game:act', act });
+    expect((await tutor.take('game:act')).act).toEqual(act);
+    const marked = applyBingo(game,act);
+    tutor.send({ t:'game', game:marked, pageId, pageEpoch });
+    expect((await student.take('game')).game).toEqual(bingoView(marked));
+    tutor.send({ t:'page:duplicate', pageId, pageEpoch });
+    expect((await student.take('board')).game).toEqual(bingoView(marked));
+    expect((await tutor.take('board')).game).toEqual(marked);
+    tutor.ws.close();
+    student.ws.close();
   });
 });
 

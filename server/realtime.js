@@ -14,7 +14,7 @@ import { DEFAULT_LINES, isLineSize } from '../shared/lines.js';
 import { DEFAULT_HAND_SIZE } from '../shared/handSizes.js';
 import { cleanSoundBoxState, nextBoxEpoch } from '../shared/soundBoxes.js';
 import { MAX_PICTURES, MAX_PICTURE_SIDE, isPictureId } from '../shared/pieces.js';
-import { LADDER_VERSION } from '../shared/games.js';
+import { BINGO_VERSION, LADDER_VERSION } from '../shared/games.js';
 import { cleanGame, cleanStudentAct, gameForStudent } from './realtime/games.js';
 
 // Live rooms for the Alphabet Whiteboard: one tutor and one student per room.
@@ -176,9 +176,11 @@ export function attachRealtime(server, options = {}) {
 
   const sendPresence = (room) => {
     const msg = { t: 'presence', tutor: Boolean(room.tutor), student: Boolean(room.student) };
-    send(room.tutor, room.tutor?.ladderVersion === LADDER_VERSION
-      ? { ...msg, ladderReady: !room.student || room.student.ladderVersion === LADDER_VERSION }
-      : msg);
+    send(room.tutor, {
+      ...msg,
+      ...(room.tutor?.ladderVersion === LADDER_VERSION && { ladderReady: !room.student || room.student.ladderVersion === LADDER_VERSION }),
+      ...(room.tutor?.bingoVersion === BINGO_VERSION && { bingoReady: !room.student || room.student.bingoVersion === BINGO_VERSION }),
+    });
     send(room.student, msg);
   };
 
@@ -308,7 +310,7 @@ export function attachRealtime(server, options = {}) {
       room.game = game;
       const view = gameForStudent(game, room.student);
       // Announcements belong to the live action, never a saved page or reconnect.
-      const announce = view?.kind === 'ladder' && msg.announce === true;
+      const announce = (view?.kind === 'ladder' || view?.kind === 'bingo') && msg.announce === true;
       send(room.student, { t: 'game', game: view, ...(announce && { announce: true }) });
     },
     'game:act'(ws, msg) {
@@ -316,6 +318,7 @@ export function attachRealtime(server, options = {}) {
       if (!room || room.student !== ws || !room.game || !allow(ws, 'game:act', DRAW_PER_SECOND)) return;
       // What a student may send depends on the game that's on (see shared/games.js)
       if (room.game.kind === 'ladder' && ws.ladderVersion !== LADDER_VERSION) return;
+      if (room.game.kind === 'bingo' && ws.bingoVersion !== BINGO_VERSION) return;
       const act = cleanStudentAct(room.game, msg.act);
       if (act) send(room.tutor, { t: 'game:act', act });
     },
@@ -372,6 +375,7 @@ export function attachRealtime(server, options = {}) {
       if (room.tutor !== ws && room.restoreTransaction) room.restoreTransaction = null;
       replace(room, room.tutor, ws);
       room.tutor = ws;
+      ws.bingoVersion = msg.bingoVersion;
       ws.ladderVersion = msg.ladderVersion;
       room.pictureGeneration += 1;
       ws.room = room;
@@ -401,6 +405,7 @@ export function attachRealtime(server, options = {}) {
       if (ws.room !== room) leaveRoom(ws);
       replace(room, room.student, ws);
       room.student = ws;
+      ws.bingoVersion = msg.bingoVersion;
       ws.ladderVersion = msg.ladderVersion;
       room.studentKey = returning ? msg.key : randomBytes(16).toString('hex');
       ws.room = room;

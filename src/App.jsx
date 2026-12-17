@@ -31,6 +31,7 @@ const ArticulationCardPage = lazyPage(() =>
   import('./dev/ArticulationCardsGallery.jsx').then((m) => ({ default: m.ArticulationCardPage })),
 );
 const PhonemeSeparationGame = lazyPage(() => import('./phoneme-pop/components/PhonemeSeparationGame.jsx'));
+const BingoSolo = lazyPage(() => import('./bingo/BingoSolo.jsx'));
 const BridgeSolo = lazyPage(() => import('./bridge/BridgeSolo.jsx'));
 const WhiteboardLobby = lazyPage(() => import('./whiteboard/WhiteboardLobby.jsx'));
 const TutorRoom = lazyPage(() => import('./whiteboard/TutorRoom.jsx'));
@@ -56,6 +57,7 @@ function page(path) {
   if (path === '/trial') return one('Start your free trial', TrialPage);
   if (path === '/billing/done') return one('Welcome', BillingDonePage);
   if (path === '/activities') return one('Activities', ActivityChooser);
+  if (path === '/sound-bingo') return one('Sound Bingo', BingoSolo);
   if (path === '/phoneme-pop') return one('Phoneme Pop', PhonemeSeparationGame);
   // Alphabet Bridge is run from the whiteboard; this is solo practice
   if (path === '/bridge') return one('Alphabet Bridge', BridgeSolo);

@@ -14,6 +14,7 @@ const GROUPS = [
       ['How it works', '/#how-it-works'],
       ['Pricing', '/#pricing'],
       ['Phoneme Pop', '/phoneme-pop'],
+      ['Sound Bingo', '/sound-bingo'],
     ],
   },
   {

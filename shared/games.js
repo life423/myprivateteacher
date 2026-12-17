@@ -2,7 +2,8 @@
 // first and has none, so a game without a kind is the bridge. Shared by the browser and the server.
 
 export const LADDER_VERSION = 1;
-export const GAME_KINDS = ['bridge', 'phoneme', 'ladder'];
+export const BINGO_VERSION = 1;
+export const GAME_KINDS = ['bridge', 'phoneme', 'ladder', 'bingo'];
 
 // Which game a state belongs to, or null when no game is on.
 export function gameKind(game) {

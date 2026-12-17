@@ -46,6 +46,7 @@ The whiteboard suite uses a temporary in-memory server and real tutor and studen
 | Check | Command |
 | --- | --- |
 | Paired desktop browsers | `npm run test:lesson-browsers` |
+| Sound Bingo, solo play, paired cards, confirmations and video | `node scripts/check-whiteboard.mjs --filter "Sound Bingo"` |
 | Word Ladder, retries, student view and call layout | `node scripts/check-whiteboard.mjs --filter "Word Ladder"` |
 | Touch resizing and camera rotation | `node scripts/check-whiteboard.mjs --filter "Touch resize"` |
 | Strict Mode repaint and pending updates | `node scripts/check-frame-state.mjs` |

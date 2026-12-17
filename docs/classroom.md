@@ -69,6 +69,19 @@ Open **Practice** in the tutor panel or on the solo page. A focus sound draws ma
 
 **Progress** shows first-try and assisted solves, incorrect checks and sounds to revisit. Classroom results stay in the tutor panel. After putting the game away, open **Last Phoneme Pop** in Games. The summary is for the current session and does not create a permanent student record.
 
+### Sound Bingo
+
+Open **Games → Sound Bingo** during a lesson or **Activities → Sound Bingo** for independent practice. Choose a 3×3, 4×4 or 5×5 card and a sound group. With a custom group, choosing another spelling for the same sound replaces the first one. Each sound has one match.
+
+Students listen and tap the matching letters. They can replay the sound or try again after a miss. If the browser pauses audio, tap **Hear sound**. Complete a row, column or diagonal to win.
+
+- **Independent practice** moves on automatically after a match. **Hint** shows a mouth picture and a tip.
+- **In a lesson** the student hears each call automatically. The tutor can listen on demand, show the mouth picture, demonstrate the match, skip a sound until later or undo. Select **Call next sound** when ready. If the Games panel is collapsed, this button appears beside the speaker.
+- **Confirm each tap** lets the tutor review the student's choice before marking it or asking them to try again.
+- **Play my own card** gives the tutor the same sounds in a different arrangement. Both players match before the next call. Both can win together.
+
+Choose **Change card** to adjust the settings or **Put Sound Bingo away** to return to the board.
+
 ### Word Ladder
 
 Open **Games → Word Ladder**, pick a pattern and a five-word chain, then choose **Start Word Ladder**. If a student joined with an older version, ask them to refresh the lesson. Their board stays available while they update.

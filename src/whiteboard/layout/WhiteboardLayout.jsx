@@ -144,8 +144,7 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
   const current = panels.some((p) => p.id === active) ? active : panels[0]?.id;
   const visiblePanel = !guideDocked && !focus && (arrangement === 'side' || sheet !== 'closed') ? current : null;
   useLayoutEffect(() => {
-    // A landscape sheet sits over the board footer. Keep launchers inside it.
-    onPanelChange?.(shortLandscape ? null : visiblePanel);
+    onPanelChange?.({ visiblePanel, shortLandscape });
   }, [onPanelChange, visiblePanel, shortLandscape]);
   useEffect(() => () => cancelAnimationFrame(revealFrame.current), []);
   const showPanel = (id) => {

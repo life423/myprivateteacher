@@ -24,7 +24,8 @@ import { MessageScreen, StageNotice, StatusPill, TopBar } from './ui.jsx';
 import BridgeBoard from '../bridge/BridgeBoard.jsx';
 import PhonemeBoard from '../phoneme-pop/components/PhonemeBoard.jsx';
 import { fromWire } from '../../shared/phoneme.js';
-import { gameKind, LADDER_VERSION } from '../../shared/games.js';
+import BingoBoard from '../bingo/BingoBoard.jsx';
+import { gameKind, BINGO_VERSION, LADDER_VERSION } from '../../shared/games.js';
 import LadderBoard from '../ladder/LadderBoard.jsx';
 import { useWordAudio } from '../useWordAudio.js';
 import { usePopAudio } from '../phoneme-pop/game/usePopAudio.js';
@@ -75,7 +76,7 @@ export default function StudentRoom({ code }) {
   const [toolsOn, setToolsOn] = useState(false);
   const [tool, setTool] = useState('none'); // Select mode moves board objects without drawing.
   const [game, setGame] = useState(null); // the game the tutor has on (see shared/games.js), or null
-  const [ladderPrompt, setLadderPrompt] = useState(null);
+  const [gamePrompt, setGamePrompt] = useState(null);
   const [selected, setSelected] = useState(null); // the letter picked from the bridge's tray
   const stageApi = useRef(null);
   const readingFocus = useRef(0);
@@ -116,7 +117,7 @@ export default function StudentRoom({ code }) {
   const pageSend = (message, origin = pageScope) => wb.sendPageMessage(message, origin);
   const hands = useHands({ me: 'student', send: pageSend, sendThrottled: wb.sendThrottled, cancelThrottled: wb.cancelThrottled });
   const call = useVideoCall('student', (msg) => sendRef.current(msg));
-  const joinMessage = () => ({ t: 'join', code, ladderVersion: LADDER_VERSION, key: keyRef.current || undefined });
+  const joinMessage = () => ({ t: 'join', code, bingoVersion: BINGO_VERSION, ladderVersion: LADDER_VERSION, key: keyRef.current || undefined });
 
   // The tutor decides whether the toolbar is available.
   const applyTools = (on, announce) => {
@@ -143,16 +144,19 @@ export default function StudentRoom({ code }) {
         setSelected(null);
         // A student joining after Start still needs the current word. Don't
         // repeat it on a page restore, reconnect, or already-solved step.
-        const arriving = firstBoard.current && msg.game?.kind === 'ladder' && !msg.game.check?.solved;
-        setLadderPrompt(arriving ? { cue: msg.game.cue } : null);
+        const arriving = firstBoard.current && (
+          (msg.game?.kind === 'ladder' && !msg.game.check?.solved) ||
+          (msg.game?.kind === 'bingo' && !msg.game.hit && !msg.game.winner)
+        );
+        setGamePrompt(arriving ? { cue: msg.game.cue } : null);
         firstBoard.current = false;
         setGame(msg.game || null);
         applyTools(Boolean(msg.tools), false);
         return;
       }
       if (msg.t === 'game') {
-        if (msg.announce && msg.game?.cue) setLadderPrompt({ cue: msg.game.cue });
-        else if (msg.game?.kind !== 'ladder') setLadderPrompt(null);
+        if (msg.announce && msg.game?.cue) setGamePrompt({ cue: msg.game.cue });
+        else if (!['ladder', 'bingo'].includes(msg.game?.kind)) setGamePrompt(null);
         if (!msg.game || gameKind(msg.game) !== 'bridge' || !msg.game.tray?.includes(selected)) setSelected(null);
         setGame(msg.game || null);
       }
@@ -223,7 +227,9 @@ export default function StudentRoom({ code }) {
   // voice here so that moving the board neither interrupts nor repeats it.
   const pop = !callEnded && game?.kind === 'phoneme' ? game : null;
   const popAudio = usePopAudio(pop, pop?.cue);
-  const ladderAudio = useWordAudio(!callEnded && game?.kind === 'ladder' ? game.cue : null, ladderPrompt);
+  const bingo = game?.kind === 'bingo';
+  const spokenGame = bingo || game?.kind === 'ladder';
+  const gameAudio = useWordAudio(!callEnded && spokenGame ? game.cue : null, gamePrompt, bingo ? game.round + game.turn : undefined);
   useEffect(() => {
     if (callEnded) call.stop();
   }, [callEnded]);
@@ -319,7 +325,7 @@ export default function StudentRoom({ code }) {
   return (
     <>
     <WhiteboardLayout
-      ladderActive={gameKind(game) === 'ladder'}
+      ladderActive={spokenGame}
       header={
         <TopBar
           title='Alphabet Whiteboard'
@@ -347,8 +353,12 @@ export default function StudentRoom({ code }) {
               <div className='min-h-0 flex-1'>
                 <PhonemeBoard audio={popAudio} state={fromWire(game)} total={game.total} onIntent={(intent) => pageSend({ t: 'game:act', act: intent })} />
               </div>
+            ) : bingo ? (
+              <BingoBoard view={game} audio={gameAudio} onMark={cell => pageSend({
+                t: 'game:act', act: { a: 'mark', cell, round: game.round, turn: game.turn },
+              })} />
             ) : gameKind(game) === 'ladder' ? (
-              <LadderBoard game={game} audio={ladderAudio} selected={selected} onSelect={setSelected} onAct={ladderAct} />
+              <LadderBoard game={game} audio={gameAudio} selected={selected} onSelect={setSelected} onAct={ladderAct} />
             ) : gameKind(game) === 'bridge' ? (
               <div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-2'>
                 <BridgeBoard game={game} selected={selected} onSelect={setSelected} onPlace={placeLetter} />
@@ -408,7 +418,7 @@ export default function StudentRoom({ code }) {
       }
       call={call}
       peerName='your tutor'
-      alphabet={wb.strip && gameKind(game) !== 'ladder' ? <AlphabetBar hands={hands.visible} me='student' canHold={toolsOn} handActions={holdActions} api={barApi} stageApi={stageApi} /> : null}
+      alphabet={wb.strip && !spokenGame ? <AlphabetBar hands={hands.visible} me='student' canHold={toolsOn} handActions={holdActions} api={barApi} stageApi={stageApi} /> : null}
       controls={layout}
       // Games keep the whole board; materials only contain this lesson's shared images.
       panels={game ? [] : [{ id: 'materials', label: 'Materials', icon: LayoutGrid, content: <MaterialsWorkspace key={`student-${code}-${keyRef.current || 'pending'}`} scope={`student-${code}-${keyRef.current || 'pending'}`} tabs={[

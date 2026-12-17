@@ -2,6 +2,13 @@ import { Link } from '../router.jsx';
 
 const ACTIVITIES = [
   {
+    to: '/sound-bingo',
+    emoji: '⭐',
+    title: 'Sound Bingo',
+    text: 'Listen for each sound and tap its spelling. Complete a line to win.',
+    tone: 'from-indigo-500 to-violet-700',
+  },
+  {
     to: '/phoneme-pop',
     emoji: '🎯',
     title: 'Phoneme Pop',

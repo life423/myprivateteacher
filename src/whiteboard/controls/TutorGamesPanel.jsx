@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import BridgeControls from '../../bridge/BridgeControls.jsx';
 import { Practice, PracticeReport } from '../../phoneme-pop/components/Practice.jsx';
+import BingoControls from '../../bingo/BingoControls.jsx';
 import LadderControls from '../../ladder/LadderControls.jsx';
 
 // The games a tutor can run, in the order they're offered. The skill tag answers the question a
@@ -9,6 +10,7 @@ import LadderControls from '../../ladder/LadderControls.jsx';
 export const GAMES = [
   { id: 'ladder', name: 'Word Ladder', skill: 'Sound swap', tone: 'bg-emerald-100 text-emerald-800', line: 'Change one sound at a time: cat → cap → map.', glyph: 'c→m', mark: 'from-violet-400 to-violet-700', open: 'Set up Word Ladder' },
   { id: 'phoneme', name: 'Phoneme Pop', skill: 'Segmenting', tone: 'bg-violet-100 text-violet-800', line: 'Split a word into its sounds, then put them back in order.', glyph: 'ă', mark: 'from-fuchsia-400 to-pink-500', open: 'Start Phoneme Pop' },
+  { id: 'bingo', name: 'Sound Bingo', skill: 'Listening', tone: 'bg-amber-100 text-amber-900', line: 'Hear a sound and mark its spelling. Fill a line to win.', glyph: '★', mark: 'from-indigo-500 to-violet-700', open: 'Set up Sound Bingo' },
   { id: 'bridge', name: 'Alphabet Bridge', skill: 'Letter order', tone: 'bg-amber-100 text-amber-800', line: 'Fill in the missing letters in alphabet order.', glyph: 'A_C', mark: 'from-amber-400 to-emerald-600', open: 'Start the bridge' },
 ];
 
@@ -45,18 +47,17 @@ function PhonemeControls({ phoneme }) {
 }
 
 // One chooser for every game. The game that's on comes first, with its controls; the others stay
-// listed below it, so switching is one tap. Word Ladder opens a set-up step, because the tutor
-// plans its chain; the others start straight away.
-export default function TutorGamesPanel({ bridge, phoneme, ladder, start, visible }) {
+// listed below it, so switching is one tap. Ladder and Bingo offer setup before replacing a running game.
+export default function TutorGamesPanel({ bridge, phoneme, ladder, bingo, start, visible }) {
   const panel = useRef(null);
   const focusNext = useRef(false);
   const [setup, setSetup] = useState(null);
-  const active = phoneme.active ? 'phoneme' : bridge.game ? 'bridge' : ladder.game ? 'ladder' : null;
+  const active = phoneme.active ? 'phoneme' : bridge.game ? 'bridge' : ladder.game ? 'ladder' : bingo.game ? 'bingo' : null;
   const open = setup || active;
 
   const choose = (id) => {
     focusNext.current = true;
-    if (id === 'ladder') setSetup('ladder');
+    if (id === 'ladder' || id === 'bingo') setSetup(id);
     else { setSetup(null); start(id); }
   };
   const back = () => { focusNext.current = true; setSetup(null); };
@@ -96,6 +97,7 @@ export default function TutorGamesPanel({ bridge, phoneme, ladder, start, visibl
           </div>
           {current.id === 'bridge' && <BridgeControls actionsFirst bridge={bridge} />}
           {current.id === 'phoneme' && <PhonemeControls phoneme={phoneme} />}
+          {current.id === 'bingo' && <BingoControls bingo={bingo} start={options => { setSetup(null); focusNext.current = true; start('bingo', options); }} />}
           {current.id === 'ladder' && <LadderControls ladder={ladder} onStart={(chain) => { setSetup(null); focusNext.current = true; start('ladder', chain); }} />}
         </section>
       ) : (
