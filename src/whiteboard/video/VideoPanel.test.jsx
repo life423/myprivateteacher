@@ -55,7 +55,7 @@ beforeEach(() => {
 afterEach(() => { mounted.splice(0).forEach((panel) => panel.unmount()); vi.unstubAllGlobals(); });
 function nodes(node) {
   if (!node || typeof node !== 'object') return [];
-  if (['CallActions', 'RetryVideo'].includes(node.type?.name)) return nodes(node.type(node.props));
+  if (['DeviceToggles', 'LeaveVideo', 'RetryVideo'].includes(node.type?.name)) return nodes(node.type(node.props));
   return [node, ...[node.props?.children].flat(Infinity).flatMap(nodes)];
 }
 const text = (node) => typeof node === 'string' ? node : Array.isArray(node) ? node.map(text).join('') : node?.props ? text(node.props.children) : '';

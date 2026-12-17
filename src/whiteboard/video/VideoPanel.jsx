@@ -126,13 +126,13 @@ function RoundButton({ onClick, label, tone = 'plain', children }) {
     danger: 'bg-rose-600 text-white hover:bg-rose-700',
   };
   return (
-    <button type='button' onClick={onClick} aria-label={label} title={label} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${tones[tone]}`}>
+    <button type='button' onClick={onClick} aria-label={label} title={label} data-tone={tone} className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${tones[tone]}`}>
       {children}
     </button>
   );
 }
 
-function CallActions({ call }) {
+function DeviceToggles({ call }) {
   return <>
     <RoundButton onClick={call.toggleMic} label={call.micOn ? 'Mute microphone' : 'Unmute microphone'} tone={call.micOn ? 'plain' : 'off'}>
       {call.micOn ? <Mic className='h-5 w-5' aria-hidden='true' /> : <MicOff className='h-5 w-5' aria-hidden='true' />}
@@ -140,10 +140,13 @@ function CallActions({ call }) {
     <RoundButton onClick={call.toggleCam} label={call.camOn ? 'Turn camera off' : 'Turn camera on'} tone={call.camOn ? 'plain' : 'off'}>
       {call.camOn ? <Video className='h-5 w-5' aria-hidden='true' /> : <VideoOff className='h-5 w-5' aria-hidden='true' />}
     </RoundButton>
-    <RoundButton onClick={call.stop} label='Leave video' tone='danger'>
-      <PhoneOff className='h-5 w-5' aria-hidden='true' />
-    </RoundButton>
   </>;
+}
+
+function LeaveVideo({ call }) {
+  return <RoundButton onClick={call.stop} label='Leave video' tone='danger'>
+    <PhoneOff className='h-5 w-5' aria-hidden='true' />
+  </RoundButton>;
 }
 
 function RetryVideo({ call, compact = false }) {
@@ -201,7 +204,8 @@ export function FaceToFace({ call, peerName, following, onReturn, preview }) {
         </button>
       </div>
       <div className="flex items-center gap-1">
-        <CallActions call={call} />
+        <DeviceToggles call={call} />
+        <LeaveVideo call={call} />
       </div>
     </div>
   </dialog>;
@@ -373,12 +377,16 @@ export default function VideoPanel({ call, player, preview, peerName, teacher = 
       </div>
       {open && !active && !call.problem && <p className='break-words text-xs leading-relaxed text-slate-600'>{message}</p>}
       {!on && call.problem && <p role="status" className="break-words text-xs font-semibold text-slate-700">{call.problem}</p>}
-      {free ? (
+      {free ? <>
+        <div className="camera-toggles">
+          <DeviceToggles call={call} />
+        </div>
         <VideoPosition windowState={windowState} onExpand={onExpand} onMinimize={() => changeOpen(false)}
-          actions={<CallActions call={call} />} muted={!call.micOn} />
-      ) : on ? !(tiny && incoming) && (
+          leave={<LeaveVideo call={call} />} />
+      </> : on ? !(tiny && incoming) && (
         <div className={`col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
-          <CallActions call={call} />
+          <DeviceToggles call={call} />
+          <LeaveVideo call={call} />
         </div>
       ) : open && floating ? startButton : null}
     </aside>

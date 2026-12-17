@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { ResizeIcon } from '../objects/ObjectSizeControl.jsx';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, MoreHorizontal, Maximize, MicOff, Minimize, PanelRightOpen, PictureInPicture2, X } from 'lucide-react';
+import { Check, MoreHorizontal, Maximize, Minimize, PanelRightOpen, PictureInPicture2, X } from 'lucide-react';
 
 export function DockButton({ windowState }) {
   const { detached, toggle } = windowState;
@@ -16,7 +16,7 @@ export function DockButton({ windowState }) {
 const corners = ['Top left', 'Top right', 'Bottom left', 'Bottom right'];
 
 // A tap opens the same controls without requiring a precise drag.
-export function VideoPosition({ windowState, onExpand, onMinimize, actions, muted }) {
+export function VideoPosition({ windowState, onExpand, onMinimize, leave }) {
   const dialog = useRef(null);
   const button = useRef(null);
   const [open, setOpen] = useState(false);
@@ -34,19 +34,17 @@ export function VideoPosition({ windowState, onExpand, onMinimize, actions, mute
   const { layout, left, placement, save, dragged, detached, movable } = windowState;
   const resizable = movable && layout.max > layout.min;
   const title = resizable ? 'Resize video or choose position' : 'Choose video position';
-  // Keep the grip mounted throughout a resize, including narrow portrait
-  // frames. Separate the touch targets vertically when they cannot fit in a row.
+  // Keep the grip mounted throughout a resize, including narrow portrait frames.
   const canGrip = resizable && (layout.width >= 96 || layout.height >= 96);
   const perform = action => {
     dialog.current.close();
     action();
   };
   return <>
-    <button type="button" ref={button} data-call-options={canGrip && !left ? 'left' : 'right'}
-      data-narrow={canGrip && layout.width < 96 ? '' : undefined}
+    <button type="button" ref={button} data-call-options={left || windowState.pinned ? 'right' : 'left'}
       aria-label="Video controls" aria-haspopup="dialog" aria-expanded={open} title="Video controls"
       onClick={() => setOpen(true)}>
-      <span>{muted ? <MicOff size={16} aria-hidden="true" /> : <MoreHorizontal size={18} aria-hidden="true" />}</span>
+      <span><MoreHorizontal size={18} aria-hidden="true" /></span>
     </button>
     {canGrip && <button type="button" data-resize-video={left ? 'left' : 'right'}
       className="video-placement-button" aria-label={title} title={title} aria-haspopup="dialog"
@@ -93,7 +91,7 @@ export function VideoPosition({ windowState, onExpand, onMinimize, actions, mute
           style={{ '--size-progress': (layout.size - layout.min) / (layout.max - layout.min) * 100 + '%' }} />
       </label>}
       <div className="mt-3 flex items-center justify-center gap-3 border-t border-slate-200 pt-3">
-        {actions}
+        {leave}
       </div>
     </dialog>, document.body)}
   </>;

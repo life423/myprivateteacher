@@ -18,15 +18,39 @@ async function verifyBounds(page, label) {
     const footer = document.querySelector('[data-board-footer]').getBoundingClientRect();
     if (box.left < frame.left - 1 || box.right > frame.right + 1 || box.top < frame.top - 1 || box.bottom > Math.min(frame.bottom, footer.top) + 1)
       errors.push(['out of bounds', box.toJSON(), frame.toJSON(), footer.top]);
+    const targets = [];
     for (const control of node.querySelectorAll('button')) {
       const r = control.getBoundingClientRect();
       if (!r.width) continue;
-      if (r.width < 44 || r.height < 44 || !control.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+      // At minimum zoom the whole picture can be just 72 by 128, or 128 by 72.
+      const minWidth = control.matches('.lesson-self-preview') ? 44 : Math.min(44, Math.max(24, box.width / 4));
+      if (r.width < minWidth - 0.1 || r.height < 44 || !control.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) ||
+          r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1 ||
+          targets.some(t => t.left < r.right - 1 && t.right > r.left + 1 && t.top < r.bottom - 1 && t.bottom > r.top + 1))
         errors.push([control.getAttribute('aria-label'), r.toJSON()]);
+      targets.push(r);
     }
     return errors;
   });
   assert.deepEqual(errors, [], label + ' ' + JSON.stringify(errors));
+}
+
+async function checkToggles(page, action) {
+  const bounds = await page.locator(panel).boundingBox();
+  const controls = page.locator('.camera-toggles');
+  const toggle = async (name, next, kind, enabled) => {
+    await button(controls, name)[action]();
+    await expect(button(controls, next)).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    assert.deepEqual(await page.locator(panel).boundingBox(), bounds);
+    const trackEnabled = await page.evaluate(kind =>
+      window.connection?.getSenders?.().find(sender => sender.track?.kind === kind)?.track.enabled, kind);
+    if (page.context().browser().browserType().name !== 'webkit') assert.equal(trackEnabled, enabled);
+  };
+  await toggle('Mute microphone', 'Unmute microphone', 'audio', false);
+  await toggle('Turn camera off', 'Turn camera on', 'video', false);
+  await toggle('Unmute microphone', 'Mute microphone', 'audio', true);
+  await toggle('Turn camera on', 'Turn camera off', 'video', true);
 }
 
 export async function checkFloatingVideo(room, { drag, out, media, checkPlayback }) {
@@ -63,6 +87,7 @@ export async function checkFloatingVideo(room, { drag, out, media, checkPlayback
   await expect(button(tutor, 'Dock video in sidebar')).toHaveCount(0);
   await expect(button(tutor, 'Leave video')).toHaveCount(0);
   await capture('desktop');
+  await checkToggles(tutor, 'click');
   const original = await windowBox.boundingBox();
   const grip = await resize.boundingBox();
   await drag(room, { x: grip.x + 22, y: grip.y + 22 }, { x: grip.x - 90, y: grip.y + 100 });
@@ -78,6 +103,7 @@ export async function checkFloatingVideo(room, { drag, out, media, checkPlayback
   await capture('snapped');
   await resize.press('Enter');
   const dialog = tutor.getByRole('dialog', { name: 'Video controls' });
+  await expect(dialog.getByRole('button', { name: /microphone|camera/i })).toHaveCount(0);
   await dialog.getByRole('slider').press('Home');
   await button(dialog, 'Top right').click();
   await button(dialog, 'Close video controls').click();
@@ -160,6 +186,7 @@ export async function checkTouchWindow(room, { drag, out }) {
     await verifyBounds(tutor, 'camera ' + width + 'x' + height);
   };
   if (room.cdp) await cameraSize(108, 192);
+  await checkToggles(tutor, 'tap');
   const original = await student.locator(panel).boundingBox();
   const picture = await student.locator(incoming).boundingBox();
   const x = picture.x + 20, y = picture.y + 20;
@@ -184,8 +211,10 @@ export async function checkTouchWindow(room, { drag, out }) {
 
   if (room.cdp) {
     await cameraSize(72, 128);
+    await checkToggles(tutor, 'tap');
     await student.evaluate(() => window.setPortrait(false));
     await cameraSize(128, 72);
+    await checkToggles(tutor, 'tap');
     await student.evaluate(() => window.setPortrait(true));
     await cameraSize(72, 128);
     const smallGrip = await grip.boundingBox();

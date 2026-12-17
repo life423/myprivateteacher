@@ -160,10 +160,12 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
         const r = node.getBoundingClientRect();
         if (node.tagName === 'VIDEO' && Math.abs(r.width - r.height * node.videoWidth / node.videoHeight) > 1) errors.push('camera aspect ratio');
         if (node.matches('.lesson-self-preview') && !r.width && !r.height) continue;
-        if (r.width < 44 || r.height < 44) errors.push([node.tagName, r.width, r.height]);
+        const overlay = node.matches('.camera-toggles button, [data-call-options], [data-resize-video]');
+        const minWidth = overlay ? Math.min(44, Math.max(24, panel.clientWidth / 4)) : 44;
+        if (r.width < minWidth - 0.2 || r.height < 44) errors.push([node.tagName, r.width, r.height]);
         for (const [x, y] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.85], [0.85, 0.15], [0.15, 0.85], [0.5, 0.97], [0.5, 0.03]]) {
           const hit = document.elementFromPoint(r.x + r.width * x, r.y + r.height * y);
-          if (!node.contains(hit) && !(node.tagName === 'VIDEO' && hit?.closest('.lesson-self-preview, [data-call-options], [data-resize-video]'))) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName]); break; }
+          if (!node.contains(hit) && !(node.tagName === 'VIDEO' && hit?.closest('.lesson-self-preview, .camera-toggles, [data-call-options], [data-resize-video]'))) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName]); break; }
         }
       }
       return errors;

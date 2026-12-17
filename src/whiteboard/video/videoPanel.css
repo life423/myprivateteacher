@@ -190,6 +190,7 @@ body:has(.lesson-video[open]) :is([data-video-state], [data-call-preview]) { vis
   z-index: 24;
 }
 [data-video-state][data-free-camera] {
+  container: floating-camera / size;
   padding: 0;
   gap: 0;
   background: transparent;
@@ -229,18 +230,59 @@ body:has(.lesson-video[open]) :is([data-video-state], [data-call-preview]) { vis
 .video-placement-button:hover,
 .video-placement-button:focus-visible { color: #5b21b6; background: #f5f3ff; }
 .video-placement-button:focus-visible { outline: 2px solid #7c3aed; }
-[data-call-options], [data-resize-video] {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
+/* Keep the device buttons centered between the two corner controls.
+   Only the buttons intercept a drag. On portrait feeds use two rows. */
+.camera-toggles, [data-call-options], [data-resize-video] {
+  --target: min(44px, 25cqw);
   position: absolute;
   bottom: 0;
   z-index: 2;
+  height: 44px;
+}
+.camera-toggles {
+  display: flex;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* Short landscape windows have no resize grip. Use its space for the
+   toggles and leave the top of the picture available for dragging. */
+@container floating-camera (width < 96px) and (height < 88px) {
+  .camera-toggles, [data-call-options] { --target: max(24px, 100cqw / 3); }
+  .camera-toggles { left: auto; right: var(--target); transform: none; }
+  .camera-toggles:has(+ [data-call-options="left"]) { left: var(--target); right: auto; }
+}
+@container floating-camera ((width < 120px) and (height >= 88px)) or ((width < 176px) and (height >= 144px)) {
+  .camera-toggles, [data-call-options], [data-resize-video] { --target: min(44px, 50cqw); }
+  .camera-toggles { bottom: 44px; }
+}
+.camera-toggles > button, [data-call-options], [data-resize-video] {
+  display: grid;
+  grid-template-columns: 100%;
+  place-items: center;
+  min-width: 0;
+  width: var(--target);
+  padding: 0;
   color: white;
   border-radius: 12px;
 }
-[data-call-options][data-narrow] { bottom: auto; top: 0; }
+.camera-toggles > button[data-tone] {
+  height: 100%;
+  background: transparent;
+}
+.camera-toggles > button > svg {
+  width: min(34px, 90%);
+  height: auto;
+  padding: min(6px, 15%);
+  background: #0f172ac9;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0f172a40;
+}
+.camera-toggles > button:hover > svg { background: #0f172a; }
+.camera-toggles > button[data-tone="off"] > svg {
+  color: #78350f;
+  background: #fef3c7;
+}
+.camera-toggles > button[data-tone="off"]:hover > svg { background: #fde68a; }
 [data-call-options="left"], [data-resize-video="left"] { left: 0; }
 [data-call-options="right"], [data-resize-video="right"] { right: 0; }
 [data-call-options] > span, [data-resize-video] > svg {
@@ -248,14 +290,15 @@ body:has(.lesson-video[open]) :is([data-video-state], [data-call-preview]) { vis
   place-items: center;
   border-radius: 50%;
   background: #0f172ac9;
-  width: 30px;
-  height: 30px;
+  width: min(30px, 90%);
+  aspect-ratio: 1;
+  height: auto;
 }
 [data-resize-video] { touch-action: none; }
 [data-resize-video] > svg { padding: 7px; }
 [data-resize-video="left"] { cursor: nesw-resize; }
 [data-resize-video="right"] { cursor: nwse-resize; }
-[data-call-options]:focus-visible, [data-resize-video]:focus-visible {
+.camera-toggles > button:focus-visible, [data-call-options]:focus-visible, [data-resize-video]:focus-visible {
   outline: 2px solid white;
   outline-offset: -3px;
 }
