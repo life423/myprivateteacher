@@ -1,0 +1,16 @@
+[data-pop-board] { container: pop / inline-size; }
+[data-pop-board] main { min-height: min-content; }
+.pop-choice { width: clamp(3rem, 15cqi, 7.25rem); }
+.pop-chip { font-size: clamp(1.25rem, 5cqi, 2rem); min-height: 2.75rem; }
+.pop-tray { gap: clamp(.3rem, 2cqi, 1.5rem); }
+@container pop (width < 32rem) {
+  [data-pop-board] main { padding: .5rem; gap: .6rem; }
+  .pop-hint { display: none; }
+  .pop-answer { padding: .6rem; gap: .5rem; }
+  .pop-answer button { font-size: .925rem; }
+}
+@container pop (width < 20rem) {
+  .pop-choice { width: 2.75rem; }
+  .pop-tray { gap: .3rem; }
+  [data-pop-board] footer > div { flex-wrap: wrap; }
+}

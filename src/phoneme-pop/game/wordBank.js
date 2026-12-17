@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { wordLists } from '../data/wordLists.js';
+import { canShuffle } from './logic.js';
 
 // The game's own words and level names: played at once, and kept if the server's bank can't load.
 export const BUILT_IN = {
@@ -11,8 +12,19 @@ export const BUILT_IN = {
   words: wordLists,
 };
 
-const usable = (bank) =>
-  Array.isArray(bank?.levels) && bank.levels.length > 0 && bank.levels.every((l) => bank.words?.[l.level]?.length > 0);
+// Leave impossible rounds out of both the picker and the progress totals.
+export function playableBank(bank) {
+  if (!Array.isArray(bank?.levels)) return null;
+  const words = {};
+  const levels = [];
+  for (const info of bank.levels) {
+    const list = bank.words?.[info.level]?.filter(canShuffle);
+    if (!list?.length) continue;
+    words[info.level] = list;
+    levels.push({ ...info, count: list.length });
+  }
+  return levels.length ? { levels, words } : null;
+}
 
 // The word bank from the server (the database), once it arrives; the built-in words until then.
 export function useWordBank() {
@@ -21,8 +33,9 @@ export function useWordBank() {
     let live = true;
     fetch('/api/words')
       .then((res) => (res.ok ? res.json() : null))
+      .then(playableBank)
       .then((next) => {
-        if (live && usable(next)) setBank(next);
+        if (live && next) setBank(next);
       })
       .catch(() => {});
     return () => {

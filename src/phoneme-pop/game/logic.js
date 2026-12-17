@@ -13,18 +13,50 @@ export function makeTiles(word) {
 
 const soundsOf = (tiles) => tiles.map((t) => t.sound).join('|');
 
-// Fisher-Yates, re-rolled so the tiles never come out already in order.
-export function shuffleTiles(tiles, rng = Math.random) {
-  if (tiles.length < 2) return [...tiles];
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+// Ignore vowel marks and tile boundaries when checking what a child can read.
+// The answer checker still compares the individual sounds.
+const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const spelling = (tiles) => plain(tiles.map(t => t.sound).join(''));
+
+export function shuffleTiles(tiles, rng = Math.random, { previous = [], word = '' } = {}) {
+  const answers = new Set([spelling(tiles), plain(word)]);
+  const repeat = previous.length === tiles.length ? spelling(previous.map(t => tiles[t.index])) : null;
+  // Fisher-Yates gives each visible arrangement equal weight, even for repeated
+  // sounds. Avoid reusing the previous round's placement when there's a choice.
+  for (let attempt = 0; tiles.length > 2 && attempt < 20; attempt += 1) {
     const out = [...tiles];
     for (let i = out.length - 1; i > 0; i -= 1) {
       const j = Math.floor(rng() * (i + 1));
       [out[i], out[j]] = [out[j], out[i]];
     }
-    if (soundsOf(out) !== soundsOf(tiles)) return out;
+    const shown = spelling(out);
+    if (!answers.has(shown) && shown !== repeat) return out;
   }
-  return [...tiles.slice(1), tiles[0]]; // rotation fallback: always out of order
+
+  // A stuck random source must still work. Two-block words have just one
+  // unsolved order, so repeating that order is necessary.
+  return swapTiles(tiles, answers, repeat);
+}
+
+function swapTiles(tiles, answers, repeat) {
+  let fallback = null;
+  for (let i = 0; i < tiles.length; i += 1) {
+    for (let j = i + 1; j < tiles.length; j += 1) {
+      const out = [...tiles];
+      [out[i], out[j]] = [out[j], out[i]];
+      const shown = spelling(out);
+      if (answers.has(shown)) continue;
+      if (shown !== repeat) return out;
+      fallback = out;
+    }
+  }
+  return fallback;
+}
+
+export function canShuffle(word) {
+  if (!Array.isArray(word?.phonemes) || !word.phonemes.length || !word.word) return false;
+  const tiles = makeTiles(word);
+  return Boolean(swapTiles(tiles, new Set([spelling(tiles), plain(word.word)])));
 }
 
 // A level is finished once every word in it is solved; skipped words come back

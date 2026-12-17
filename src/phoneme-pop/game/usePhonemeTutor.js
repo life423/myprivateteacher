@@ -1,24 +1,26 @@
 import { useRef, useState } from 'react';
 import { fromWire, toWire } from '../../../shared/phoneme.js';
+import { popWords } from '../../../shared/popWords.js';
 import { usePhonemeGame } from './usePhonemeGame.js';
 
 // Phoneme Pop on the whiteboard, from the tutor's side. The tutor's copy runs the game and sends
 // its state to the student's screen; the student's taps arrive as intents and are applied here.
 export function usePhonemeTutor(send, { context, isCurrentContext } = {}) {
   const [active, setActive] = useState(false);
+  const [lastReport, setLastReport] = useState(null);
   const activeRef = useRef(false);
   const sendRef = useRef(send);
   sendRef.current = send;
   const latest = useRef({ total: 0 }); // how many words this level has, as of the last render
 
-  const publish = (state, origin = context) => sendRef.current({ t: 'game', game: { kind: 'phoneme', ...toWire(state, latest.current.total) } }, origin);
+  const publish = (state, origin = context) => sendRef.current({ t: 'game', game: { kind: 'phoneme', ...toWire(state, latest.current.total), cue: popWords[state.word.word], size: state.word.phonemes.length } }, origin);
   const game = usePhonemeGame({
     context, isCurrentContext, enabled: active,
     onChange: (state, origin) => {
       if (activeRef.current) publish(state, origin);
     },
   });
-  latest.current.total = game.bank.words[game.state.level]?.length ?? 0;
+  latest.current.total = game.total;
 
   const start = () => {
     if (isCurrentContext && !isCurrentContext(context)) return;
@@ -27,10 +29,14 @@ export function usePhonemeTutor(send, { context, isCurrentContext } = {}) {
     // Starting on a blank page starts a fresh activity; a previous page's
     // score, selected sounds and celebration timer must not seed this page.
     const initial = game.restart(context);
-    if (initial) publish(initial, context);
+    if (initial) {
+      latest.current.total = game.bank.words[initial.level].length;
+      publish(initial, context);
+    }
   };
   const stop = () => {
     if (isCurrentContext && !isCurrentContext(context)) return;
+    if (game.state.report) setLastReport(game.state.report);
     activeRef.current = false;
     setActive(false);
     sendRef.current({ t: 'game', game: null }, context);
@@ -50,5 +56,6 @@ export function usePhonemeTutor(send, { context, isCurrentContext } = {}) {
     }
   };
 
-  return { active, state: game.state, bank: game.bank, start, stop, act: game.act, handle };
+  return { active, lastReport, state: game.state, bank: game.bank, total: game.total, configure: game.configure,
+    start, stop, act: intent => game.act(intent, context, true), handle };
 }

@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import WebSocket from 'ws';
 import { createHmac } from 'node:crypto';
+import { newLadder, studentLadder } from '../shared/ladder.js';
+import { LADDER_VERSION } from '../shared/games.js';
 import { attachRealtime } from './realtime.js';
 import { MAX_TILES, TILE_HEIGHT, soundBoxes, tileWidth } from '../shared/tiles.js';
 import { pieceSize, startingWidth } from '../shared/pieces.js';
@@ -1153,6 +1155,59 @@ describe('starting a lesson', () => {
       rt.close?.();
       gated.close();
     }
+  });
+});
+
+describe('Word Ladder in a room', () => {
+  it('keeps the plan on the tutor side through updates, page changes and reconnects', async () => {
+    const tutor = await connect();
+    tutor.send({ t: 'create', ladderVersion: LADDER_VERSION });
+    const { code, key, pageId, pageEpoch } = await tutor.take('room');
+    await tutor.take('presence');
+    const student = await connect();
+    student.send({ t: 'join', code, ladderVersion: LADDER_VERSION });
+    const seat = await student.take('room');
+    await student.take('board');
+    expect((await tutor.take('presence')).ladderReady).toBe(true);
+    const game = newLadder('cat');
+    tutor.send({ t: 'game', game, pageId, pageEpoch, announce: true });
+    const view = studentLadder(game);
+    expect(await student.take('game')).toMatchObject({ game: view, announce: true });
+    tutor.send({ t: 'game', game, pageId, pageEpoch });
+    expect(await student.take('game')).not.toHaveProperty('announce');
+
+    tutor.send({ t: 'page:duplicate', pageId, pageEpoch });
+    const duplicate = await student.take('board');
+    expect(duplicate.game).toEqual(view);
+    expect(duplicate).not.toHaveProperty('announce');
+    const restored = await connect();
+    restored.send({ t: 'create', code, key, pageProtocol: 1, ladderVersion: LADDER_VERSION });
+    expect((await restored.take('board')).game).toEqual(game);
+    expect((await restored.take('page:cache')).board.game).toEqual(game);
+    const rejoined = await connect();
+    rejoined.send({ t: 'join', code, key: seat.key, ladderVersion: LADDER_VERSION });
+    expect((await rejoined.take('board')).game).toEqual(view);
+    rejoined.ws.close();
+    restored.ws.close();
+  });
+
+  it('keeps older student tabs on the board until they refresh', async () => {
+    const tutor = await connect();
+    tutor.send({ t: 'create', ladderVersion: LADDER_VERSION });
+    const { code } = await tutor.take('room');
+    await tutor.take('presence');
+    tutor.send({ t: 'game', game: newLadder('ship') });
+    const { student, key, board } = await joinRoom(code);
+    expect(board.game).toBeNull();
+    expect((await tutor.take('presence')).ladderReady).toBe(false);
+    tutor.send({ t: 'game', game: newLadder('cat') });
+    expect((await student.take('game')).game).toBeNull();
+    const refreshed = await connect();
+    refreshed.send({ t: 'join', code, key, ladderVersion: LADDER_VERSION });
+    expect((await refreshed.take('board')).game).toEqual(studentLadder(newLadder('cat')));
+    expect((await tutor.take('presence')).ladderReady).toBe(true);
+    tutor.ws.close();
+    refreshed.ws.close();
   });
 });
 

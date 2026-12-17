@@ -14,6 +14,13 @@ import SessionImageActions from './materials/SessionImageActions.jsx';
 import PhonemeBoard from '../phoneme-pop/components/PhonemeBoard.jsx';
 import { usePhonemeTutor } from '../phoneme-pop/game/usePhonemeTutor.js';
 import { useTutorBridge } from '../bridge/useTutorBridge.js';
+import { useTutorLadder } from '../ladder/useTutorLadder.js';
+import { LADDER_VERSION } from '../../shared/games.js';
+import LadderBoard from '../ladder/LadderBoard.jsx';
+import { useWordAudio } from '../useWordAudio.js';
+import { usePopAudio } from '../phoneme-pop/game/usePopAudio.js';
+import { popWords } from '../../shared/popWords.js';
+import { LadderQuickAction } from '../ladder/LadderControls.jsx';
 import { navigate } from '../router.jsx';
 import { useRealtime } from './useRealtime.js';
 import { useFrameState } from './useFrameState.js';
@@ -60,6 +67,7 @@ const rememberedLines = () => {
 
 export default function TutorRoom() {
   const [room, setRoom] = useState(loadSaved); // { code, key } once the server hands them out
+  const [ladderReady, setLadderReady] = useState(false);
   const [studentHere, setStudentHere] = useState(false);
   const [studentTools, setStudentTools] = useState(false);
   const [tool, setTool] = useState('none');
@@ -145,10 +153,19 @@ export default function TutorRoom() {
   const call = useVideoCall('tutor', (msg) => sendRef.current(msg));
   const bridge = useTutorBridge(pageSend, { context: pageScope, isCurrentContext: currentPageContext });
   const phoneme = usePhonemeTutor(pageSend, { context: pageScope, isCurrentContext: currentPageContext });
+  const ladder = useTutorLadder(pageSend, {
+    context: pageScope, isCurrentContext: currentPageContext,
+    blocked: ladderReady ? null : studentHere
+      ? 'Ask your student to refresh the lesson before playing Word Ladder.'
+      : 'Waiting for Word Ladder support from the lesson server.',
+  });
+  const popAudio = usePopAudio(phoneme.active ? phoneme.state : null, phoneme.active ? popWords[phoneme.state.word.word] : null, true);
+  const ladderAudio = useWordAudio(ladder.board?.cue);
+  const gameOn = Boolean(bridge.game || phoneme.active || ladder.game);
 
   const { status, send } = useRealtime({
     // Asking for the saved code again lets a refresh or a deploy keep the same room.
-    hello: () => ({ t: 'create', code: roomRef.current.code, key: roomRef.current.key, pageProtocol: 1 }),
+    hello: () => ({ t: 'create', code: roomRef.current.code, key: roomRef.current.key, pageProtocol: 1, ladderVersion: LADDER_VERSION }),
     onMessage: (msg) => {
       if (call.handle(msg)) return;
       const before = wb.pageScope();
@@ -168,6 +185,7 @@ export default function TutorRoom() {
         hands.handle(msg);
         bridge.handle(msg);
         phoneme.handle(msg);
+        ladder.handle(msg);
         setStudentTools(Boolean(msg.tools));
         if (pendingLines.current) {
           wb.sendPageMessage({ t: 'lines:set', size: pendingLines.current }, { pageId: msg.pageId, pageEpoch: msg.pageEpoch });
@@ -181,6 +199,7 @@ export default function TutorRoom() {
       }
       bridge.handle(msg);
       phoneme.handle(msg);
+      ladder.handle(msg);
       if (hands.handle(msg)) return;
       if (wb.handle(msg)) return;
       if (msg.t === 'browse') return setStudentBrowse({ open: msg.open === true, pic: msg.pic || null });
@@ -205,6 +224,7 @@ export default function TutorRoom() {
           call.peerGone();
         }
         setStudentHere(msg.student);
+        setLadderReady(msg.ladderReady === true);
       } else if (msg.t === 'p') {
         setStudentMarker(
           msg.m === 'none'
@@ -358,18 +378,20 @@ export default function TutorRoom() {
     wb.sendPointer({ t: 'p', m: 'none' });
   };
 
-  // One game at a time: starting one puts the other away
-  const startBridge = () => {
-    if (phoneme.active) phoneme.stop();
-    bridge.start();
-  };
-  const startPhoneme = () => {
-    if (bridge.game) bridge.stop();
-    phoneme.start();
+  // One game at a time: starting one puts any other away
+  const startGame = (id, option) => {
+    if (id === 'ladder' && ladder.blocked) return;
+    if (id !== 'bridge' && bridge.game) bridge.stop();
+    if (id !== 'phoneme' && phoneme.active) phoneme.stop();
+    if (id !== 'ladder' && ladder.game) ladder.stop();
+    if (id === 'bridge') bridge.start();
+    else if (id === 'phoneme') phoneme.start();
+    else if (id === 'ladder') ladder.start(option);
   };
 
   let pill = <StatusPill tone='wait'>Waiting for student</StatusPill>;
   if (status !== 'open') pill = <StatusPill tone='bad'>Reconnecting…</StatusPill>;
+  else if (studentHere && ladder.game && ladder.blocked) pill = <StatusPill tone='wait'>Student needs to refresh</StatusPill>;
   else if (studentHere) pill = <StatusPill tone='good'>Student connected</StatusPill>;
 
   const pointing = hands.letters.join(' ') || null; // the letters under the two hands
@@ -377,7 +399,7 @@ export default function TutorRoom() {
   const markers = [studentMarker && { key: 'student', ...studentMarker }, myMarker && { key: 'me', ...myMarker }].filter(Boolean);
 
   // The Pictures panel's settings, shared by the side column (or sheet) and the slide-out.
-  const marksDisabled = status !== 'open' || !wb.pageReady || wb.pagePending || Boolean(bridge.game) || phoneme.active;
+  const marksDisabled = status !== 'open' || !wb.pageReady || wb.pagePending || gameOn;
   const addTeachingMark = (mark) => {
     if (marksDisabled) return null;
     const surface = stageApi.current;
@@ -455,6 +477,7 @@ export default function TutorRoom() {
   return (
     <>
     <WhiteboardLayout
+      ladderActive={Boolean(ladder.game)}
       guideOpen={lessonOpen}
       persistentControls={<>{pictureLibraryShortcut()}{guideShortcut()}</>}
       header={
@@ -500,7 +523,7 @@ export default function TutorRoom() {
         {joinHelp.hintVisible && <StudentJoinHint code={room.code} site={window.location.host} onDismiss={joinHelp.dismissHint} />}
         </div>
       }
-      tools={!(bridge.game || phoneme.active) && (
+      tools={!gameOn && (
         <ToolRail label='Your tools'>
           <ToolButton icon={MousePointer2} label='Select' pressed={tool === 'none'} onClick={() => chooseTool('none')} />
           <HandsTool hands={hands} popupVideo={popupVideo}>
@@ -530,9 +553,13 @@ export default function TutorRoom() {
           <div className='flex h-full min-h-0 flex-col'><div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-2'>
             <BridgeBoard game={bridge.game} selected={bridge.selected} onSelect={bridge.setSelected} onPlace={bridge.place} />
           </div><div className='flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50 px-1'>{pageControls}</div></div>
+        ) : ladder.game ? (
+          <div className='flex h-full min-h-0 flex-col'>
+            <LadderBoard game={ladder.board} audio={ladderAudio} selected={ladder.selected} onSelect={ladder.setSelected} onAct={ladder.act} />
+          <div className='flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50 px-1'>{pageControls}</div></div>
         ) : phoneme.active ? (
           <div className='flex h-full min-h-0 flex-col'><div className='min-h-0 flex-1'>
-            <PhonemeBoard state={phoneme.state} total={phoneme.bank.words[phoneme.state.level]?.length ?? 0} onIntent={phoneme.act} />
+            <PhonemeBoard tutor audio={popAudio} state={phoneme.state} total={phoneme.total} onIntent={phoneme.act} />
           </div><div className='flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50 px-1'>{pageControls}</div></div>
         ) : (
         <>
@@ -584,29 +611,29 @@ export default function TutorRoom() {
       }
       call={call}
       peerName='your student'
-      alphabet={wb.strip ? <AlphabetBar hands={hands.visible} me='tutor' canHold handActions={hands} api={barApi} stageApi={stageApi} /> : null}
+      alphabet={wb.strip && !ladder.game ? <AlphabetBar hands={hands.visible} me='tutor' canHold handActions={hands} api={barApi} stageApi={stageApi} /> : null}
       controls={layout}
       onPanelChange={setActivePanel}
       panels={[{
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
         content: <MaterialsWorkspace shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
-          { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} onBrowseMarks={() => browse('marks')} marksDisabled={marksDisabled} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!bridge.game && !phoneme.active ? () => stageApi.current?.showSoundBoxes() : null} /> },
+          { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} onBrowseMarks={() => browse('marks')} marksDisabled={marksDisabled} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!gameOn ? () => stageApi.current?.showSoundBoxes() : null} /> },
           libraryTab('picture', 'Pictures'),
           libraryTab('worksheet', 'Worksheets'),
         ]} lesson={{ trigger: plansTrigger, open: false, onOpen: () => setLessonOpen(true), title: lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans', detail: lessonRunner.lesson ? `${lessonRunner.lesson.title}${lessonRunner.index >= 0 ? ` · ${lessonRunner.index + 1}/${lessonRunner.lesson.activities.length}` : ''}` : null, content: null }} activity={{
           open: gamesOpen,
           onOpen: () => setGamesOpen(true),
           onClose: () => setGamesOpen(false),
-          current: phoneme.active ? 'Phoneme Pop' : bridge.game ? 'Alphabet Bridge' : null,
-          detail: phoneme.active ? `Level ${phoneme.state.level}` : bridge.game ? `${bridge.settings.length} letters` : null,
-          content: <TutorGamesPanel bridge={bridge} phoneme={phoneme} startBridge={startBridge} startPhoneme={startPhoneme} visible={gamesOpen} />,
-          quickAction: phoneme.active ? <button type='button' onClick={() => phoneme.act({ type: 'showNext' })} disabled={phoneme.state.phase !== 'tiles'} className='mt-1 min-h-11 w-full rounded-lg bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-40'>Next sound</button> : bridge.game ? <button type='button' onClick={bridge.showNext} className='mt-1 min-h-11 w-full rounded-lg bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100'>Next gap</button> : null,
+          current: phoneme.active ? 'Phoneme Pop' : bridge.game ? 'Alphabet Bridge' : ladder.game ? 'Word Ladder' : null,
+          detail: phoneme.active ? (phoneme.state.options?.focus ? 'All levels' : `Level ${phoneme.state.level}`) : bridge.game ? `${bridge.settings.length} letters` : ladder.game ? `Word ${ladder.game.step + 1} of ${ladder.chain?.words.length ?? 5}` : null,
+          content: <TutorGamesPanel bridge={bridge} phoneme={phoneme} ladder={ladder} start={startGame} visible={gamesOpen} />,
+          quickAction: phoneme.active ? <button type='button' onClick={() => phoneme.act({ type: 'showNext' })} disabled={phoneme.state.phase !== 'tiles'} className='mt-1 min-h-11 w-full rounded-lg bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-40'>Next sound</button> : bridge.game ? <button type='button' onClick={bridge.showNext} className='mt-1 min-h-11 w-full rounded-lg bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100'>Next gap</button> : ladder.game ? <LadderQuickAction ladder={ladder} /> : null,
         }} />,
       }]}
 
     />
     <TutorGuide popupVideo={popupVideo} title={lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans'} open={lessonOpen} onClose={closeGuide} returnFocusRef={guideTrigger} actions={room.code && lessonRunner.lesson ? <span className='min-[360px]:hidden'><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span> : null}>
-      <LessonPanel runner={lessonRunner} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={openLessonMaterial} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || Boolean(bridge.game) || phoneme.active} />
+      <LessonPanel runner={lessonRunner} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={openLessonMaterial} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || gameOn} />
     </TutorGuide>
     <MaterialDialog centered compact={marksOpen} popupVideo={popupVideo} id="tutor-picture-library" icon={worksheets ? FileText : LayoutGrid}
       title={marksOpen ? 'Teaching marks' : preparedMaterial ? 'Choose teaching pieces' : worksheets ? 'Worksheet library' : 'Picture library'}

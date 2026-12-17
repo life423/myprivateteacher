@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, applyAct, cleanSettings, newRound } from '../../shared/bridge.js';
+import { gameKind } from '../../shared/games.js';
 
 // The tutor's side of the bridge, inside the whiteboard. `game` is null while the bridge is put
 // away. This copy is the one that counts: it's what the student's screen follows, and the
@@ -52,8 +53,8 @@ export function useTutorBridge(send, { context, isCurrentContext } = {}) {
   // handles the same 'board' message for its own pieces.
   const handle = (msg) => {
     if (msg.t === 'board') {
-      // A reconnect gets the game that was under way (or none). Phoneme Pop is a different game.
-      const bridge = msg.game && msg.game.kind !== 'phoneme' ? msg.game : null;
+      // A reconnect gets the game that was under way (or none). Other games have their own kind.
+      const bridge = gameKind(msg.game) === 'bridge' ? msg.game : null;
       gameRef.current = bridge;
       setGame(bridge);
       setSelected(null);

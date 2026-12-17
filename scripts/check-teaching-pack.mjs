@@ -177,11 +177,27 @@ async function sheet(room,index){
     else if(kind==='boxes'){await until(()=>live.board.boxes===3,'Sound boxes should be shared');}
     else await bothCount(room,'[data-picture-piece]',++pieceCount);
     if(kind==='boxes'){
-      // Phone Fill intentionally centers newly enabled sound boxes horizontally.
-      // The explicit box action preserves scale and vertical position.
-      for(const[page,prior]of[[room.tutor,baseline],[room.student,studentBefore]]){
-        const current=await boardGeometry(page);assert.deepEqual(current.rect,prior.rect);assert.equal(current.zoom,prior.zoom);
-        assert.deepEqual(current.viewBoxes.map(value=>value.split(' ').slice(1)),prior.viewBoxes.map(value=>value.split(' ').slice(1)));
+      // The student's automatic Fill can zoom out to keep all boxes visible.
+      // Explicit tutor framing and the board's outer bounds must stay put.
+      for (const [page, prior] of [[room.tutor, baseline], [room.student, studentBefore]]) {
+        const current = await boardGeometry(page);
+        assert.deepEqual(current.rect, prior.rect);
+        if (room.mobile && page === room.student) {
+          const boxes = page.locator('[data-sound-box]');
+          await boxes.nth(2).waitFor();
+          const inside = await boxes.evaluateAll(nodes => {
+            const frame = nodes[0].closest('[data-board-surface]').getBoundingClientRect();
+            return nodes.length === 3 && nodes.every(node => {
+              const r = node.getBoundingClientRect();
+              return r.width > 0 && r.height > 0 && r.left >= frame.left && r.right <= frame.right &&
+                r.top >= frame.top && r.bottom <= frame.bottom;
+            });
+          });
+          assert(inside, 'The student must see all three sound boxes');
+        } else {
+          assert.equal(current.zoom, prior.zoom);
+          assert.deepEqual(current.viewBoxes.map(value => value.split(' ').slice(1)), prior.viewBoxes.map(value => value.split(' ').slice(1)));
+        }
       }
     }else{
       assert.deepEqual(await boardGeometry(room.tutor),baseline,'Adding a teaching piece must not move or zoom the tutor board');

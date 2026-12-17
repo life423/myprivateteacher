@@ -37,7 +37,7 @@ On a wide screen, the tutor can resize the sidebar and move the floating camera 
 - **[Alphabet Bridge](https://myprivateteacher.com/bridge)** — Fill gaps in the alphabet to build a bridge, one missing letter at a time.
 - **[Phoneme Pop](https://myprivateteacher.com/phoneme-pop)** — Hear a word, break it into sounds, and put them back in order. During a lesson, the tutor can choose a level and reveal the next sound.
 
-Open **Games** on the board for a shared activity. For a quick introduction, the [home page](https://myprivateteacher.com/) includes an interactive practice board and a captioned 30-second demo.
+Open **Games** on the board for a shared activity. In [Word Ladder](docs/classroom.md#word-ladder), the tutor reads a chain of five words and the student changes one sound at a time. For a quick introduction, the [home page](https://myprivateteacher.com/) includes an interactive practice board and a captioned 30-second demo.
 
 ## What stays private
 

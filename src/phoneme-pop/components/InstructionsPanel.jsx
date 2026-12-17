@@ -7,9 +7,9 @@ export default function InstructionsPanel({ onClose }) {
       <div className='relative max-w-7xl mx-auto pr-10'>
         <h2 className='mb-2 text-base sm:text-lg font-bold text-blue-900'>How to play</h2>
         <ol className='list-decimal list-inside space-y-1 text-sm sm:text-base text-blue-900'>
-          <li>Tap the big word to hear it and split it into sounds.</li>
+          <li>Tap the big word to split it. In Listen only, tap the speaker to hear the hidden word.</li>
           <li>Tap the sounds <strong>in the order you hear them</strong> in the word.</li>
-          <li>Each sound has a picture to help you remember it.</li>
+          <li>Each tile plays a sound. Tap a chosen tile to undo from there. Leave the extra tile out if you see one.</li>
           <li>Tap 🔊 to hear the word again.</li>
           <li>Press Check word when you're done. Harder levels give more points!</li>
           <li>Tap <strong>Level</strong> at the top to choose your level.</li>

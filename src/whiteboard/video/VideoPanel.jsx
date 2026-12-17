@@ -216,7 +216,7 @@ const activeStatuses = new Set(['starting', 'waiting', 'connecting', 'connected'
 
 // Idle video takes one compact row. Opening or hiding the picture never changes the call;
 // the same remote media element stays mounted so audio also continues while minimized.
-export default function VideoPanel({ call, player, preview, peerName, teacher = false, floating = false, pinned = false, collapse = false, onExpand }) {
+export default function VideoPanel({ ladderActive, call, player, preview, peerName, teacher = false, floating = false, pinned = false, collapse = false, onExpand }) {
   const on = Boolean(call.localStream);
   const connected = call.status === 'connected';
   const active = on || Boolean(call.remoteStream) || activeStatuses.has(call.status);
@@ -295,10 +295,12 @@ export default function VideoPanel({ call, player, preview, peerName, teacher = 
   const expandedPicture = open && active && !needsRetry;
   const incoming = expandedPicture && call.remoteStream;
   const [ratio, setRatio] = useState(4 / 3);
-  const windowState = useVideoWindow(panel, { teacher, ratio, mobile: floating, available: Boolean(on && incoming), pinned });
+  const windowState = useVideoWindow(panel, { teacher, ladderActive, ratio, mobile: floating, available: Boolean(on && incoming), pinned });
   const detached = windowState?.detached;
   const free = Boolean(windowState?.layout);
-  const slim = incoming && !free && budget < 220;
+  // Keep the student picture and call controls together on short game boards.
+  const compactGame = ladderActive && floating && !teacher && budget < 540;
+  const slim = incoming && !free && (budget < 220 || compactGame);
   const tiny = !free && floating && on && budget < (needsRetry ? 140 : 112);
   const folded = tiny && !incoming;
   // The short floating layout has only an 80–96px-wide picture beside the
@@ -307,7 +309,7 @@ export default function VideoPanel({ call, player, preview, peerName, teacher = 
   // In a single compact row only the padding surrounds the picture.
   // A second row needs another 44px for actions and an 8px gap.
   const padding = floating ? 16 : 24;
-  const previewHeight = Math.max(44, Math.min(96, budget - padding - (tiny ? 0 : 52)));
+  const previewHeight = Math.max(44, Math.min(compactGame ? budget / 6 : 96, budget - padding - (tiny ? 0 : 52)));
   const compactFloating = floating && !open;
   const launcher = !floating && !on;
   const startLabel = call.status === 'starting' ? 'Starting…' : call.peerOnVideo ? 'Join video' : 'Start video';

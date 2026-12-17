@@ -1,13 +1,13 @@
-export default function ProgressBar({ level, solvedCount, total }) {
+export default function ProgressBar({ level, focused, solvedCount, total }) {
   return (
     <div className='flex-1'>
       <div className='mb-1 text-sm text-gray-700'>
-        Level {level}: {solvedCount} of {total} words solved
+        {focused ? 'Practice' : `Level ${level}`} · {solvedCount} of {total} words solved
       </div>
       <div
         className='h-2 w-full rounded-full bg-gray-200 md:h-3'
         role='progressbar'
-        aria-label={`Level ${level} progress`}
+        aria-label={focused ? 'Practice progress' : `Level ${level} progress`}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-valuenow={solvedCount}

@@ -1,11 +1,13 @@
 import { useReducer } from 'react';
 import { wordLists } from '../data/wordLists.js';
 import { LEVELS, POINTS_PER_WORD, randomItem } from './logic.js';
+import { defaults, emptyReport, recordCheck } from './practice.js';
 
 // phase: 'word' (whole word showing) -> 'tiles' (split into sounds) -> 'celebrating'
 export function init({ level, lists }) {
   return {
     level,
+    options: defaults, report: emptyReport(), round: 1,
     solved: new Set(),
     word: randomItem(lists[level]),
     phase: 'word',
@@ -31,15 +33,20 @@ export function reducer(state, action) {
       if (state.phase !== 'tiles') return state;
       const at = state.selected.findIndex((t) => t.id === action.tile.id);
       // Tapping a chosen sound un-chooses it and everything after it.
+      if (at < 0 && state.word && state.selected.length >= state.word.phonemes.length) return state;
       const selected = at >= 0 ? state.selected.slice(0, at) : [...state.selected, action.tile];
-      return { ...state, selected, feedback: null };
+      return { ...state, selected, feedback: null, checked: false, assisted: state.assisted || Boolean(action.tutor) };
     }
+
+    case 'demonstrate':
+      return { ...state, selected: action.selected, assisted: true, checked: false, feedback: null };
 
     case 'correct':
       if (state.phase !== 'tiles') return state;
       return {
         ...state,
         phase: 'celebrating',
+        report: recordCheck(state, true),
         solved: new Set(state.solved).add(state.word.word),
         score: state.score + POINTS_PER_WORD * state.level,
         streak: state.streak + 1,
@@ -48,19 +55,21 @@ export function reducer(state, action) {
 
     case 'miss':
       if (state.phase !== 'tiles') return state;
-      return { ...state, feedback: action.reason, streak: action.reason === 'wrong-order' ? 0 : state.streak };
+      if (action.reason === 'incomplete') return { ...state, feedback: action.reason };
+      if (state.checked) return state;
+      return { ...state, feedback: action.reason, streak: 0, checked: true, retried: true, report: recordCheck(state, false) };
 
     // The message fades, but the student's sounds stay put: they can see what to change, and tap to undo
     case 'clearFeedback':
       return { ...state, feedback: null };
 
-    // The player picked a level: start it fresh. Score and streak carry on.
-    case 'chooseLevel':
-      return { ...state, level: action.level, solved: new Set(), word: action.word, phase: 'word', tiles: [], selected: [], feedback: null };
+    case 'options':
+      return { ...state, options: action.options };
 
     case 'next': {
       const { level, solved, word } = action.next;
-      return { ...state, level, solved, word, phase: 'word', tiles: [], selected: [], feedback: null };
+      return { ...state, level, solved, word, options: action.options ?? state.options, round: (state.round ?? 0) + 1,
+        checked: false, assisted: false, retried: false, phase: 'word', tiles: [], selected: [], feedback: null };
     }
 
     default:

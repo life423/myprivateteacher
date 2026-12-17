@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { usePhonemeGame } from '../game/usePhonemeGame.js';
+import { usePopAudio } from '../game/usePopAudio.js';
+import { popWords } from '../../../shared/popWords.js';
 import GameHeader from './GameHeader.jsx';
 import InstructionsPanel from './InstructionsPanel.jsx';
 import PhonemeBoard from './PhonemeBoard.jsx';
-
-// The how-to panel opens on first load for wide screens only; after that it's the player's call.
-const opensByDefault = () => window.matchMedia('(min-width: 768px)').matches;
+import { Practice, PracticeReport } from './Practice.jsx';
 
 export default function PhonemeSeparationGame() {
-  const { state, bank, act } = usePhonemeGame();
-  const [showInstructions, setShowInstructions] = useState(opensByDefault);
-
-  // A ?level= link is used once; after that the device remembers the level being played.
+  const game = usePhonemeGame();
+  const { state, bank, act, total } = game;
+  const audio = usePopAudio(state, popWords[state.word.word]);
+  const [showInstructions, setShowInstructions] = useState(false);
   useEffect(() => {
     const url = new URL(window.location.href);
     if (!url.searchParams.has('level')) return;
@@ -20,20 +20,16 @@ export default function PhonemeSeparationGame() {
   }, []);
 
   return (
-    <div className='min-h-dvh flex flex-col bg-gradient-to-b from-blue-50 to-purple-50'>
-      <GameHeader
-        showInstructions={showInstructions}
-        onToggleInstructions={() => setShowInstructions((open) => !open)}
-        level={state.level}
-        levels={bank.levels}
-        onChooseLevel={(level) => act({ type: 'chooseLevel', level })}
-        score={state.score}
-        streak={state.streak}
-      />
+    <div className="flex min-h-dvh flex-col bg-gradient-to-b from-blue-50 to-purple-50">
+      <GameHeader focused={Boolean(state.options?.focus)} showInstructions={showInstructions} onToggleInstructions={() => setShowInstructions(!showInstructions)}
+        level={state.level} levels={bank.levels} onChooseLevel={level => act({ type: 'chooseLevel', level })}
+        score={state.score} streak={state.streak} />
       {showInstructions && <InstructionsPanel onClose={() => setShowInstructions(false)} />}
-      <div className='flex min-h-0 flex-1 flex-col'>
-        <PhonemeBoard state={state} total={bank.words[state.level]?.length ?? 0} onIntent={act} />
+      <div className="mx-auto grid w-full max-w-xl items-start gap-2 px-3 pt-3 sm:grid-cols-2">
+        <Practice game={game} />
+        <PracticeReport report={state.report} />
       </div>
+      <PhonemeBoard solo state={state} audio={audio} total={total} onIntent={act} />
     </div>
   );
 }

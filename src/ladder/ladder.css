@@ -1,0 +1,72 @@
+.ladder-space {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+}
+.ladder-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container: ladder / size;
+}
+[data-ladder-board] {
+  --gap: clamp(.3rem, 1.6cqi, .75rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  width: min(100%, 44rem);
+  margin-inline: auto;
+  padding: var(--gap);
+  gap: clamp(.5rem, 3cqb, 1.5rem);
+}
+.ladder-boxes {
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  gap: var(--gap);
+  width: min(100%, calc(var(--count) * 7.5rem));
+}
+[data-ladder-box] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 2.75rem;
+  height: clamp(3.5rem, min(24cqi, 20cqb), 8rem);
+}
+.ladder-letter {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+  width: min(90%, 4.4rem);
+  height: 80%;
+  font-size: clamp(1.125rem, 7cqi, 2.25rem);
+}
+.ladder-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  padding: var(--gap);
+  max-width: 100%;
+}
+.ladder-tray button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  width: clamp(2.75rem, 13cqi, 3.5rem);
+  font-size: clamp(1.25rem, 6cqi, 1.75rem);
+  aspect-ratio: 1;
+}
+@container ladder (height < 24rem) {
+  [data-ladder-board] { gap: .25rem; padding-block: .25rem; }
+  [data-ladder-board] > button { min-height: 2.75rem; padding-block: .25rem; }
+  [data-ladder-box] { height: 3rem; }
+  .ladder-letter { font-size: 1.4rem; }
+  [data-ladder-board] ol { gap: .25rem; min-height: 0; }
+  [data-ladder-board] ol span { font-size: .875rem; padding-block: 0; }
+  [data-ladder-board] p { font-size: .95rem; line-height: 1.25; min-height: 0; }
+  .ladder-tray { gap: .25rem; padding: .125rem; }
+  .ladder-tray button { width: 2.75rem; font-size: 1.25rem; }
+}

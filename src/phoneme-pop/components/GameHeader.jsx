@@ -15,7 +15,7 @@ function Stat({ label, value, tone, children }) {
 }
 
 // The Level 1 pill, which opens a short list of every level (its skill on a second line).
-function LevelPicker({ level, levels, onChoose }) {
+function LevelPicker({ level, levels, onChoose, focused }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const box = useRef(null);
@@ -53,12 +53,12 @@ function LevelPicker({ level, levels, onChoose }) {
         onClick={() => setOpen((was) => !was)}
         aria-haspopup='menu'
         aria-expanded={open}
-        aria-label={`Level ${level}. Choose a level`}
+        aria-label={focused ? 'All levels. Choose a level' : `Level ${level}. Choose a level`}
         className={`flex items-center gap-1 rounded-xl border-2 px-2.5 py-1 text-sm font-bold text-purple-700 transition-colors sm:gap-1.5 sm:px-3.5 sm:py-1.5 sm:text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-purple-500 ${
           open ? 'border-purple-500 bg-purple-100' : 'border-purple-300 bg-purple-50 hover:border-purple-400 hover:bg-purple-100'
         }`}
       >
-        <span className='whitespace-nowrap'>Level {level}</span>
+        <span className='whitespace-nowrap'>{focused ? 'All levels' : `Level ${level}`}</span>
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden='true' />
       </button>
       {open && (
@@ -70,7 +70,7 @@ function LevelPicker({ level, levels, onChoose }) {
           {/* The little pointer up to the pill. */}
           <span aria-hidden='true' className='absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 border-l border-t border-gray-200 bg-white' />
           {levels.map((l) => {
-            const on = l.level === level;
+            const on = !focused && l.level === level;
             return (
               <button
                 key={l.level}
@@ -108,11 +108,11 @@ function LevelPicker({ level, levels, onChoose }) {
   );
 }
 
-export default function GameHeader({ showInstructions, onToggleInstructions, level, levels, onChooseLevel, score, streak }) {
+export default function GameHeader({ showInstructions, onToggleInstructions, level, levels, onChooseLevel, score, streak, focused }) {
   const Chevron = showInstructions ? ChevronUp : ChevronDown;
   return (
     <header className='bg-white shadow-md px-2 py-2 min-[400px]:px-3 sm:px-4 sm:py-3'>
-      <div className='max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3'>
+      <div className='max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3'>
         <div className='flex min-w-0 items-center gap-0.5 sm:gap-3'>
           <Link to='/' aria-label='All activities' className='shrink-0 rounded-full p-2 text-purple-700 hover:bg-purple-100'>
             <Home className='w-5 h-5' aria-hidden='true' />
@@ -131,8 +131,8 @@ export default function GameHeader({ showInstructions, onToggleInstructions, lev
             <Chevron className='hidden h-4 w-4 sm:block' aria-hidden='true' />
           </button>
         </div>
-        <div className='flex shrink-0 items-center gap-2 min-[400px]:gap-3 sm:gap-6'>
-          <LevelPicker level={level} levels={levels} onChoose={onChooseLevel} />
+        <div className='ml-auto flex shrink-0 items-center gap-2 min-[400px]:gap-3 sm:gap-6'>
+          <LevelPicker focused={focused} level={level} levels={levels} onChoose={onChooseLevel} />
           <Stat label='Score' value={score} tone='text-green-700' />
           <Stat label='Streak' value={streak} tone='text-orange-600'>
             {streak >= 3 && <Trophy className='hidden w-4 h-4 sm:w-5 sm:h-5 text-orange-500 min-[400px]:block' aria-label='On a roll!' />}

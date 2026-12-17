@@ -49,6 +49,15 @@ describe('teacher video window', () => {
     expect(windowGeometry(area, small, 9 / 16)).toMatchObject({ width: 72, height: 128, x: 928 });
   });
 
+  it('temporarily limits an enlarged camera while the ladder is in use', () => {
+    const large = { ...placement, width: 600 };
+    for (const ratio of [4 / 3, 9 / 16]) {
+      const game = windowGeometry(area, large, ratio, true);
+      expect(game.size).toBe(400);
+      expect(windowGeometry(area, large, ratio).size).toBe(600);
+    }
+  });
+
   it('keeps separate local preferences and tolerates unavailable or malformed storage', () => {
     const getItem = vi.fn(key => key.endsWith('.desktop') ? JSON.stringify(placement) : '{}');
     vi.stubGlobal('localStorage', { getItem });

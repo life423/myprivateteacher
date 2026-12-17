@@ -132,13 +132,23 @@ async function session(base, mobile, studentViewport) {
   }
   await instrument(tutor); await instrument(student);
   await tutor.goto(`${base}/whiteboard/teach`);
-  await tutor.waitForFunction(() => window.smokeReceived.some(message => message.t === 'room'));
-  const code = await tutor.evaluate(() => window.smokeReceived.find(message => message.t === 'room').code);
+  const reply = await tutor.waitForFunction(() => window.smokeReceived.find(m => m.t === 'room' || m.t === 'error'));
+  const { code, reason } = await reply.jsonValue();
+  assert(code, 'Cannot start test room: ' + reason);
   await student.goto(`${base}/whiteboard/${code}`);
   await tutor.waitForFunction(() => window.smokeReceived.some(message => message.t === 'presence' && message.student));
   for (const page of [tutor, student]) for (const button of await page.getByRole('button', { name: 'Close this message', exact: true }).all()) if (await button.isVisible()) await button.click();
   await tutor.bringToFront();
-  return { context, tutor, student, mobile, cdp: mobile && browserName !== 'webkit' ? await context.newCDPSession(tutor) : null };
+  // End each lesson explicitly so the reconnect grace period does not leave
+  // test rooms occupying the per-IP quota for subsequent scenarios.
+  const close = async () => {
+    if (!tutor.isClosed()) await tutor.evaluate(() => {
+      if (window.smokeSocket?.readyState === WebSocket.OPEN) window.smokeSocket.send(JSON.stringify({ t: 'end' }));
+    });
+    await context.close();
+    if (peerBrowser) await student.close();
+  };
+  return { context, close, tutor, student, mobile, cdp: mobile && browserName !== 'webkit' ? await context.newCDPSession(tutor) : null };
 }
 async function point(page, x, y) {
   return page.evaluate(({ x, y }) => { const svg = document.querySelector('[data-board-surface] > svg[role="img"]'); const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM()); return { x: p.x, y: p.y }; }, { x, y });
@@ -254,14 +264,14 @@ try {
     if (browserName === 'webkit') await stubWebKitMedia(room);
     const { checkCameraCorners } = await import('./check-camera-corners.mjs');
     await check(room, layoutCase, () => checkCameraCorners(room, { out, materials, drag, media: browserName !== 'webkit' }));
-    await room.context.close();
+    await room.close();
   }
   const retryCase = 'Retry video after a blocked connection';
   if (browserName !== 'webkit' && (!caseFilter || retryCase.includes(caseFilter))) {
     const { checkRetry } = await import('./edge-call.mjs');
     const room = await session(base, true, { width: 390, height: 844 });
     await check(room, retryCase, () => checkRetry(room, out));
-    await room.context.close();
+    await room.close();
   }
   if (caseFilter === 'Relay call') {
     const { checkRelay } = await import('./edge-call.mjs');
@@ -270,21 +280,21 @@ try {
     for (const { mobile, tlsOnly } of scenarios) {
       const room = await session(base, mobile, mobile ? { width: 390, height: 844 } : undefined);
       await check(room, caseFilter, () => checkRelay(room, tlsOnly));
-      await room.context.close();
+      await room.close();
     }
   }
   const controlsOnly = 'Video controls with stand-in tracks';
   if (browserName === 'webkit' && (!caseFilter || controlsOnly.includes(caseFilter))) {
     const room = await session(base, true, { width: 393, height: 852 });
     await check(room, controlsOnly, () => checkVideoControls(room, lessonSizes), room.student);
-    await room.context.close();
+    await room.close();
   }
   const reconnect = 'Call reconnect keeps teacher-led video';
   if (browserName !== 'webkit' && (!caseFilter || reconnect.includes(caseFilter))) {
     const { checkReconnect } = await import('./edge-call.mjs');
     const room = await session(base, true, { width: 390, height: 844 });
     await check(room, reconnect, () => checkReconnect(room));
-    await room.context.close();
+    await room.close();
   }
   const sidebarCase = 'Teacher sidebar stays private across screen sizes';
   if (!caseFilter || sidebarCase.includes(caseFilter)) {
@@ -292,7 +302,7 @@ try {
     for (const mobile of [false, true]) {
       const room = await session(base, mobile);
       await check(room, sidebarCase, () => checkSidebar(room, { out, drag, activate, materials, sizes: lessonSizes(mobile) }));
-      await room.context.close();
+      await room.close();
     }
   }
   // Opt-in because the rotating student uses a separately installed Edge.
@@ -307,20 +317,27 @@ try {
     if (browserName === 'webkit') await stubWebKitMedia(room);
     const { checkTouchWindow } = await import('./check-floating-video.mjs');
     await check(room, touchCase, () => checkTouchWindow(room, { drag, out }));
-    await room.context.close();
+    await room.close();
   }
   const videoCase = 'Face to face video stays visible across lesson layouts';
   if (browserName !== 'webkit' && (!caseFilter || videoCase.includes(caseFilter))) {
     const room = await session(base, true, { width: 393, height: 852 });
     await check(room, videoCase, () => checkVideo(room, { dismissLibrary, drag, materials, out, pause, root, settleSheet }));
-    await room.context.close();
+    await room.close();
+  }
+  const ladderCase = 'Word Ladder stays playable with video';
+  if (browserName === 'chrome' && (!caseFilter || ladderCase.includes(caseFilter))) {
+    const { checkWordLadder } = await import('./check-word-ladder.mjs');
+    const room = await session(base, true, { width: 393, height: 852 });
+    await check(room, ladderCase, () => checkWordLadder(room, out));
+    await room.close();
   }
   const boxesCase = 'Sound boxes fit automatically as the count and screen change';
   if (!caseFilter || boxesCase.includes(caseFilter)) {
     for (const mobile of [true, false]) {
       const room = await session(base, mobile, mobile ? { width: 393, height: 852 } : undefined);
       await check(room, boxesCase, () => checkSoundBoxView(room, { lessonSizes, countOnBoth, activate, out }), room.student);
-      await room.context.close();
+      await room.close();
     }
   }
   const controlsCase = 'Student footer focus and confirmed leave';
@@ -328,7 +345,7 @@ try {
     for (const mobile of [true, false]) {
       const room = await session(base, mobile, { width: 393, height: 852 });
       await check(room, controlsCase, () => checkStudentControls(room, { lessonSizes, countOnBoth, activate, materials, out, root }), room.student);
-      await room.context.close();
+      await room.close();
     }
   }
   const selectionCase = 'Student Select restores picture movement after drawing and erasing';
@@ -391,7 +408,7 @@ try {
         }
         return { width, height, pictureMovedOnBothScreens: true };
       }, student);
-      await room.context.close();
+      await room.close();
     }
   }
   for (const mobile of [false, true]) {
@@ -511,7 +528,8 @@ try {
       }
       return { idleWidth: bounds.width, idleHeight: bounds.height, startVisible: true, controlsInsidePanel: true, targets: controls, mediaNotStarted: true };
     });
-    await check(room, 'Materials remembers each search and picture scroll position', async () => {
+    // Filtered Games checks need the same saved searches and scroll position as the full run.
+    const prepareMaterials = async () => {
       await materials(tutor, 'Letters');
       await tutor.getByRole('searchbox', { name: 'Search letters', exact: true }).fill('sh');
       await materials(tutor, 'Pictures');
@@ -569,8 +587,10 @@ try {
       await tutor.screenshot({ path: join(out, `${mobile ? 'phone' : 'desktop'}-materials.png`) });
       await dismissLibrary(tutor);
       return { trustedTouchScroll:room.materialTouchScroll, initialScrollGeometry:room.initialScrollGeometry, independentSearches: true, pictureScrollRestored: room.pictureScroll, localCatalogCards: 28 };
-    });
+    };
+    await check(room, 'Materials remembers each search and picture scroll position', prepareMaterials);
     await check(room, 'Games stays inline, exposes level controls, and restores Materials', async () => {
+      if (room.pictureScroll == null) await prepareMaterials();
       const sentBefore = await student.evaluate(() => window.smokeReceived.length);
       await activate(room, tutor.getByRole('button', { name: 'Games', exact: true }));
       const games = tutor.locator('[data-materials-workspace]').getByRole('region', { name: 'Games', exact: true });
@@ -603,6 +623,7 @@ try {
       return { inlineNotModal: true, levelChangedOnStudent: 2, searchAndScrollRestored: true, gameContinuesWhenReturning: true };
     });
     await check(room, 'Unsent tile text survives opening Games and returning', async () => {
+      if (room.pictureScroll == null) await prepareMaterials();
       await materials(tutor, 'Letters');
       const draft = tutor.getByRole('textbox', { name: 'Add tiles', exact: true });
       await draft.fill('sh i p');
@@ -715,7 +736,7 @@ try {
       await activate(room, student.getByRole('button', { name: 'Close Materials', exact: true }));
       return { dimensions: '740x390', boardHeight: geometry.board.height, materialsUnobscured: geometry.contentBottomReachable, toolsAndVideoReachable: true };
     }, student);
-    await room.context.close();
+    await room.close();
   }
 } catch (error) { report.fatal = error.stack; }
 finally {

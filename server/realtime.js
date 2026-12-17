@@ -14,8 +14,8 @@ import { DEFAULT_LINES, isLineSize } from '../shared/lines.js';
 import { DEFAULT_HAND_SIZE } from '../shared/handSizes.js';
 import { cleanSoundBoxState, nextBoxEpoch } from '../shared/soundBoxes.js';
 import { MAX_PICTURES, MAX_PICTURE_SIDE, isPictureId } from '../shared/pieces.js';
-import { cleanAct } from '../shared/bridge.js';
-import { cleanIntent } from '../shared/phoneme.js';
+import { LADDER_VERSION } from '../shared/games.js';
+import { cleanGame, cleanStudentAct, gameForStudent } from './realtime/games.js';
 
 // Live rooms for the Alphabet Whiteboard: one tutor and one student per room.
 // Pointers go both ways. The board is an ordered list of strokes (pen ink or
@@ -23,16 +23,8 @@ import { cleanIntent } from '../shared/phoneme.js';
 // memory, so the app has to run as a single replica.
 
 const REPLACED = 4000; // close code: the same person connected again somewhere else
-const MAX_GAME_CHARS = 8000; // a game's state, as JSON: the bridge's letters, or Phoneme Pop's word and sounds
 
 const isKey = (value) => typeof value === 'string' && value.length === 32;
-
-// The tutor's game state, if it's a reasonable size. Only the tutor can send it, so it's kept as sent.
-function cleanGame(game) {
-  if (!game || typeof game !== 'object' || Array.isArray(game)) return undefined;
-  const json = JSON.stringify(game);
-  return json.length <= MAX_GAME_CHARS ? JSON.parse(json) : undefined;
-}
 
 // A part of the board (x, y, w, h in board units), tidied up, or null.
 function viewRect(m) {
@@ -149,7 +141,7 @@ export function attachRealtime(server, options = {}) {
       pictures: [...room.pictures.values()].filter(pic => role === 'tutor' || pagePictureIds(board).has(pic.id)).map(sharedPicture),
       pieces: [...board.pieces.values()],
       offers: [...board.offers.values()],
-      game: board.game,
+      game: role === 'student' ? gameForStudent(board.game, room.student) : board.game,
     };
   };
 
@@ -184,7 +176,9 @@ export function attachRealtime(server, options = {}) {
 
   const sendPresence = (room) => {
     const msg = { t: 'presence', tutor: Boolean(room.tutor), student: Boolean(room.student) };
-    send(room.tutor, msg);
+    send(room.tutor, room.tutor?.ladderVersion === LADDER_VERSION
+      ? { ...msg, ladderReady: !room.student || room.student.ladderVersion === LADDER_VERSION }
+      : msg);
     send(room.student, msg);
   };
 
@@ -303,7 +297,7 @@ export function attachRealtime(server, options = {}) {
     ...createPieceHandlers({ ...access, releasePicture, rememberPicture, sharedPicture }),
     ...createSignalingHandlers({ ...access, turn }),
 
-    // The alphabet bridge game. The tutor's copy is the one that counts: the tutor sets the game
+    // The whiteboard's games (bridge, Phoneme Pop, Word Ladder). The tutor's copy is the one that counts: the tutor sets the game
     // (or null, to put the bridge away) and the student's screen follows it. The student's moves
     // go to the tutor to apply.
     game(ws, msg) {
@@ -312,13 +306,17 @@ export function attachRealtime(server, options = {}) {
       const game = msg.game === null ? null : cleanGame(msg.game);
       if (game === undefined) return;
       room.game = game;
-      send(room.student, { t: 'game', game });
+      const view = gameForStudent(game, room.student);
+      // Announcements belong to the live action, never a saved page or reconnect.
+      const announce = view?.kind === 'ladder' && msg.announce === true;
+      send(room.student, { t: 'game', game: view, ...(announce && { announce: true }) });
     },
     'game:act'(ws, msg) {
       const room = ws.room;
       if (!room || room.student !== ws || !room.game || !allow(ws, 'game:act', DRAW_PER_SECOND)) return;
-      // What a student may send depends on the game that's on: Phoneme Pop taps, or bridge placements
-      const act = room.game.kind === 'phoneme' ? cleanIntent(msg.act) : cleanAct(msg.act);
+      // What a student may send depends on the game that's on (see shared/games.js)
+      if (room.game.kind === 'ladder' && ws.ladderVersion !== LADDER_VERSION) return;
+      const act = cleanStudentAct(room.game, msg.act);
       if (act) send(room.tutor, { t: 'game:act', act });
     },
     // A tutor opens a room, or takes theirs back after a reconnect or a server restart.
@@ -374,6 +372,7 @@ export function attachRealtime(server, options = {}) {
       if (room.tutor !== ws && room.restoreTransaction) room.restoreTransaction = null;
       replace(room, room.tutor, ws);
       room.tutor = ws;
+      ws.ladderVersion = msg.ladderVersion;
       room.pictureGeneration += 1;
       ws.room = room;
       if (msg.pageProtocol === 1) ws.pageScoped = true;
@@ -402,6 +401,7 @@ export function attachRealtime(server, options = {}) {
       if (ws.room !== room) leaveRoom(ws);
       replace(room, room.student, ws);
       room.student = ws;
+      ws.ladderVersion = msg.ladderVersion;
       room.studentKey = returning ? msg.key : randomBytes(16).toString('hex');
       ws.room = room;
       send(ws, { t: 'room', role: 'student', code: room.code, key: room.studentKey, restoring: room.restoring, ...pageHeader(room) });

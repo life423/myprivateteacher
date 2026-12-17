@@ -210,6 +210,8 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
   await tutor.setViewportSize({ width: 1440, height: 900 });
   assert.deepEqual(failures, []);
   await student.setViewportSize({ width: 1366, height: 768 });
+  // Both layouts replace the mobile sheet with a sidebar after the resize.
+  await Promise.all([tutor, student].map(page => expect(page.locator('[data-workspace-sidebar]')).toBeVisible()));
   await live(student, '[data-video-media] .camera-frame > video');
   await expect(expand(student)).toBeVisible();
   await materials(tutor, 'Pictures');

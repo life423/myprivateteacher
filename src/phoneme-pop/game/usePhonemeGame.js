@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { init, useGameState } from './useGameState.js';
-import { checkAnswer, makeTiles, pickNextWord, randomItem, shuffleTiles } from './logic.js';
+import { checkAnswer, randomItem } from './logic.js';
 import { BUILT_IN, rememberLevel, useWordBank, wantedLevel } from './wordBank.js';
-import { speak } from '../speechUtils.js';
+import { defaults, demonstrate, nextPractice, practiceLists, roundTiles } from './practice.js';
+import { popWords } from '../../../shared/popWords.js';
 
-const CELEBRATION_MS = 1800;
+const CELEBRATION_MS = 2500; // Let the last sound, word and praise finish.
 const FEEDBACK_MS = 1600;
 
 // Phoneme Pop's game, run in one place: the solo page, or the tutor's whiteboard. Every change
 // goes through act() as an intent (see shared/phoneme.js). `onChange` gets the state after each
-// change, so the whiteboard can send it to the student. Speech and timers run wherever this runs.
+// change, so the whiteboard can send it to the student. The learner's device owns playback.
 export function usePhonemeGame({ onChange, context, isCurrentContext, enabled = true } = {}) {
   const bank = useWordBank();
   const bankRef = useRef(bank);
@@ -19,12 +20,23 @@ export function usePhonemeGame({ onChange, context, isCurrentContext, enabled = 
   const current = (origin) => !isCurrentContext || isCurrentContext(origin);
   const change = (action, origin = context) => { if (current(origin)) dispatch({ ...action, publicationContext: origin }); };
   const stateRef = useRef(state);
+  const lastShuffle = useRef([]);
   stateRef.current = state;
   const settled = useRef(false); // the starting level is decided (or the player picked one)
 
-  const chooseLevel = (next, origin = context) => {
-    const list = bankRef.current.words[next];
-    if (list?.length) change({ type: 'chooseLevel', level: next, word: randomItem(list) }, origin);
+  const chooseLevel = (next, origin = context, options = { ...defaults, ...stateRef.current.options, focus: '' }) => {
+    const list = practiceLists(bankRef.current.words, next, options)[next];
+    if (list?.length) change({ type: 'next', options, next: { level: next, solved: new Set(), word: randomItem(list) } }, origin);
+  };
+
+  const configure = patch => {
+    const s = stateRef.current;
+    const options = { ...defaults, ...s.options, ...patch };
+    if ('focus' in patch || ('listen' in patch && !popWords[s.word.word])) {
+      chooseLevel(s.level, context, options);
+    } else if (('listen' in patch || 'extras' in patch) && s.phase !== 'celebrating') {
+      change({ type: 'next', options, next: { level: s.level, word: s.word, solved: s.solved } });
+    } else change({ type: 'options', options });
   };
 
   // A level only the server's bank has (a link to level 4, say) starts as soon as the bank arrives.
@@ -38,10 +50,9 @@ export function usePhonemeGame({ onChange, context, isCurrentContext, enabled = 
 
   const goToNextWord = (origin = context) => {
     if (!current(origin)) return;
-    const { level, solved, word } = stateRef.current;
-    const next = pickNextWord({ level, solved, currentWord: word }, Math.random, bankRef.current.words);
-    if (next.levelUp) speak(`Level ${next.level}!`);
-    change({ type: 'next', next }, origin);
+    const next = nextPractice(stateRef.current, bankRef.current.words);
+    if (next) change({ type: 'next', next }, origin);
+    else chooseLevel(Number(Object.keys(bankRef.current.words)[0]), origin, defaults);
   };
 
   // Timers live in effects, so moving to another word cancels them automatically.
@@ -62,31 +73,27 @@ export function usePhonemeGame({ onChange, context, isCurrentContext, enabled = 
   }, [state, stateContext]);
 
   // Applies one intent: from this screen's own taps, or from a student's (already checked).
-  const act = (intent, origin = context) => {
+  const act = (intent, origin = context, tutor = false) => {
     if (!current(origin)) return;
     const s = stateRef.current;
     switch (intent.type) {
       case 'toggleTile': {
         const tile = s.tiles.find((t) => t.id === intent.id);
-        if (tile) change({ type: 'toggleTile', tile }, origin);
+        if (tile) change({ type: 'toggleTile', tile, tutor }, origin);
         return;
       }
-      case 'split':
-        speak(s.word.word);
-        change({ type: 'split', tiles: shuffleTiles(makeTiles(s.word)) }, origin);
+      case 'split': {
+        if (s.phase !== 'word') return;
+        const tray = roundTiles(s.word, lastShuffle.current, s.options?.extras);
+        if (!tray) return goToNextWord(origin);
+        lastShuffle.current = tray.previous;
+        change({ type: 'split', tiles: tray.tiles }, origin);
         return;
-      case 'hear':
-        speak(s.word.word);
-        return;
+      }
       case 'check': {
+        if (s.phase !== 'tiles') return;
         const result = checkAnswer(s.selected, s.word);
-        if (result === 'correct') {
-          change({ type: 'correct' }, origin);
-          speak(`${s.word.word}! Great job!`);
-        } else {
-          change({ type: 'miss', reason: result }, origin);
-          speak(result === 'incomplete' ? 'Use all the sounds.' : 'Check your order. Try again!');
-        }
+        change(result === 'correct' ? { type: 'correct' } : { type: 'miss', reason: result }, origin);
         return;
       }
       case 'next':
@@ -99,9 +106,7 @@ export function usePhonemeGame({ onChange, context, isCurrentContext, enabled = 
       // The tutor's demonstration: picks the next sound in the word, as the student should
       case 'showNext': {
         if (s.phase !== 'tiles') return;
-        const sound = s.word.phonemes[s.selected.length];
-        const tile = s.tiles.find((t) => t.sound === sound && !s.selected.some((x) => x.id === t.id));
-        if (tile) change({ type: 'toggleTile', tile }, origin);
+        change({ type: 'demonstrate', selected: demonstrate(s) }, origin);
         return;
       }
       default:
@@ -117,5 +122,6 @@ export function usePhonemeGame({ onChange, context, isCurrentContext, enabled = 
     return next;
   };
 
-  return { state, bank, act, restart, restore: (next, origin = context) => change({ type: 'restore', state: next }, origin) };
+  const total = practiceLists(bank.words, state.level, state.options)[state.level]?.length || 0;
+  return { state, bank, total, configure, act, restart, restore: (next, origin = context) => change({ type: 'restore', state: next }, origin) };
 }

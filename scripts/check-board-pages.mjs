@@ -359,12 +359,12 @@ async function run(base, mobile) {
       await condition(()=>authoritative(room.code).board.game?.phase==='celebrating','A real correct answer must schedule the celebration timer');
       const game=JSON.parse(JSON.stringify(authoritative(room.code).board.game));
       await closeMaterials(room); await switchPage(room,0); const start=await tutor.evaluate(()=>window.pageSent.length);
-      await pause(2100);
+      await pause(2800);
       assert.equal(authoritative(room.code).board.game,null); assert.deepEqual(authoritative(room.code).pages.get(room.secondId).game,game);
       const messages=await tutor.evaluate(n=>window.pageSent.slice(n).filter(msg=>msg.t==='game'),start);
       assert.equal(messages.length,0,'No old celebration timer may publish after the page boundary');
       await countBoth(room,'[data-letter-tile]',3);
-      return {scheduledCelebration:true,waitedMs:2100,oldPagePublications:messages.length};
+      return {scheduledCelebration:true,waitedMs:2800,oldPagePublications:messages.length};
     });
     await check(room,'Phoneme Pop and Alphabet Bridge preserve independent per-board state',async()=>{
       await switchPage(room,1); await games(room); await activate(room,tutor.getByRole('button',{name:'Level 2',exact:true}));
@@ -486,7 +486,15 @@ async function run(base, mobile) {
         await tutor.setViewportSize({width:size.width,height:size.height});
         const style=await tutor.addStyleTag({content:`html { font-size: ${size.text}%; }`});
         try{
-          await pageTrigger(tutor).focus();await tutor.keyboard.press('Enter');await chooser(tutor).waitFor();
+          // Changing arrangements remounts the footer. Let the resize and
+          // layout commit before focusing the new keyboard target.
+          await tutor.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+          await pageTrigger(tutor).focus();
+          await pageTrigger(tutor).evaluate(button => {
+            if (document.activeElement !== button) throw new Error('Page trigger did not receive focus');
+          });
+          await tutor.keyboard.press('Enter');
+          await chooser(tutor).waitFor();
           await chooser(tutor).evaluate(node=>Promise.all(node.getAnimations({subtree:true}).map(animation=>animation.finished.catch(()=>{}))));
           const menuGeometry=await chooser(tutor).evaluate(node=>{
             const bounds=node.getBoundingClientRect();return {x:bounds.x,y:bounds.y,width:bounds.width,height:bounds.height,overflow:node.scrollWidth>node.clientWidth,

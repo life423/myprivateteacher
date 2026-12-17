@@ -24,6 +24,10 @@ import { MessageScreen, StageNotice, StatusPill, TopBar } from './ui.jsx';
 import BridgeBoard from '../bridge/BridgeBoard.jsx';
 import PhonemeBoard from '../phoneme-pop/components/PhonemeBoard.jsx';
 import { fromWire } from '../../shared/phoneme.js';
+import { gameKind, LADDER_VERSION } from '../../shared/games.js';
+import LadderBoard from '../ladder/LadderBoard.jsx';
+import { useWordAudio } from '../useWordAudio.js';
+import { usePopAudio } from '../phoneme-pop/game/usePopAudio.js';
 
 const round4 = (n) => Math.round(n * 10000) / 10000;
 
@@ -70,7 +74,8 @@ export default function StudentRoom({ code }) {
   const [tutorHere, setTutorHere] = useState(true);
   const [toolsOn, setToolsOn] = useState(false);
   const [tool, setTool] = useState('none'); // Select mode moves board objects without drawing.
-  const [game, setGame] = useState(null); // the bridge, while the tutor has it on
+  const [game, setGame] = useState(null); // the game the tutor has on (see shared/games.js), or null
+  const [ladderPrompt, setLadderPrompt] = useState(null);
   const [selected, setSelected] = useState(null); // the letter picked from the bridge's tray
   const stageApi = useRef(null);
   const readingFocus = useRef(0);
@@ -98,6 +103,7 @@ export default function StudentRoom({ code }) {
   const [myMarker, setMyMarker] = useFrameState(null);
   const [tutorMarker, setTutorMarker] = useFrameState(null);
   const keyRef = useRef(sessionStorage.getItem(storageKey));
+  const firstBoard = useRef(!keyRef.current);
   const joined = useRef(false);
   const retries = useRef(0);
   const retryTimer = useRef(null);
@@ -110,7 +116,7 @@ export default function StudentRoom({ code }) {
   const pageSend = (message, origin = pageScope) => wb.sendPageMessage(message, origin);
   const hands = useHands({ me: 'student', send: pageSend, sendThrottled: wb.sendThrottled, cancelThrottled: wb.cancelThrottled });
   const call = useVideoCall('student', (msg) => sendRef.current(msg));
-  const joinMessage = () => ({ t: 'join', code, key: keyRef.current || undefined });
+  const joinMessage = () => ({ t: 'join', code, ladderVersion: LADDER_VERSION, key: keyRef.current || undefined });
 
   // The tutor decides whether the toolbar is available.
   const applyTools = (on, announce) => {
@@ -134,11 +140,22 @@ export default function StudentRoom({ code }) {
         }
         wb.handle(msg);
         hands.handle(msg);
+        setSelected(null);
+        // A student joining after Start still needs the current word. Don't
+        // repeat it on a page restore, reconnect, or already-solved step.
+        const arriving = firstBoard.current && msg.game?.kind === 'ladder' && !msg.game.check?.solved;
+        setLadderPrompt(arriving ? { cue: msg.game.cue } : null);
+        firstBoard.current = false;
         setGame(msg.game || null);
         applyTools(Boolean(msg.tools), false);
         return;
       }
-      if (msg.t === 'game') setGame(msg.game || null);
+      if (msg.t === 'game') {
+        if (msg.announce && msg.game?.cue) setLadderPrompt({ cue: msg.game.cue });
+        else if (msg.game?.kind !== 'ladder') setLadderPrompt(null);
+        if (!msg.game || gameKind(msg.game) !== 'bridge' || !msg.game.tray?.includes(selected)) setSelected(null);
+        setGame(msg.game || null);
+      }
       if (hands.handle(msg)) return;
       if (wb.handle(msg)) return;
       if (msg.t === 'guide') {
@@ -202,6 +219,11 @@ export default function StudentRoom({ code }) {
   // Ending/replacement screens do not unmount the room. Stop local tracks and
   // cancel pending camera startup before leaving video hidden behind that screen.
   const callEnded = status === 'replaced' || Object.hasOwn(ENDINGS, phase);
+  // The responsive layout can remount the board on rotation. Keep the
+  // voice here so that moving the board neither interrupts nor repeats it.
+  const pop = !callEnded && game?.kind === 'phoneme' ? game : null;
+  const popAudio = usePopAudio(pop, pop?.cue);
+  const ladderAudio = useWordAudio(!callEnded && game?.kind === 'ladder' ? game.cue : null, ladderPrompt);
   useEffect(() => {
     if (callEnded) call.stop();
   }, [callEnded]);
@@ -254,12 +276,12 @@ export default function StudentRoom({ code }) {
     if (p) share(p, next);
   };
 
-  // A letter that's now in its gap can't be picked any more
-  useEffect(() => {
-    if (selected && game?.kind !== 'phoneme' && game && !game.tray.includes(selected)) setSelected(null);
-  }, [game, selected]);
   // The tutor applies the tap and sends the game back, so the screen shows it once it's there
   const placeLetter = (slot, letter) => pageSend({ t: 'game:act', act: { a: 'place', slot, letter } });
+  const ladderAct = (act) => {
+    if (act.a === 'put') setSelected(null);
+    pageSend({ t: 'game:act', act });
+  };
 
   const ending = ENDINGS[status === 'replaced' ? 'replaced' : phase];
   if (ending) return <MessageScreen title={ending[0]}>{ending[1]}</MessageScreen>;
@@ -297,6 +319,7 @@ export default function StudentRoom({ code }) {
   return (
     <>
     <WhiteboardLayout
+      ladderActive={gameKind(game) === 'ladder'}
       header={
         <TopBar
           title='Alphabet Whiteboard'
@@ -320,14 +343,18 @@ export default function StudentRoom({ code }) {
       renderBoard={focusControl =>
         game ? (
           <div className='flex h-full min-h-0 flex-col'>
-            {game.kind === 'phoneme' ? (
+            {gameKind(game) === 'phoneme' ? (
               <div className='min-h-0 flex-1'>
-                <PhonemeBoard state={fromWire(game)} total={game.total} onIntent={(intent) => pageSend({ t: 'game:act', act: intent })} />
+                <PhonemeBoard audio={popAudio} state={fromWire(game)} total={game.total} onIntent={(intent) => pageSend({ t: 'game:act', act: intent })} />
               </div>
-            ) : (
+            ) : gameKind(game) === 'ladder' ? (
+              <LadderBoard game={game} audio={ladderAudio} selected={selected} onSelect={setSelected} onAct={ladderAct} />
+            ) : gameKind(game) === 'bridge' ? (
               <div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-2'>
                 <BridgeBoard game={game} selected={selected} onSelect={setSelected} onPlace={placeLetter} />
               </div>
+            ) : (
+              <p role="status" className="m-auto p-4">Please refresh the lesson to see this game.</p>
             )}
             <div data-board-footer className='flex h-11 shrink-0 items-center justify-between border-t border-slate-200 bg-slate-50 px-1'>
               <BoardPageIndicator pages={wb.pages} pageId={wb.pageId} />
@@ -381,7 +408,7 @@ export default function StudentRoom({ code }) {
       }
       call={call}
       peerName='your tutor'
-      alphabet={wb.strip ? <AlphabetBar hands={hands.visible} me='student' canHold={toolsOn} handActions={holdActions} api={barApi} stageApi={stageApi} /> : null}
+      alphabet={wb.strip && gameKind(game) !== 'ladder' ? <AlphabetBar hands={hands.visible} me='student' canHold={toolsOn} handActions={holdActions} api={barApi} stageApi={stageApi} /> : null}
       controls={layout}
       // Games keep the whole board; materials only contain this lesson's shared images.
       panels={game ? [] : [{ id: 'materials', label: 'Materials', icon: LayoutGrid, content: <MaterialsWorkspace key={`student-${code}-${keyRef.current || 'pending'}`} scope={`student-${code}-${keyRef.current || 'pending'}`} tabs={[

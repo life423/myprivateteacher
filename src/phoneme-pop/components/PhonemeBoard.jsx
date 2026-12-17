@@ -1,53 +1,67 @@
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, Volume2 } from 'lucide-react';
 import WordBubble from './WordBubble.jsx';
 import TipsCarousel from './TipsCarousel.jsx';
 import PhonemeBubbles from './PhonemeBubbles.jsx';
 import CelebrationOverlay from './CelebrationOverlay.jsx';
 import ProgressBar from './ProgressBar.jsx';
+import { useLadderSpace } from '../../ladder/useLadderSpace.js';
+import './pop.css';
 
-// The game's board: the word, then its sounds to put in order, then the progress. It only shows the
-// state it's given and reports taps as intents (see shared/phoneme.js); it doesn't run the game.
-export default function PhonemeBoard({ state, total, onIntent }) {
-  const { word, phase, tiles, selected, feedback, level, solved } = state;
+function RoomArea({ children }) {
+  const host = useLadderSpace(5);
+  return <div ref={host} className="relative h-full min-h-0"><div className="absolute inset-0 overflow-auto overscroll-contain">{children}</div></div>;
+}
 
-  return (
-    <div className='flex h-full min-h-0 flex-col'>
-      <main className='relative flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-3 py-4 sm:py-6'>
-        {phase === 'word' ? (
+export default function PhonemeBoard({ state, total, audio, onIntent, solo, tutor }) {
+  const { word, phase, tiles, selected, feedback, level, solved, options } = state;
+  const hidden = options?.listen && !tutor && phase !== 'celebrating';
+  const split = () => {
+    if (tutor) audio.play();
+    onIntent({ type: 'split' });
+  };
+  const select = tile => {
+    if (tutor && !selected.some(t => t.id === tile.id)) audio.hearSound(tile.voice);
+    onIntent({ type: 'toggleTile', id: tile.id });
+  };
+  const size = state.size ?? word.phonemes?.length;
+  const board = (
+    <div data-pop-board className={`flex min-w-0 flex-col ${solo ? 'flex-1' : 'min-h-full'}`}>
+      <main className="relative flex flex-1 flex-col items-center justify-center gap-4 px-3 py-4">
+        {phase === 'word' ? hidden ? (
           <>
-            <WordBubble key={word.word} word={word} onSplit={() => onIntent({ type: 'split' })} />
-            <TipsCarousel />
+            <button type="button" onClick={audio.play} className="flex min-h-14 items-center gap-3 rounded-full bg-violet-700 px-7 py-4 text-2xl font-bold text-white shadow-lg hover:bg-violet-800">
+              <Volume2 aria-hidden="true" /> Hear word
+            </button>
+            <button type="button" onClick={split} className="min-h-11 rounded-full bg-white px-6 py-2 font-bold text-violet-800 shadow">Show tiles</button>
           </>
         ) : (
-          <PhonemeBubbles
-            tiles={tiles}
-            selected={selected}
-            feedback={feedback}
-            locked={phase === 'celebrating'}
-            onTileClick={(tile) => onIntent({ type: 'toggleTile', id: tile.id })}
-            onCheck={() => onIntent({ type: 'check' })}
-            onHearWord={() => onIntent({ type: 'hear' })}
-          />
+          <>
+            <WordBubble key={word.word} word={word} onSplit={split} />
+            {tutor && options?.listen && <p className="text-violet-800">Only you see the word.</p>}
+            {!options?.listen && <TipsCarousel />}
+          </>
+        ) : (
+          <PhonemeBubbles tiles={tiles} size={size} selected={selected} feedback={feedback}
+            checked={state.checked} mouth={options?.mouth} locked={phase === 'celebrating'}
+            onTileClick={select}
+            onCheck={() => onIntent({ type: 'check' })} onHearWord={audio.play} onHearSound={audio.hearSound} />
         )}
-        <CelebrationOverlay show={phase === 'celebrating'} />
+        {audio.status === 'blocked' && <p role="status" className="font-bold text-violet-800">Tap the speaker to turn on sound.</p>}
+        {audio.status === 'failed' && <p role="alert" className="text-amber-900">Audio unavailable. Tap the speaker to retry.</p>}
+        <CelebrationOverlay show={phase === 'celebrating'} word={word.word} />
       </main>
-
-      {/* On a phone the Tools button sits over the bottom-left corner, so the progress line clears it */}
-      <footer className='border-t bg-white px-3 pb-16 pt-2 sm:px-4 sm:py-3'>
-        <div className='mx-auto flex max-w-7xl items-center gap-4'>
-          <ProgressBar level={level} solvedCount={solved.size} total={total} />
+      <footer className="border-t bg-white px-3 py-2">
+        <div className="mx-auto flex max-w-7xl items-center gap-2">
+          <ProgressBar level={level} focused={Boolean(options?.focus || hidden)} solvedCount={solved.size} total={total} />
           {phase !== 'word' && (
-            <button
-              type='button'
-              onClick={() => onIntent({ type: 'next' })}
-              className='flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border-2 border-purple-600 px-4 py-2 text-sm font-bold text-purple-700 hover:bg-purple-50 sm:text-base'
-            >
-              <RefreshCw className='h-4 w-4' aria-hidden='true' />
-              Next word
+            <button type="button" onClick={() => onIntent({ type: 'next' })}
+              className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border-2 border-purple-600 px-3 py-2 text-sm font-bold text-purple-700 hover:bg-purple-50">
+              <RefreshCw className="size-4" aria-hidden="true" /> Next word
             </button>
           )}
         </div>
       </footer>
     </div>
   );
+  return solo ? board : <RoomArea>{board}</RoomArea>;
 }
