@@ -93,13 +93,24 @@
   justify-content: flex-end; container: tutor-video / size;
 }
 .tb-video [data-video-state] { box-shadow: 0 .1rem .27rem #0f172a18; }
+/* The picture fills the card. Buttons float over it, as on the floating tile,
+   so the student's face gets the space a button row used to take. */
 .tb-video [data-video-window="activity"] {
-  display: flex; flex-direction: column; background: white; min-height: 0; gap: .4rem;
-  height: min(100%, 75cqi + 4.25rem); padding: .55rem; border-radius: 1rem;
+  position: relative; display: flex; flex-direction: column; background: #0f172a; min-height: 0;
+  height: min(100%, 75cqi); padding: 0; border-radius: 1rem; overflow: hidden;
 }
 .tb-video [data-video-media] { flex: 1; min-height: 0; min-width: 0; }
-.tb-video .activity-call-buttons { display: flex; align-items: center; justify-content: center; gap: .45rem; }
-.tb-video .activity-call-buttons button[aria-label="Expand video"] { margin-right: auto; }
+.tb-video [data-video-media] > div:not(.camera-frame) { background: white; }
+.tb-video .activity-expand { position: absolute; top: .3rem; left: .3rem; z-index: 2; }
+.tb-video .activity-expand button { background: #0f172ab3; color: white; }
+.tb-video .activity-expand button:hover { background: #0f172a; }
+.tb-video .activity-call-buttons {
+  position: absolute; left: 0; right: 0; bottom: .35rem; z-index: 2;
+  display: flex; align-items: center; justify-content: center; gap: .35rem; pointer-events: none;
+}
+.tb-video .activity-call-buttons > * { pointer-events: auto; }
+.tb-video .activity-call-buttons[data-overlay] button[data-tone="plain"] { background: #0f172ab3; color: white; }
+.tb-video .activity-call-buttons[data-overlay] button[data-tone="plain"]:hover { background: #0f172a; }
 .tb-controls {
   grid-area: controls; display: grid; gap: .7rem; padding: 1rem 1rem .45rem;
   border-radius: 1rem; box-shadow: 0 .1rem .27rem #0f172a18; background: white;
@@ -134,15 +145,11 @@ button.tb-replay:hover, .tb-replay[data-playing=true], .tb-controls [aria-presse
 .tb-settings h2 {font-weight:750; font-size:1.25rem; margin-bottom:.9rem}
 
 @container tutor-video (width < 18rem) or (height < 11rem) {
-  .tb-video [data-video-window="activity"] {padding:.25rem; gap:.2rem}
-  .tb-video .activity-call-buttons {gap:0; justify-content:space-evenly}
-  .tb-video .activity-call-buttons button[aria-label="Expand video"] {margin-right:0}
-  .tb-video .activity-call-buttons button[aria-label="Expand video"] span, .tb-video .lesson-self-preview {display:none}
+  .tb-video .activity-call-buttons {gap:.15rem; bottom:.15rem}
+  .tb-video .activity-expand {top:.15rem; left:.15rem}
+  .tb-video .activity-expand button span, .tb-video .lesson-self-preview {display:none}
 }
 @container tutor-video (width < 13rem) {
-  .tb-video .activity-call-buttons button[aria-label="Expand video"] {position:absolute;top:.25rem;right:.25rem;min-width:2.75rem;background:transparent;color:white}
-  .tb-video .activity-call-buttons button[aria-label="Expand video"] svg {background:#0f172acc;border-radius:50%;padding:.32rem;width:1.7rem;height:1.7rem}
-  .tb-video [data-video-window="activity"] {position:relative}
   .tb-video .video-launcher {gap:0}
   .tb-video .video-launcher > span {display:none}
   .tb-video .video-launcher > button:first-of-type {flex:1;padding-inline:.25rem}
@@ -213,10 +220,8 @@ button.tb-replay:hover, .tb-replay[data-playing=true], .tb-controls [aria-presse
   .tb-tools button span {display:none}
   .tb-actions {grid-area:actions}
   .tb-call .bingo-hint {display:none}
-  .tb-video [data-video-window=activity] {flex-direction:row; height:100%}
-  .tb-video .activity-call-buttons {display:grid;grid-template-columns:repeat(2,1fr);gap:0}
-  .tb-video .activity-call-buttons button[aria-label="Expand video"] {min-width:2.75rem}
-  .tb-video .activity-call-buttons button[aria-label="Expand video"] span {display:none}
+  .tb-video [data-video-window=activity] {height:100%}
+  .tb-video .activity-expand button span {display:none}
   .tb-game[data-editing] .tb-body {grid-template-areas:"field video";grid-template-rows:minmax(0,1fr)}
 }
 /* For very short windows the page bar shares the controls column so the
