@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Menu, X } from 'lucide-react';
+import { ArrowRight, BookOpen, KeyRound, Menu, X } from 'lucide-react';
 import { Link } from '../router.jsx';
 import AccountMenu from '../account/AccountMenu.jsx';
 import { hasAccess, signOut, useAccount } from '../account/account.js';
-import { buttonClass, focusRing } from './ui.js';
+import { buttonClass, focusRing, studentButton } from './ui.js';
 import '@fontsource-variable/lexend';
 
 // The public site's top bar, shared by the home page and the games page.
@@ -47,6 +47,15 @@ export default function SiteHeader({ current = 'home', onJoin }) {
     onJoin(returnTo);
   };
   useEffect(() => () => window.clearTimeout(anchorTimerRef.current), []);
+  // The student button shimmers once, on the first page of a visit, then stays still.
+  const [shimmer, setShimmer] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('mpt-student-shimmer')) return;
+      sessionStorage.setItem('mpt-student-shimmer', '1');
+    } catch { /* private mode: shimmer anyway */ }
+    setShimmer(true);
+  }, []);
   useEffect(() => {
     if (!menu) return undefined;
     const closeOutside = (event) => {
@@ -95,7 +104,7 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-violet-600 text-white sm:h-9 sm:w-9'>
             <BookOpen className='h-5 w-5' aria-hidden='true' />
           </span>
-          <span className='min-w-0 font-head text-base font-semibold leading-tight tracking-tight sm:text-lg'>My Private Teacher</span>
+          <span className='min-w-0 font-head text-base font-semibold leading-tight tracking-tight max-[389px]:sr-only sm:text-lg'>My Private Teacher</span>
         </Link>
         <div className='hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex'>{LINKS.map((link) => navLink(link, false))}</div>
         {/* Wide screens: Sign in, Join a lesson, and one primary button for the main action. */}
@@ -107,8 +116,8 @@ export default function SiteHeader({ current = 'home', onJoin }) {
               Sign in
             </Link>
           )}
-          <JoinLink {...joinProps} className={buttonClass('neutral', 'sm')}>
-            Join a lesson
+          <JoinLink {...joinProps} className={`${studentButton} ${shimmer ? 'student-shimmer' : ''}`} aria-label="I'm a student: join a lesson">
+            <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
           </JoinLink>
           {hasAccess(tutor) ? (
             <Link to='/whiteboard/teach' className={buttonClass('primary', 'sm')}>
@@ -121,8 +130,8 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           )}
         </div>
         {/* Phones and tablets: a Join button for students, and the menu for everything else. */}
-        <JoinLink {...joinProps} className={`${buttonClass('neutral', 'sm')} ml-auto min-h-11 shrink-0 px-3 lg:hidden`}>
-          <span>Join<span className='max-[459px]:hidden'> a lesson</span></span>
+        <JoinLink {...joinProps} className={`${studentButton} ${shimmer ? 'student-shimmer' : ''} ml-auto shrink-0 lg:hidden`} aria-label="I'm a student: join a lesson">
+          <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
         </JoinLink>
         <button
           ref={menuButtonRef}

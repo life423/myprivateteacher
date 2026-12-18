@@ -99,23 +99,37 @@ function PracticeFrame() {
 }
 
 const STEPS = [
-  { title: 'Plan the lesson', text: 'Pick the words, picture cards and sound boxes for today, or bring a worksheet you already use.', Frame: PrepareFrame },
-  { title: 'Share a four-digit code', text: 'Your student goes to myprivateteacher.com and types the code. No account and no download.', Frame: ShareFrame },
-  { title: 'Teach on one board', text: 'You both move the same tiles, with video beside the board. When your student moves a tile, you see it straight away.', Frame: TeachFrame },
-  { title: 'Finish with a reading game', text: 'Play Word Ladder or another game on the same board. Your student can play it again at home, free.', Frame: PracticeFrame },
+  { title: 'Plan the lesson', text: 'Pick the words, picture cards and sound boxes for today, or bring a worksheet you already use.', points: ['Word lists, picture cards and sound boxes', 'Import a PDF worksheet and lift out just the parts you need'], Frame: PrepareFrame },
+  { title: 'Share a four-digit code', text: 'Your student goes to myprivateteacher.com and types the code. No account and no download.', points: ['Laptop to laptop, iPad to laptop, or a phone', 'Or copy the lesson link and send that instead'], Frame: ShareFrame },
+  { title: 'Teach on one board', text: 'You both move the same tiles, with video beside the board. When your student moves a tile, you see it straight away.', points: ['Tiles keep their sound colors on both screens', 'Video sits beside the board for both of you'], Frame: TeachFrame },
+  { title: 'Finish with a reading game', text: 'Play Word Ladder or another game on the same board. Your student can play it again at home, free.', points: ['Word Ladder, Sound Bingo, Phoneme Pop and Alphabet Bridge', 'Word Ladder can be played again solo, free'], Frame: PracticeFrame },
 ];
+
+// How far the page scrolls for each step while the lesson is pinned on wide screens.
+const STEP_SCROLL = 55; // vh
+
+function StepNumber({ index, active }) {
+  return <LetterTile className='shrink-0 text-2xl' kind={active ? 'vowel' : 'consonant'} aria-hidden='true'>{index + 1}</LetterTile>;
+}
 
 export default function LessonStory() {
   const [active, setActive] = useState(0);
-  const steps = useRef([]);
+  const markers = useRef([]);
   useEffect(() => {
     if (!('IntersectionObserver' in window)) return undefined;
     const observer = new IntersectionObserver((entries) => {
       for (const entry of entries) if (entry.isIntersecting) setActive(Number(entry.target.dataset.step));
-    }, { rootMargin: '-45% 0px -45% 0px' });
-    steps.current.forEach((step) => step && observer.observe(step));
+    }, { rootMargin: '-50% 0px -50% 0px' });
+    markers.current.forEach((marker) => marker && observer.observe(marker));
     return () => observer.disconnect();
   }, []);
+  // A step in the rail scrolls the page to where that step is shown.
+  const showStep = (index) => {
+    const marker = markers.current[index];
+    if (!marker) return;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: marker.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2 + 2, behavior: smooth ? 'smooth' : 'instant' });
+  };
 
   return (
     <section id='features' aria-labelledby='story-title' data-landing-chapter className='scroll-mt-20 bg-white py-section'>
@@ -126,24 +140,53 @@ export default function LessonStory() {
           <p className='mt-4 text-lg leading-relaxed text-slate-600'>Everything happens on one shared board, from planning to the last game.</p>
           <p className='mt-2 text-sm text-slate-500'>A sample lesson. Maya is an example student.</p>
         </div>
-        <div className='mt-12 grid gap-10 lg:mt-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:gap-16'>
-          <ol className='flex flex-col gap-14 lg:gap-0'>
-            {STEPS.map(({ title, text, Frame }, index) => (
-              <li key={title} ref={(element) => { steps.current[index] = element; }} data-step={index} className={`ls-step ${active === index ? 'is-active' : ''}`}>
-                <div className='lg:hidden'><Frame /></div>
-                <div className='mt-6 flex items-start gap-4 lg:mt-0'>
-                  <LetterTile className='ls-num shrink-0 text-2xl' kind={active === index ? 'vowel' : 'consonant'} aria-hidden='true'>{index + 1}</LetterTile>
-                  <div>
-                    <h3 className='font-head text-card font-semibold'>{title}</h3>
-                    <p className='mt-2 max-w-md text-lg leading-relaxed text-slate-600'>{text}</p>
-                  </div>
+
+        {/* Phones and tablets: each step with its own board. */}
+        <ol className='mt-12 flex flex-col gap-14 lg:hidden'>
+          {STEPS.map(({ title, text, Frame }, index) => (
+            <li key={title}>
+              <Frame />
+              <div className='mt-6 flex items-start gap-4'>
+                <StepNumber index={index} active />
+                <div>
+                  <h3 className='font-head text-card font-semibold'>{title}</h3>
+                  <p className='mt-2 max-w-md text-lg leading-relaxed text-slate-600'>{text}</p>
                 </div>
-              </li>
-            ))}
-          </ol>
-          <div className='hidden lg:block' aria-hidden='true'>
-            <div className='ls-sticky'>
-              {STEPS.map(({ title, Frame }, index) => <div key={title} className={`ls-frame ${active === index ? 'is-active' : ''}`}><Frame /></div>)}
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        {/* Wide screens: the lesson is pinned while you scroll; the steps rail and board change together. */}
+        <div className='ls-scene relative mt-10 hidden lg:block' style={{ height: `calc(${STEPS.length} * ${STEP_SCROLL}vh + 560px)` }}>
+          {STEPS.map(({ title }, index) => (
+            <span key={title} ref={(element) => { markers.current[index] = element; }} data-step={index} aria-hidden='true' className='absolute left-0 w-px' style={{ top: `calc(280px + ${index} * ${STEP_SCROLL}vh)`, height: `${STEP_SCROLL}vh` }} />
+          ))}
+          <div className='ls-pinned grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] items-center gap-16'>
+            <ol className='ls-rail'>
+              {STEPS.map(({ title, text, points }, index) => (
+                <li key={title} className={`ls-rail-step ${active === index ? 'is-active' : ''} ${index < active ? 'is-done' : ''}`}>
+                  <button type='button' onClick={() => showStep(index)} aria-current={active === index ? 'step' : undefined} className='flex w-full items-start gap-4 rounded-2xl text-left'>
+                    <StepNumber index={index} active={active === index} />
+                    <span className='min-w-0'>
+                      <span className='block font-head text-card font-semibold'>{title}</span>
+                      <span className='ls-rail-detail'>
+                        <span className='block min-h-0'>
+                          <span className='mt-2 block text-lg leading-relaxed text-slate-600'>{text}</span>
+                          <span className='mt-3 flex flex-col gap-1.5'>
+                            {points.map((point) => <span key={point} className='ls-point'>{point}</span>)}
+                          </span>
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div aria-hidden='true'>
+              <div className='relative'>
+                {STEPS.map(({ title, Frame }, index) => <div key={title} className={`ls-frame ${active === index ? 'is-active' : ''}`}><Frame /></div>)}
+              </div>
               <div className='ls-progress'>{STEPS.map(({ title }, index) => <span key={title} className={index <= active ? 'is-on' : ''} />)}</div>
             </div>
           </div>

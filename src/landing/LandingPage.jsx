@@ -6,7 +6,7 @@ import StickyStart from './StickyStart.jsx';
 import WordBuild from './WordBuild.jsx';
 import LandingDialog from './LandingDialog.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, PlayCircle } from 'lucide-react';
+import { ArrowRight, Check, Laptop, PlayCircle, Smartphone, Tablet } from 'lucide-react';
 import { Link } from '../router.jsx';
 import SiteHeader from './SiteHeader.jsx';
 import SiteFooter from './SiteFooter.jsx';
@@ -55,6 +55,8 @@ export default function LandingPage() {
         {/* Hero: the promise, one main action, then the visitor builds a word the way a student does. */}
         <section className='desk-dots bg-paper pb-section pt-10 sm:pt-14 lg:pt-16'>
           <div className='mx-auto max-w-6xl px-4 text-center sm:px-6'>
+            {/* Students first: a tutor's code goes straight in, without hunting for a button. */}
+            <div className='mb-8 flex justify-center sm:mb-10'><LessonJoinForm variant='strip' /></div>
             <p className={sectionLabel}>Built for dyslexia tutors</p>
             <h1 className='writing-lines mx-auto mt-3 font-head text-display font-bold'>
               Teach the sounds.{' '}
@@ -75,6 +77,10 @@ export default function LandingPage() {
             <div className='mx-auto mt-10 max-w-3xl text-left sm:mt-12'>
               <WordBuild />
             </div>
+            <p className='mx-auto mt-6 flex max-w-xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-base text-slate-600'>
+              <span className='flex items-center gap-1.5 text-slate-500' aria-hidden='true'><Laptop className='h-5 w-5' /><Tablet className='h-5 w-5' /><Smartphone className='h-5 w-5' /></span>
+              <span>Any device to any device: laptop, iPad or phone. Nothing to download.</span>
+            </p>
           </div>
         </section>
 
@@ -115,7 +121,7 @@ export default function LandingPage() {
       <StickyStart to={START} />
       <LessonDemoDialog open={demoOpen} onClose={() => setDemoOpen(false)} returnFocusRef={demoTriggerRef} />
       <LandingDialog open={joinOpen} onClose={() => setJoinOpen(false)} onOpen={() => joinFormRef.current?.open()} returnFocusRef={joinReturnRef} title='Join a lesson' keepMounted>
-        <div className='p-4 sm:p-5'><LessonJoinForm ref={joinFormRef} onDismiss={() => setJoinOpen(false)} inDialog /></div>
+        <div className='p-4 sm:p-5'><LessonJoinForm ref={joinFormRef} /></div>
       </LandingDialog>
     </div>
   );
