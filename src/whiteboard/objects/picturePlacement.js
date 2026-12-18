@@ -82,6 +82,15 @@ export function findPicturePlacement(size, centre, { pieces = [], bounds } = {})
   return fallback ? { x: fallback.x, y: fallback.y, overlaps: fallback.overlaps, crowded: true, visible: true } : null;
 }
 
+// A worksheet page is read, not arranged beside other cards: it starts as large as the
+// visible board allows (leaving a margin), instead of the small card size.
+export const WORKSHEET_FILL = 0.92;
+export function worksheetPageWidth(crop, bounds) {
+  if (!crop || !(crop.w > 0) || !(crop.h > 0)) return undefined;
+  const area = picturePlacementBounds(bounds);
+  return Math.min(area.w, area.h * crop.w / crop.h) * WORKSHEET_FILL;
+}
+
 export function picturePlacement(picture, centre, { pieces = [], bounds, crop: chosenCrop, preferredWidth, content } = {}) {
   const crop = cleanCrop(chosenCrop || defaultPictureCrop(picture), picture);
   if (!picture?.id || !crop) return null;
