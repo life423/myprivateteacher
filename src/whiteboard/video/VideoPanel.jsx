@@ -69,6 +69,8 @@ export function SelfPreview({ stream, left, onMove }) {
 // The call player owns audio. A popup can show the same incoming stream in
 // its own layer (including a native modal) without moving or restarting it.
 export function PopupVideo({ stream, peer, onExpand }) {
+  // Without onExpand (the student's view) the picture is shown but not enlarged.
+  const Frame = onExpand ? 'button' : 'div';
   const anchor = useRef(null);
   const [covered, setCovered] = useState(false);
   useLayoutEffect(() => {
@@ -112,11 +114,11 @@ export function PopupVideo({ stream, peer, onExpand }) {
       document.removeEventListener('animationend', check);
     };
   }, []);
-  return <button ref={anchor} type="button" data-call-preview={peer} aria-label={`Expand ${peer} video`} title={`Expand ${peer} video`}
-    onClick={onExpand} aria-haspopup="dialog"
+  const action = onExpand && { type: 'button', onClick: onExpand, 'aria-haspopup': 'dialog', 'aria-label': `Expand ${peer} video`, title: `Expand ${peer} video` };
+  return <Frame ref={anchor} data-call-preview={peer} {...(action || { role: 'img', 'aria-label': `${capitalise(peer)} video` })}
     className={covered ? 'camera-frame block aspect-[4/3] min-h-11 min-w-11 w-[min(22vw,15dvh,8rem)] max-w-[35%] shrink-0 rounded-lg focus-visible:outline-violet-600' : 'hidden'}>
     {covered && <StreamVideo stream={stream} className="pointer-events-none rounded-lg" />}
-  </button>;
+  </Frame>;
 }
 
 function RoundButton({ onClick, label, tone = 'plain', children }) {
@@ -158,11 +160,12 @@ function RetryVideo({ call, compact = false }) {
 
 // The original player continues to own the audio. Keep this view above the
 // different board layouts so rotating the device doesn't close it.
-export function FaceToFace({ call, peerName, following, onReturn, preview }) {
+// Only the teacher sizes this view. A student always sees the whole picture at full size.
+export function FaceToFace({ call, peerName, following, onReturn, preview, sizable = true }) {
   const dialog = useRef(null);
   const [size, setSize] = useState(100);
   const [fill, setFill] = useState(false);
-  const stageSize = call.problem ? 100 : size;
+  const stageSize = call.problem || !sizable ? 100 : size;
   useLayoutEffect(() => {
     const node = dialog.current;
     node.showModal();
@@ -172,7 +175,7 @@ export function FaceToFace({ call, peerName, following, onReturn, preview }) {
     onCancel={event => { event.preventDefault(); if (!following) onReturn(); }}
     onKeyDown={event => event.stopPropagation()}>
     <div className="flex min-h-0 flex-1 items-center justify-center">
-      <div data-video-stage={fill ? 'fill' : 'fit'} style={{ width: stageSize + '%', height: stageSize + '%' }} className="camera-frame">
+      <div data-video-stage={fill && sizable ? 'fill' : 'fit'} style={{ width: stageSize + '%', height: stageSize + '%' }} className="camera-frame">
         {call.problem ? <div className="flex h-full flex-col items-center justify-center gap-3">
           <p role="status" className="text-center font-semibold text-slate-700">{call.problem}</p>
           <RetryVideo call={call} />
@@ -188,7 +191,7 @@ export function FaceToFace({ call, peerName, following, onReturn, preview }) {
       <button type="button" onClick={onReturn} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-violet-50 px-3 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600">
         <ArrowLeft aria-hidden="true" size={18} />Back to board
       </button>}
-      <div className="lesson-video-sizing flex min-w-0 items-center justify-center gap-2">
+      {sizable && <div className="lesson-video-sizing flex min-w-0 items-center justify-center gap-2">
         <label className="flex min-w-0 max-w-64 flex-1 items-center gap-3 whitespace-nowrap px-2 text-xs font-semibold text-slate-700">
           Video size
           <input type="range" className="object-size-slider h-11 min-w-0 w-full rounded-lg focus-visible:outline-violet-600"
@@ -202,7 +205,7 @@ export function FaceToFace({ call, peerName, following, onReturn, preview }) {
           {fill ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
           {fill ? 'Fit' : 'Fill'}
         </button>
-      </div>
+      </div>}
       <div className="flex items-center gap-1">
         <DeviceToggles call={call} />
         <LeaveVideo call={call} />
@@ -220,7 +223,11 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
   const on = Boolean(call.localStream);
   const connected = call.status === 'connected';
   const active = on || Boolean(call.remoteStream) || activeStatuses.has(call.status);
-  const [open, setOpen] = useState(() => !collapse && active);
+  const [chosenOpen, setOpen] = useState(() => !collapse && active);
+  // The teacher decides how big the student sees them. A student keeps the
+  // incoming picture at its normal size: no expanding and no minimizing.
+  const locked = !teacher && Boolean(call.remoteStream);
+  const open = chosenOpen || (locked && !collapse);
   const [budget, setBudget] = useState(Infinity);
   const panel = useRef(null);
   const userMinimized = useRef(false);
@@ -360,8 +367,8 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
       style={windowState?.style || (expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined)}
       className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
       {needsRetry && <p role="status" className={tiny ? 'sr-only' : 'text-center text-sm font-semibold text-slate-700'}>{call.problem}</p>}
-      {!free && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? `col-start-2 row-start-1 flex items-center ${compactGame ? 'flex-col justify-start' : ''}` : `flex min-h-11 items-center justify-between gap-1`}>
-        {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming ? expand : compactFloating && !on ? startButton : !folded && (
+      {!free && !(locked && slim) && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? `col-start-2 row-start-1 flex items-center ${compactGame ? 'flex-col justify-start' : ''}` : `flex min-h-11 items-center justify-between gap-1`}>
+        {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming && !locked ? expand : compactFloating && !on ? startButton : !folded && (
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-700">
             <Video className='h-4 w-4 shrink-0' aria-hidden='true' />
             {!open && call.status === 'connecting' ? 'Connecting…' : 'Video'}
@@ -370,7 +377,7 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
         )}
         {incoming && teacher && !floating && <DockButton windowState={windowState} />}
         {launcher && startButton}
-        {!needsRetry && <button
+        {!needsRetry && !locked && <button
           type='button'
           onClick={() => changeOpen(!open)}
           aria-expanded={open}
