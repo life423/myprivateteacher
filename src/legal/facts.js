@@ -6,5 +6,4 @@ export const LEGAL = {
   email: 'drew@drewclark.io', // where people write about privacy, billing and these terms
   state: 'Texas', // whose law governs the Terms
   effective: 'December 18, 2026',
-  invoiceFeePercent: 5,
 };

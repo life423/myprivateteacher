@@ -1,5 +1,16 @@
 # Stripe lesson invoice payments
 
+## December 18, 2026: teacher's own Stripe account, no platform fee
+
+The owner decided that My Private Teacher takes **no fee** on lesson invoices and must carry **no Stripe cost or risk** for them. This supersedes the 5% destination-charge setup described in the older sections below, which are kept as history.
+
+- Each teacher connects their **own Stripe account**: Accounts v2 with `dashboard: 'full'`, the merchant `card_payments` capability, and `defaults.responsibilities` `fees_collector: 'stripe'`, `losses_collector: 'stripe'`. Stripe collects its fees and any negative balance from the teacher, and the teacher answers disputes in their own dashboard. These responsibilities can't be changed after an account is made.
+- Invoices, customers, invoice items, refunds and payment reads are **direct charges on the teacher's account** (`stripeAccount` on every request). No `transfer_data`, no application fee. Refunds don't reverse transfers or fees because there are none.
+- The server refuses to take a payment on any account whose responsibilities aren't both `stripe`, and checks it again before every issue.
+- Accounts made under the old setup (mapping records without `model: 'direct'`) are no longer used. Settings show **Reconnect payments**; connecting moves the old id to `legacyAccountId` and makes a new account. At the switch, live had one such account, ready, with no issued online invoice.
+- Notifications about invoices now come from teachers' accounts: a Stripe webhook endpoint for **connected accounts** at `/api/stripe/invoices/webhook`, signed with `STRIPE_INVOICE_CONNECTED_WEBHOOK_SECRET`. Only events whose `account` is a mapped teacher are reconciled. Online collection stays off until that secret is set.
+- The Platform Pricing Tool 5% rule no longer applies and should be disabled. `STRIPE_INVOICE_PRICING_VERIFIED` is no longer read. `STRIPE_INVOICE_PRICING_MODE` still works as the test/live binding; `STRIPE_INVOICE_ACCOUNT_MODE` is the new name.
+
 ## Current account choice
 
 The owner's later instruction on November 24 supersedes sandbox setup: use **My Private Teacher**, and do not connect the CLI or application to a sandbox. The installed CLI is authorized for **My Private Teacher, live** (`acct_1SNLUA42XX31N2dn`). `stripe whoami --format json` and a read-only live account request confirmed that identity. The pending extra sandbox authorization was cancelled; no sandbox was added to the CLI grant. The previous sandbox pricing configuration below is historical and is not the selected application environment.
