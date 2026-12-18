@@ -5,7 +5,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createServer } from 'vite';
 import developmentConfig from '../vite.config.js';
+import WebSocket from 'ws';
 import { createApp } from '../server/index.js';
+import { attachRealtime } from '../server/realtime.js';
+import { socketOrigins } from '../server/origins.js';
 
 // Exercise the real development proxy and Express auth routes. Only Google's
 // identity provider and the account store are local stand-ins; no cloud is used.
@@ -28,6 +31,7 @@ const accounts = {
 };
 
 let backend;
+let realtime;
 let development;
 let folder;
 let frontendPort;
@@ -42,6 +46,8 @@ beforeAll(async () => {
     received.push({ path: req.url, host: req.headers.host, origin: req.headers.origin });
     app(req, res);
   });
+  // The production origin policy, with no development addresses configured.
+  realtime = attachRealtime(backend, { allowOrigin: socketOrigins({ canonicalHost: 'myprivateteacher.com' }) });
   await new Promise((resolve, reject) => {
     backend.once('error', reject);
     backend.listen(0, '127.0.0.1', resolve);
@@ -85,6 +91,7 @@ beforeEach(() => {
 });
 
 afterAll(async () => {
+  realtime?.close();
   try {
     await development?.close();
   } finally {
@@ -186,5 +193,26 @@ describe('Google sign-in through the real Vite development proxy', () => {
     expect(response.status).toBe(200);
     expect(response.headers['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
     expect(response.headers['referrer-policy']).toBe('no-referrer-when-downgrade');
+  });
+});
+
+// Opens the classroom socket through the Vite proxy as a page on the dev server would.
+function openSocket(origin) {
+  return new Promise((resolve) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${frontendPort}/ws`, { origin, headers: { host: browserHost } });
+    ws.once('open', () => { ws.close(); resolve('open'); });
+    ws.once('unexpected-response', (_req, res) => { ws.terminate(); resolve(res.statusCode); });
+    ws.once('error', () => resolve('error'));
+  });
+}
+
+describe('classroom socket through the real Vite development proxy', () => {
+  it('accepts the dev page on any port without configuring its origin', async () => {
+    expect(frontendPort).not.toBe(3000);
+    expect(await openSocket(browserOrigin)).toBe('open');
+  });
+
+  it('refuses a socket opened by another website', async () => {
+    expect(await openSocket('https://foreign.example')).toBe(403);
   });
 });
