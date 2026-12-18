@@ -1,4 +1,5 @@
-import { Crosshair, Eye, EyeOff } from 'lucide-react';
+import { Crosshair, ExternalLink, Eye, EyeOff } from 'lucide-react';
+import { TUTOR_PAGES } from '../../account/TeacherNav.jsx';
 import { LinesButton, Switch } from './Toolbar.jsx';
 import { FocusButton } from '../ui.jsx';
 
@@ -63,6 +64,15 @@ export function TutorLessonControls({ studentTools, onStudentTools, lines, onLin
         </div>
       </section>
       {joinHelp}
+      <section aria-label='Your workspace'>
+        <h3 className='mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500'>Your workspace</h3>
+        <p className='mb-2 text-xs leading-5 text-slate-500'>Opens in a new tab, so this lesson keeps going.</p>
+        <ul className='grid gap-2'>{TUTOR_PAGES.map(({ to, key, label, Icon }) => <li key={key}>
+          <a href={to} target='_blank' rel='noopener' data-workspace-link={key} className='flex min-h-11 w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:border-violet-300 hover:bg-violet-50 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>
+            <Icon className='h-4 w-4 shrink-0 text-violet-600' aria-hidden='true' /><span className='min-w-0 flex-1 truncate'>{label}</span><ExternalLink className='h-3.5 w-3.5 shrink-0 text-slate-400' aria-hidden='true' /><span className='sr-only'>(opens in a new tab)</span>
+          </a>
+        </li>)}</ul>
+      </section>
     </div>
   );
 }

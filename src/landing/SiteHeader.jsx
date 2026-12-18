@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, KeyRound, Menu, X } from 'lucide-react';
 import { Link } from '../router.jsx';
 import AccountMenu from '../account/AccountMenu.jsx';
+import { TUTOR_PAGES } from '../account/TeacherNav.jsx';
 import { hasAccess, signOut, useAccount } from '../account/account.js';
 import { buttonClass, focusRing, studentButton } from './ui.js';
 import '@fontsource-variable/lexend';
@@ -133,9 +134,13 @@ export default function SiteHeader({ current = 'home', onJoin }) {
             <div className='mt-3 grid gap-2'>
               {tutor ? (
                 <>
-                  <Link to='/account' className='rounded-xl px-4 py-3 text-center font-semibold text-ink hover:bg-slate-50'>
-                    My account
-                  </Link>
+                  <div className='grid grid-cols-2 gap-2'>
+                    {TUTOR_PAGES.map(({ to, key, label, Icon }) => (
+                      <Link key={key} to={to} className='flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 font-semibold text-ink hover:border-violet-300 hover:bg-violet-50'>
+                        <Icon className='h-4 w-4 shrink-0 text-violet-600' aria-hidden='true' />{label}
+                      </Link>
+                    ))}
+                  </div>
                   <button
                     type='button'
                     onClick={() => {

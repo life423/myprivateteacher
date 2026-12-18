@@ -20,7 +20,7 @@ describe('the tutor lesson-control groups', () => {
   it('shows Student tools first without another disclosure', () => {
     const { tree, props } = controls();
     expect(nodes(tree).filter((node) => node.type === 'section').map((node) => node.props['aria-label'])).toEqual([
-      'Student participation', 'Board appearance', 'View together',
+      'Student participation', 'Board appearance', 'View together', 'Your workspace',
     ]);
     const switches = nodes(tree).filter((node) => node.type === Switch);
     expect(switches.map((node) => node.props.label)).toEqual(['Student tools', 'Alphabet strip']);
@@ -60,5 +60,15 @@ describe('the tutor lesson-control groups', () => {
     expect(props.onStudentView).toHaveBeenCalledOnce();
     find(tree, (node) => node.type === FocusButton).props.onClick();
     expect(props.onFocus).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the tutor workspace links in a lesson', () => {
+  it('reaches every tutor page in a new tab, so the lesson keeps going', () => {
+    const tree = TutorLessonControls({ studentTools: false, onStudentTools() {}, lines: 0, onLines() {}, strip: true, onStrip() {}, showStudentView: false, onStudentView() {}, studentHere: false, onShareView() {}, onFocus() {} });
+    const walk = (node) => Array.isArray(node) ? node.flatMap(walk) : node && typeof node === 'object' ? [node, ...walk(node.props?.children)] : [];
+    const links = walk(tree).filter((node) => node.type === 'a');
+    expect(links.map((node) => node.props.href)).toEqual(['/lessons', '/calendar', '/invoices', '/account']);
+    expect(links.every((node) => node.props.target === '_blank' && node.props.rel === 'noopener')).toBe(true);
   });
 });
