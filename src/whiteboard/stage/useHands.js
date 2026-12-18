@@ -16,7 +16,7 @@ const fromServer = (h) => ({
   letter: h?.letter ?? null,
   by: h?.by ?? null,
 });
-const START = { r: fromServer({ on: true, x: 0.6 }), l: fromServer({ on: false, x: 0.4 }) };
+const START = { r: fromServer({ on: false, x: 0.6 }), l: fromServer({ on: false, x: 0.4 }) };
 const isPoint = (point) => Number.isFinite(point?.x) && Number.isFinite(point?.y);
 
 export function useHands({ me, send, sendThrottled, cancelThrottled = null }) {

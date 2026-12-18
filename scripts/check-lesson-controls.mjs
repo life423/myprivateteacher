@@ -224,10 +224,13 @@ async function runViewport(base, viewport) {
     const right = handsPanel(tutor).getByRole('button', { name: 'Right hand', exact: true });
     const size = handsPanel(tutor).getByRole('combobox', { name: 'Hand size' });
     assert.equal(await left.getAttribute('aria-pressed'), 'false');
-    assert.equal(await right.getAttribute('aria-pressed'), 'true');
-    await left.press('Space');
+    // Both hands start put away, on both boards.
+    assert.equal(await right.getAttribute('aria-pressed'), 'false');
     const glove = (page, side) => page.locator(`svg:not(button svg) g[data-hand="${side}"]:visible`).first();
-    for (const page of [tutor, student]) await glove(page, 'l').waitFor();
+    for (const page of [tutor, student]) assert.equal(await page.locator('svg:not(button svg) g[data-hand]:visible').count(), 0);
+    await left.press('Space');
+    await right.press('Space');
+    for (const page of [tutor, student]) { await glove(page, 'l').waitFor(); await glove(page, 'r').waitFor(); }
     const rightGlove = glove(student, 'r');
     // Width is measured on the rendered glove, on whichever surface is visible.
     const width = async () => (await rightGlove.boundingBox()).width;
@@ -246,7 +249,7 @@ async function runViewport(base, viewport) {
       await glove(page, 'r').waitFor({ state: 'hidden' });
       assert(await glove(page, 'l').isVisible());
     }
-    await right.click(); await left.click(); await size.selectOption('Medium');
+    await left.click(); await size.selectOption('Medium');
     const bounds = await handsPanel(tutor).boundingBox();
     assert(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width + 1 && bounds.y + bounds.height <= viewport.height + 1);
     const palette = tutor.locator('[data-floating-tool-panel]');

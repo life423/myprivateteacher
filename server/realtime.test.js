@@ -72,6 +72,13 @@ async function joinRoom(code, key) {
   return { student, key: room.key, board };
 }
 
+// Each lesson starts with both hands put away. Bring the right one out the way
+// the Hands tool does, and let every screen hear it.
+async function handOut(tutor, ...others) {
+  tutor.send({ t: 'hands', r: true });
+  for (const client of [tutor, ...others]) await client.take('hands');
+}
+
 async function withTools() {
   const { tutor, code, key } = await openRoom();
   const { student } = await joinRoom(code);
@@ -183,6 +190,7 @@ describe('whiteboard rooms', () => {
   it('does not leak an ended room’s held-hand timeout into a new lesson on the same socket', async () => {
     const { tutor, code } = await openRoom();
     const oldRoom = realtime.rooms.get(code);
+    await handOut(tutor);
     tutor.send({ t: 'hand', side: 'r', a: 'grab' });
     expect(await tutor.take('hand')).toMatchObject({ side: 'r', by: 'tutor' });
     tutor.send({ t: 'end' });
@@ -191,6 +199,7 @@ describe('whiteboard rooms', () => {
     tutor.send({ t: 'create' });
     const next = await tutor.take('room');
     expect(realtime.rooms.get(next.code)).not.toBe(oldRoom);
+    await handOut(tutor);
     tutor.send({ t: 'hand', side: 'r', a: 'grab' });
     await tutor.take('hand');
     tutor.send({ t: 'hand', side: 'r', a: 'drop', x: 0.8, y: 0.6 });
@@ -212,6 +221,7 @@ describe('whiteboard rooms', () => {
       const tutor = await connect(ORIGIN, `ws://localhost:${local.address().port}/ws`);
       tutor.send({ t: 'create' });
       const { code } = await tutor.take('room');
+      await handOut(tutor);
       tutor.send({ t: 'hand', side: 'r', a: 'grab' });
       await tutor.take('hand');
       const room = rt.rooms.get(code);
@@ -366,17 +376,18 @@ describe('drawing', () => {
 });
 
 describe('pointers', () => {
-  it('shares two hands: the right one out to start, both on the board for whoever joins', async () => {
+  it('shares two hands, both put away to start, on the board for whoever joins', async () => {
     const { code } = await openRoom();
     const { board } = await joinRoom(code);
     expect(board.reason).toBe('sync');
-    expect(board.hands.r).toMatchObject({ on: true, by: null });
+    expect(board.hands.r).toMatchObject({ on: false, by: null });
     expect(board.hands.l).toMatchObject({ on: false, by: null });
   });
 
   it('lets whoever holds a hand move it, and the tutor take one back from the student', async () => {
     const { tutor, code } = await openRoom();
     const { student } = await joinRoom(code);
+    await handOut(tutor, student);
     student.send({ t: 'hand', side: 'r', a: 'grab' }); // no tools yet: nothing
     await nothing(tutor, 'hand');
     tutor.send({ t: 'tools', on: true });
@@ -403,6 +414,7 @@ describe('pointers', () => {
   it('commits the final hand position after its movement budget is exhausted and ignores late moves', async () => {
     const { tutor, code } = await openRoom();
     const { student } = await joinRoom(code);
+    await handOut(tutor, student);
     tutor.send({ t: 'hand', side: 'r', a: 'grab' });
     await tutor.take('hand');
     await student.take('hand');
@@ -427,6 +439,7 @@ describe('pointers', () => {
 
   it('accepts final coordinates only from the current hand holder', async () => {
     const { tutor, student, code } = await withTools();
+    await handOut(tutor, student);
     student.send({ t: 'hand', side: 'r', a: 'grab' });
     await tutor.take('hand');
     await student.take('hand');
@@ -450,6 +463,7 @@ describe('pointers', () => {
   it('clamps final coordinates and clears an omitted final letter', async () => {
     const { tutor, code } = await openRoom();
     const { student } = await joinRoom(code);
+    await handOut(tutor, student);
     tutor.send({ t: 'hand', side: 'r', a: 'grab' });
     await tutor.take('hand'); await student.take('hand');
     tutor.send({ t: 'hand', side: 'r', a: 'drop', x: -2, y: 3, letter: 'Z' });
@@ -475,6 +489,7 @@ describe('pointers', () => {
   ])('discards a drop with %s but releases ownership at the last valid point', async (_, point) => {
     const { tutor, code } = await openRoom();
     const { student } = await joinRoom(code);
+    await handOut(tutor, student);
     tutor.send({ t: 'hand', side: 'r', a: 'grab' });
     await tutor.take('hand'); await student.take('hand');
     tutor.send({ t: 'hand', side: 'r', a: 'move', x: 0.25, y: 0.35, letter: 'A' });
@@ -487,6 +502,7 @@ describe('pointers', () => {
   it('retains the last accepted point for legacy coordinate-free hand drops', async () => {
     const { tutor, code } = await openRoom();
     const { student } = await joinRoom(code);
+    await handOut(tutor, student);
     tutor.send({ t: 'hand', side: 'r', a: 'grab' });
     await tutor.take('hand'); await student.take('hand');
     tutor.send({ t: 'hand', side: 'r', a: 'move', x: 0.2, y: 0.3, letter: 'A' });
@@ -500,6 +516,7 @@ describe('pointers', () => {
     const { student } = await joinRoom(code);
     tutor.send({ t: 'tools', on: true });
     await student.take('tools');
+    await handOut(tutor, student);
     student.send({ t: 'hand', side: 'r', a: 'grab' });
     expect(await tutor.take('hand')).toMatchObject({ side: 'r', by: 'student' });
     tutor.send({ t: 'tools', on: false });

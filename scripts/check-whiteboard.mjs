@@ -433,6 +433,15 @@ try {
       return { input: room.cdp ? 'trusted touch' : 'mouse', noTileCreation: true };
     });
     await check(room, 'Existing pointing glove moves and releases on both screens', async () => {
+      // Lessons start with both hands put away: bring the right one out from the Hands tool.
+      if (!await tutor.getByRole('button', { name: 'Hands', exact: true }).isVisible())
+        await tutor.getByRole('button', { name: /^Show (drawing )?tools$/i }).click();
+      await tutor.getByRole('button', { name: 'Hands', exact: true }).click();
+      const handsPanel = tutor.getByRole('dialog', { name: 'Pointing hands', exact: true });
+      await handsPanel.getByRole('button', { name: 'Right hand', exact: true }).click();
+      await student.waitForFunction(() => window.smokeReceived.some(message => message.t === 'hands' && message.hands?.r?.on));
+      await tutor.keyboard.press('Escape');
+      await handsPanel.waitFor({ state: 'hidden' });
       let start;
       if (mobile) { const rect = await tutor.locator('[data-bar-hand="r"]').boundingBox(); assert(rect); start = { x: rect.x + rect.width / 2, y: rect.y + rect.height * 0.5 }; }
       else start = await point(tutor, 960, 215);

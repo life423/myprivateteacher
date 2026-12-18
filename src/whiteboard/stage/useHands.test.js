@@ -11,7 +11,7 @@ vi.mock('react', () => ({
   useEffect: (effect, dependencies) => hooks.current.useEffect(effect, dependencies),
 }));
 const mounted = [];
-function mountHands(me = 'tutor') {
+function mountHands(me = 'tutor', { rightOut = true } = {}) {
   vi.useFakeTimers();
   const slots = [];
   let cursor = 0;
@@ -70,6 +70,9 @@ function mountHands(me = 'tutor') {
     unmount() { slots.forEach((slot) => { slot.cleanup?.(); slot.cleanup = null; }); },
   };
   mounted.push(hook);
+  // Lessons start with both hands put away. Most cases begin once the tutor
+  // has brought the right one out, as the server would report it.
+  if (rightOut) hook.value.handle({ t: 'hands', hands: { r: hand(true, 0.6), l: hand(false, 0.4) } });
   return hook;
 }
 const hand = (on, x = 0.5, y = 0.17, letter = null, by = null) => ({ on, x, y, letter, by });
@@ -81,6 +84,13 @@ afterEach(() => {
 });
 
 describe('shared pointing hands', () => {
+  it('starts with both hands put away until someone turns one on', () => {
+    const hook = mountHands('tutor', { rightOut: false });
+    expect(hook.value.visible).toEqual([]);
+    expect(hook.value.grab('r')).toBe(false);
+    expect(hook.messages()).toEqual([]);
+  });
+
   it('keeps enabled hands visible while they are held and commits the final pose atomically', () => {
     const hook = mountHands();
     expect(hook.value.visible.map(hand => hand.side)).toEqual(['r']);

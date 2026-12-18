@@ -151,6 +151,8 @@ describe('tutor-controlled board pages', () => {
     const { student } = await join(code);
     await seed(tutor, code, key);
     tutor.send({ t: 'tools', on: true }); await student.take('tools');
+    // Lessons start with the hands put away; bring the right one out so a stale "off" shows.
+    tutor.page({ t: 'hands', r: true }); await tutor.take('hands');
     const old = { ...tutor.scope };
     await change(tutor, { t: 'page:add', id: 'page-2' });
     await change(tutor, { t: 'page:switch', id: DEFAULT_PAGE_ID });
@@ -184,6 +186,7 @@ describe('tutor-controlled board pages', () => {
     await seed(tutor, code, key);
     tutor.page({ t: 'tile:grab', id: 'tile-c' }); await tutor.take('tile:grab');
     student.page({ t: 'piece:grab', id: 'face' }); await tutor.take('piece:grab');
+    tutor.page({ t: 'hands', r: true }); await tutor.take('hands');
     tutor.page({ t: 'hand', side: 'r', a: 'grab' }); await tutor.take('hand');
     tutor.page({ t: 's', id: 'open', tool: 'pen', x: 500, y: 500 }); await tutor.take('ack');
     tutor.page({ t: 'p', x: .5, y: .5, m: 'pen' }); await student.take('p');
