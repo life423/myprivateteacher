@@ -24,6 +24,25 @@ describe('teacher video window', () => {
     expect(resizeWindow(start, -1000).width).toBe(640);
   });
 
+  it('resizes from all four corners, keeping the opposite corner in place', () => {
+    const p = { ...placement, x: 0.5, y: 0.5 };
+    const box = windowGeometry(area, p);
+    const edges = q => { const b = windowGeometry(area, q); return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height }; };
+    const before = edges(p);
+    const grow = { nw: [-80, -60], ne: [80, -60], sw: [-80, 60], se: [80, 60] };
+    for (const [corner, [dx, dy]] of Object.entries(grow)) {
+      const next = resizeWindow({ layout: box, placement: p, corner }, dx, dy);
+      expect(next.width).toBe(400);
+      const after = edges(next);
+      if (corner.includes('w')) expect(after.right).toBeCloseTo(before.right); else expect(after.left).toBeCloseTo(before.left);
+      if (corner.includes('n')) expect(after.bottom).toBeCloseTo(before.bottom); else expect(after.top).toBeCloseTo(before.top);
+    }
+    // A vertical drag alone resizes too, and the window stays on the board.
+    expect(resizeWindow({ layout: box, placement: p, corner: 'se' }, 0, 30).width).toBe(360);
+    expect(resizeWindow({ layout: box, placement: p, corner: 'nw' }, -2000, -2000).width).toBeLessThanOrEqual(640);
+    expect(resizeWindow({ layout: box, placement: p, corner: 'ne' }, -2000, 0).width).toBe(128);
+  });
+
   it('keeps the preferred position when the available area temporarily shrinks', () => {
     const p = { ...placement, y: 1, width: 480 };
     const small = windowGeometry({ width: 160, height: 120 }, p);

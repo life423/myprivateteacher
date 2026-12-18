@@ -64,9 +64,8 @@ body {
 }
 @container student-footer (max-width: 27rem) {
   [data-board-zoom] button { padding-inline: 0.25rem; }
-  [data-board-focus], [data-board-fit] { flex-direction: column; gap: 0; }
+  [data-board-fit] { flex-direction: column; gap: 0; }
   [data-board-fit] svg { margin: 0; }
-  [data-board-focus] { width: 4.25rem; }
   [data-board-page-indicator] { padding-inline: 0.5rem 0.25rem; }
   [data-picture-layers-control] { position: static; }
   [data-picture-layers-control] > button {
@@ -83,8 +82,6 @@ body {
 @container student-footer (max-width: 21rem) {
   [data-board-page-indicator] { padding-inline: 0.25rem 0; word-spacing: -0.15rem; }
   [data-board-zoom] button { padding-inline: 0; }
-  [data-board-focus] { width: 3rem; }
-  [data-board-focus='exit'] svg { display: none; }
   [data-picture-layers-control] > button { min-width: 2.75rem; }
 }
 

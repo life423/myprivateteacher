@@ -76,7 +76,7 @@
     bottom: calc(var(--footer) + 4.5rem);
   }
   [data-floating-tools]:has([data-floating-tool-panel]) + .video-lane {
-    bottom: calc(var(--footer) + 14.5rem);
+    bottom: calc(var(--footer) + 18rem);
   }
   [data-floating-tools]:has([data-floating-tool-panel]):has(+ .video-lane [data-video-state="expanded"]) {
     max-height: calc(100% - var(--board-footer-height, 0px) - 6rem);
@@ -269,80 +269,118 @@ body:has(.lesson-video[open]) :is([data-video-state], [data-call-preview]) { vis
 .video-placement-button:hover,
 .video-placement-button:focus-visible { color: #5b21b6; background: #f5f3ff; }
 .video-placement-button:focus-visible { outline: 2px solid #7c3aed; }
-/* Keep the device buttons centered between the two corner controls.
-   Only the buttons intercept a drag. On portrait feeds use two rows. */
-.camera-toggles, [data-call-options], [data-resize-video] {
-  --target: min(44px, 25cqw);
+/* The floating tile's own controls. Only the buttons and corner handles take
+   taps, so the rest of the picture stays draggable. Every button keeps a 2.75rem
+   (44px) tall target; widths follow the tile down to its 72px minimum. */
+[data-free-camera] { --grip: 1.25rem; }
+[data-free-camera]:focus-visible { outline: 3px solid #7c3aed; outline-offset: 2px; }
+.camera-controls {
   position: absolute;
-  bottom: 0;
+  inset: 0;
   z-index: 2;
-  height: 44px;
+  pointer-events: none;
 }
-.camera-toggles {
+.camera-controls > * { pointer-events: auto; }
+/* Expand and Dock (or Minimize) sit top left, clear of the self-view on the
+   right. Mic, camera and end call are centered along the bottom. */
+.camera-top, .camera-toggles {
+  position: absolute;
+  z-index: 1;
   display: flex;
-  left: 50%;
-  transform: translateX(-50%);
+  pointer-events: none;
 }
-/* Short landscape windows have no resize grip. Use its space for the
-   toggles and leave the top of the picture available for dragging. */
-@container floating-camera (width < 96px) and (height < 88px) {
-  .camera-toggles, [data-call-options] { --target: max(24px, 100cqw / 3); }
-  .camera-toggles { left: auto; right: var(--target); transform: none; }
-  .camera-toggles:has(+ [data-call-options="left"]) { left: var(--target); right: auto; }
-}
-@container floating-camera ((width < 120px) and (height >= 88px)) or ((width < 176px) and (height >= 144px)) {
-  .camera-toggles, [data-call-options], [data-resize-video] { --target: min(44px, 50cqw); }
-  .camera-toggles { bottom: 44px; }
-}
-.camera-toggles > button, [data-call-options], [data-resize-video] {
+.camera-top { top: 0; left: var(--grip); }
+.camera-toggles { bottom: 0; left: 0; right: 0; justify-content: center; }
+.camera-top > button { width: clamp(1.5rem, (100cqw - 2 * var(--grip)) / 2, 2.75rem); }
+.camera-toggles > button { width: clamp(1.5rem, 100cqw / 3, 2.75rem); }
+.camera-top > button, .camera-toggles > button {
   display: grid;
-  grid-template-columns: 100%;
   place-items: center;
   min-width: 0;
-  width: var(--target);
+  flex-shrink: 0;
+  height: 2.75rem;
   padding: 0;
   color: white;
-  border-radius: 12px;
+  border-radius: 0.75rem;
+  pointer-events: auto;
 }
-.camera-toggles > button[data-tone] {
-  height: 100%;
-  background: transparent;
-}
-.camera-toggles > button > svg {
-  width: min(34px, 90%);
+.camera-top > button, .camera-toggles > button[data-tone] { background: transparent; }
+.camera-top > button > svg, .camera-toggles > button > svg {
+  width: min(2.125rem, 92%);
   height: auto;
-  padding: min(6px, 15%);
+  aspect-ratio: 1;
+  padding: min(0.4375rem, 20%);
   background: #0f172ac9;
   border-radius: 50%;
   box-shadow: 0 1px 4px #0f172a40;
 }
-.camera-toggles > button:hover > svg { background: #0f172a; }
-.camera-toggles > button[data-tone="off"] > svg {
-  color: #78350f;
-  background: #fef3c7;
-}
+.camera-top > button:hover > svg, .camera-toggles > button:hover > svg { background: #0f172a; }
+.camera-toggles > button[data-tone="off"] > svg { color: #78350f; background: #fef3c7; }
 .camera-toggles > button[data-tone="off"]:hover > svg { background: #fde68a; }
-[data-call-options="left"], [data-resize-video="left"] { left: 0; }
-[data-call-options="right"], [data-resize-video="right"] { right: 0; }
-[data-call-options] > span, [data-resize-video] > svg {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #0f172ac9;
-  width: min(30px, 90%);
-  aspect-ratio: 1;
-  height: auto;
-}
-[data-resize-video] { touch-action: none; }
-[data-resize-video] > svg { padding: 7px; }
-[data-resize-video="left"] { cursor: nesw-resize; }
-[data-resize-video="right"] { cursor: nwse-resize; }
-.camera-toggles > button:focus-visible, [data-call-options]:focus-visible, [data-resize-video]:focus-visible {
+.camera-toggles > button[data-tone="danger"] > svg { background: #e11d48; }
+.camera-toggles > button[data-tone="danger"]:hover > svg { background: #be123c; }
+.camera-top > button:focus-visible, .camera-toggles > button:focus-visible {
   outline: 2px solid white;
   outline-offset: -3px;
 }
+/* A short tile (a wide camera at the smallest size) has room for one row:
+   Expand joins the call buttons there, and Dock or Minimize returns as soon
+   as the tile grows (or from Expand's own Back to board). */
+.camera-toggles > [data-short-only] { display: none; }
+@container floating-camera (height < 5.75rem) {
+  .camera-top { display: none; }
+  .camera-toggles > [data-short-only] { display: grid; }
+  .camera-toggles > button { width: clamp(1.5rem, 100cqw / 4, 2.75rem); }
+}
+/* On a phone held sideways the board can leave room for only an ~80px tile:
+   just the three call buttons fit there. */
+@container floating-camera (height < 5.75rem) and (width < 6rem) {
+  .camera-toggles > [data-short-only] { display: none; }
+  .camera-toggles > button { width: clamp(1.5rem, 100cqw / 3, 2.75rem); }
+}
+/* Corner handles. Buttons sit above them, so on a very small tile the
+   handle's outer corner stays grabbable without covering any button. */
+[data-resize-video] {
+  position: absolute;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  width: var(--grip);
+  height: var(--grip);
+  color: white;
+  touch-action: none;
+}
+[data-resize-video] > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1.5px #0f172a) drop-shadow(0 1px 2px #0f172a99);
+  pointer-events: none;
+}
+[data-resize-video="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+[data-resize-video="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+[data-resize-video="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+[data-resize-video="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+[data-resize-video="ne"] > svg { transform: scaleX(-1); }
+[data-resize-video="sw"] > svg { transform: scaleY(-1); }
+[data-resize-video="se"] > svg { transform: scale(-1); }
+/* Fingers get a larger target that reaches just past the tile's corner. */
+@media (pointer: coarse) {
+  [data-resize-video]::before { content: ""; position: absolute; inset: -0.5rem; }
+}
+/* With a mouse, the handles appear when the pointer is over the tile. */
 @media (hover: hover) and (pointer: fine) {
-  [data-free-camera]:not(:hover, :focus-within) [data-resize-video] { opacity: 0; }
+  [data-free-camera]:not(:hover, :focus-within, :focus) [data-resize-video] { opacity: 0; }
+}
+/* Keep the self-view clear of the top-right handle, and hide it when the
+   tile is too narrow for it beside Expand and Dock. */
+[data-free-camera] .lesson-self-preview { top: var(--grip); right: var(--grip); }
+@container floating-camera (width < 11.75rem) {
+  [data-free-camera] .camera-inset > .lesson-self-preview { display: none; }
 }
 @container (max-height: 93px) or (max-width: 119px) {
   [data-free-camera] .camera-inset > .lesson-self-preview { display: none; }

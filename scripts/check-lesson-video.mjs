@@ -154,13 +154,16 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
       for (const node of panel.querySelectorAll('[data-video-media] .camera-frame > video, button')) {
         const r = node.getBoundingClientRect();
         if (node.tagName === 'VIDEO' && Math.abs(r.width - r.height * node.videoWidth / node.videoHeight) > 1) errors.push('camera aspect ratio');
-        if (node.matches('.lesson-self-preview') && !r.width && !r.height) continue;
-        const overlay = node.matches('.camera-toggles button, [data-call-options], [data-resize-video]');
+        // Hidden by design: the self-view on small tiles, and whichever Expand the tile size isn't using.
+        if (!r.width && !r.height && node.matches('.lesson-self-preview, .camera-controls button')) continue;
+        const overlay = node.matches('.camera-controls button');
         const minWidth = overlay ? Math.min(44, Math.max(24, panel.clientWidth / 4)) : 44;
         if (r.width < minWidth - 0.2 || r.height < 44) errors.push([node.tagName, r.width, r.height]);
         for (const [x, y] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.85], [0.85, 0.15], [0.15, 0.85], [0.5, 0.97], [0.5, 0.03]]) {
           const hit = document.elementFromPoint(r.x + r.width * x, r.y + r.height * y);
-          if (!node.contains(hit) && !(node.tagName === 'VIDEO' && hit?.closest('.lesson-self-preview, .camera-toggles, [data-call-options], [data-resize-video]'))) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName]); break; }
+          // The alphabet glove hangs over the board and deliberately catches taps where it rests.
+          if (hit?.closest('[data-bar-hand]')) continue;
+          if (!node.contains(hit) && !(node.tagName === 'VIDEO' && hit?.closest('.lesson-self-preview, .camera-controls'))) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName]); break; }
         }
       }
       return errors;
@@ -186,7 +189,8 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
     if (width === 393) {
       const video = tutor.locator('[data-video-media] .camera-frame > video');
       const frame = await video.boundingBox();
-      await drag(room, { x: frame.x + 40, y: frame.y + 40 }, { x: 140, y: height - 10 });
+      // Start in the middle of the picture: the tile's buttons line its top and bottom edges.
+      await drag(room, { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 }, { x: 140, y: height - 10 });
       assert((await video.boundingBox()).y > frame.y + 50, 'The video follows a touch drag');
       await checkSmall(tutor, 'dragged');
     }

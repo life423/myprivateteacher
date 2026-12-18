@@ -47,10 +47,6 @@ export async function checkSoundBoxView(room, { lessonSizes, countOnBoth, activa
     if (mobile) {
       await student.setViewportSize({ width: 393, height: 852 });
       await verify(student, count);
-      await activate(room, student.getByRole('button', { name: 'Focus mode', exact: true }));
-      await verify(student, count);
-      await activate(room, student.getByRole('button', { name: 'Exit focus', exact: true }));
-      await verify(student, count);
     }
   }
   if (mobile) {
@@ -97,7 +93,8 @@ export async function checkStudentControls(room, { lessonSizes, countOnBoth, act
       });
       const errors = invalid.map(el => el.getAttribute('aria-label'));
       if (footer.scrollWidth > footer.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth) errors.push('overflow');
-      if (!footer.querySelector('[data-board-fit] + [data-board-focus]')) errors.push('Focus position');
+      // The student's board has no Focus button: it hid the header, sidebar and video.
+      if (footer.querySelector('[data-board-focus]')) errors.push('Focus button');
       return errors;
     });
     assert.deepEqual(problems, [], JSON.stringify(student.viewportSize()));
@@ -114,13 +111,7 @@ export async function checkStudentControls(room, { lessonSizes, countOnBoth, act
       await activate(room, button('Close layers'));
     }
     await student.screenshot({ path: join(out, `student-footer-${width}x${height}.png`) });
-    if (mobile) await activate(room, button('Focus mode'));
-    else await button('Focus mode').press('Enter');
-    await button('Exit focus').waitFor();
-    assert.equal(await leave.isVisible(), false);
-    await checkFooter();
-    if (width === 320) await student.screenshot({ path: join(out, 'student-focus-320.png') });
-    await activate(room, button('Exit focus'));
+    assert.equal(await button('Focus mode').count(), 0, 'Students have no Focus mode');
     await activate(room, leave);
     await dialog.waitFor();
     assert(await button('Stay').evaluate(el => document.activeElement === el));
@@ -140,8 +131,7 @@ export async function checkStudentControls(room, { lessonSizes, countOnBoth, act
   for (const [start, stop] of [['Start the bridge', 'Put the bridge away'], ['Start Phoneme Pop', 'Put Phoneme Pop away']]) {
     await tutor.getByRole('button', { name: start, exact: true }).click();
     await student.locator('[data-board-surface]').waitFor({ state: 'hidden' });
-    await activate(room, button('Focus mode'));
-    await activate(room, button('Exit focus'));
+    assert.equal(await button('Focus mode').count(), 0, 'No Focus mode during games');
     await tutor.getByRole('button', { name: stop, exact: true }).click();
     await student.locator('[data-board-surface]').waitFor();
   }

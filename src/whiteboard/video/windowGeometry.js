@@ -47,16 +47,30 @@ export function moveWindow(start, deltaX, deltaY) {
   };
 }
 
-// Put the handle on the inward side so a window against the right edge
-// can grow to the left. Keep the opposite edge stationary while resizing.
-export function resizeWindow(start, deltaX) {
-  const { layout, placement, left } = start;
-  const room = left ? layout.x : layout.dx - layout.x;
-  const limit = Math.floor(layout.size + room / layout.scaleX);
-  const width = Math.round(clamp(layout.size + (left ? -deltaX : deltaX) / layout.scaleX,
-    layout.min, Math.min(layout.max, limit)));
-  const change = (layout.size - width) * layout.scaleX;
-  const dx = layout.dx + change;
-  const x = layout.x + (left ? change : 0);
-  return { ...placement, width, x: dx > 0.01 ? clamp(x / dx, 0, 1) : placement.x };
+// Resize from any corner ("nw", "ne", "sw" or "se"). The opposite corner stays
+// put while there is room; at a board edge the window slides along it instead
+// of refusing to grow, and it never leaves the workspace.
+// The axis that moved further decides the new size, so a diagonal drag
+// feels the same from every corner.
+export function resizeWindow(start, deltaX, deltaY = 0) {
+  const { layout, placement } = start;
+  const corner = start.corner || (start.left ? 'sw' : 'se');
+  const left = corner.includes('w');
+  const top = corner.includes('n');
+  const scaleY = layout.height / layout.size;
+  const byX = (left ? -deltaX : deltaX) / layout.scaleX;
+  const byY = (top ? -deltaY : deltaY) / scaleY;
+  const change = Math.abs(byX) >= Math.abs(byY) ? byX : byY;
+  const size = Math.round(clamp(layout.size + change, layout.min, layout.max));
+  const width = size * layout.scaleX;
+  const height = size * scaleY;
+  const travelX = layout.dx + layout.width - width;
+  const travelY = layout.dy + layout.height - height;
+  const x = clamp(left ? layout.x + layout.width - width : layout.x, 0, Math.max(0, travelX));
+  const y = clamp(top ? layout.y + layout.height - height : layout.y, 0, Math.max(0, travelY));
+  return {
+    ...placement, width: size,
+    x: travelX > 0.01 ? clamp(x / travelX, 0, 1) : placement.x,
+    y: travelY > 0.01 ? clamp(y / travelY, 0, 1) : placement.y,
+  };
 }
