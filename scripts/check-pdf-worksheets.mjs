@@ -23,7 +23,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 assert(existsSync(join(root, 'dist/index.html')), 'Run npm run build first.');
 const out = output ? resolve(output) : mkdtempSync(join(tmpdir(), 'mpt-pdf-'));
 mkdirSync(out, { recursive: true });
-const PAGES = 3;
+const PAGES = 3; // whole pages put on the board
+const PDF_PAGES = 12; // more than the old 8-upload limit for the whole lesson
 
 let realtime;
 const pictures = Object.fromEntries(['beginWrite', 'add', 'get', 'isTutor'].map(m => [m, (...a) => realtime.pictures[m](...a)]));
@@ -41,7 +42,7 @@ try {
   // A real multi-page PDF, made by the browser's own print engine.
   const maker = await browser.newPage();
   await maker.setContent(`<style>section{height:9.5in;page-break-after:always;font:28px sans-serif;padding:.5in}h1{font-size:48px}</style>${
-    Array.from({ length: PAGES }, (_, i) => `<section><h1>Worksheet page ${i + 1}</h1><p>Circle the short a words.</p><p>cat &nbsp; hat &nbsp; map</p></section>`).join('')}`);
+    Array.from({ length: PDF_PAGES }, (_, i) => `<section><h1>Worksheet page ${i + 1}</h1><p>Circle the short a words.</p><p>cat &nbsp; hat &nbsp; map</p></section>`).join('')}`);
   const pdfPath = join(out, 'worksheet.pdf');
   writeFileSync(pdfPath, await maker.pdf({ format: 'Letter' }));
   await maker.close();
@@ -84,7 +85,21 @@ try {
   }, pdfBase64);
   const pane = tutor.locator('[data-worksheet-pane]');
   await pane.getByRole('button', { name: 'Magic select' }).waitFor({ timeout: 30_000 });
+  // Page 1 is open while the rest arrive behind a small progress bar, not a window.
+  assert.equal(await tutor.locator('dialog[data-pdf-import][open]').count(), 0, 'no import window over the lesson once page 1 is in');
+  const pagesIn = () => tutor.evaluate(() => new Set(window.smokeReceived.filter(m => m.t === 'pic:add' && m.pic?.material === 'worksheet').map(m => m.pic.id)).size);
+  assert((await pagesIn()) < PDF_PAGES, 'page 1 opens before every page has arrived');
+  await tutor.locator('[data-pdf-import-progress]').waitFor();
+  await tutor.screenshot({ path: join(out, 'tutor-page1-while-importing.png') });
+  await tutor.waitForFunction(n => new Set(window.smokeReceived.filter(m => m.t === 'pic:add' && m.pic?.material === 'worksheet').map(m => m.pic.id)).size >= n, PDF_PAGES, { timeout: 60_000 });
   await tutor.locator('dialog[data-pdf-import]').waitFor({ state: 'detached' });
+  await tutor.locator('[data-pdf-import-progress]').waitFor({ state: 'detached' });
+  // Turn pages right in the pane, without going back to the list.
+  await pane.locator('[data-page-nav]').getByText(`Page 1 of ${PDF_PAGES}`).waitFor();
+  await pane.getByRole('button', { name: 'Next page' }).click();
+  await pane.locator('[data-page-nav]').getByText(`Page 2 of ${PDF_PAGES}`).waitFor();
+  await pane.getByRole('button', { name: 'Previous page' }).click();
+  await pane.locator('[data-page-nav]').getByText(`Page 1 of ${PDF_PAGES}`).waitFor();
   assert.equal(await tutor.locator('[data-drop-hint]').count(), 0, 'the drop hint goes away');
   assert.equal(await tutor.evaluate(() => window.smokeSent.filter(m => m.t === 'piece:add').length), 0, 'nothing is dumped on the board');
   await pane.locator('[data-worksheet-share]').waitFor();
@@ -94,6 +109,8 @@ try {
   await pane.waitFor({ state: 'detached' });
   await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
   await pane.waitFor();
+  // A whole packet does not use up the picture uploads.
+  assert.match(await pane.getByText(/^\d+\/\d+/).first().innerText(), new RegExp(`^${PDF_PAGES}/24`));
   for (let p = 1; p <= PAGES; p += 1) await pane.getByRole('button', { name: `Add worksheet (Page ${p}) to board` }).click();
   await tutor.waitForFunction(n => window.smokeSent.filter(m => m.t === 'piece:add').length >= n, PAGES, { timeout: 5000 });
   await tutor.waitForTimeout(800);

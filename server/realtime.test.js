@@ -7,7 +7,7 @@ import { BINGO_VERSION, LADDER_VERSION } from '../shared/games.js';
 import { applyBingo, bingoView, defaultBingo, newBingo } from '../shared/bingo.js';
 import { attachRealtime } from './realtime.js';
 import { MAX_TILES, TILE_HEIGHT, soundBoxes, tileWidth } from '../shared/tiles.js';
-import { pieceSize, startingWidth } from '../shared/pieces.js';
+import { MAX_PICTURES, MAX_WORKSHEET_PAGES, pieceSize, startingWidth } from '../shared/pieces.js';
 
 const ORIGIN = 'http://localhost:8080';
 let server;
@@ -1217,6 +1217,17 @@ describe('the shared picture library', () => {
     await nothing(tutor, 'guide');
     tutor.send({ t: 'browse', open: true, pic }); // only the student reports
     await nothing(student, 'browse');
+  });
+});
+
+describe('upload allowances', () => {
+  it('gives worksheet pages their own, larger allowance, so a packet leaves room for pictures', async () => {
+    const { code, key } = await openRoom();
+    const add = (n, material) => realtime.pictures.add({ code, key, id: n.toString(16).padStart(32, '0'), w: 850, h: 1100, type: 'image/jpeg', bytes: Buffer.alloc(10), ...(material ? { material, title: `P (Page ${n})` } : {}) }).status;
+    for (let n = 1; n <= MAX_WORKSHEET_PAGES; n++) expect(add(n, 'worksheet')).toBe(201);
+    expect(add(100, 'worksheet')).toBe(409);
+    for (let n = 1; n <= MAX_PICTURES; n++) expect(add(200 + n)).toBe(201);
+    expect(add(300)).toBe(409);
   });
 });
 

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, BoxSelect, Check, Eye, Gift, Plus, Undo2, Wand2 } from 'lucide-react';
+import { ArrowLeft, BoxSelect, Check, ChevronLeft, ChevronRight, Eye, Gift, Plus, Undo2, Wand2 } from 'lucide-react';
 import { mergePictureRegions, regionAt } from './regions.js';
 import { pictureRegions } from './pictures.js';
 import { isFacePiece, nativePieceMetrics, pieceSize, startingWidth } from '../../../shared/pieces.js';
@@ -79,7 +79,7 @@ function Badge({ offer, pic, children }) {
 
 export function PictureEditor({
   source, sharing, placement, activity, worksheet, student, layout, view,
-  mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked = false,
+  mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked = false, pageNav = null,
 }) {
   const { pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode } = source;
   const { guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw, access } = sharing;
@@ -383,6 +383,11 @@ export function PictureEditor({
         <ArrowLeft className='h-4 w-4' aria-hidden='true' />
         {preparedPicture ? 'Back to tutor guide' : worksheet ? 'All worksheets' : 'All pictures'}
       </button>
+      {pageNav && <div data-page-nav className='flex shrink-0 items-center'>
+        <button type='button' aria-label='Previous page' disabled={!pageNav.prev} onClick={pageNav.prev || undefined} className='inline-flex h-11 w-11 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 disabled:opacity-30'><ChevronLeft className='h-5 w-5' aria-hidden='true' /></button>
+        <span className='whitespace-nowrap px-1 text-xs font-bold text-slate-700'>{pageNav.label}</span>
+        <button type='button' aria-label='Next page' disabled={!pageNav.next} onClick={pageNav.next || undefined} className='inline-flex h-11 w-11 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 disabled:opacity-30'><ChevronRight className='h-5 w-5' aria-hidden='true' /></button>
+      </div>}
       {student && guidePic && guidePic !== pic.id && (
         <div role='status' className='flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800'>
           <span className='h-2 w-2 shrink-0 rounded-full bg-sky-500' aria-hidden='true' />

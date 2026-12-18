@@ -160,13 +160,15 @@ describe('lesson material metadata', () => {
     expect(realtime.rooms.get(room.code).pictures.size).toBe(0);
   });
 
-  it('counts ordinary pictures and worksheets against the same session upload limit', async () => {
+  it('counts worksheet pages and ordinary pictures against their own session upload limits', async () => {
     const { room } = await roomWithStudent();
-    for (let n = 1; n <= 8; n += 1) {
-      expect((await upload(room, n.toString(16).padStart(32, '0'), { ...(n % 2 ? { material: 'worksheet' } : {}), title: `Material ${n}` })).status).toBe(201);
-    }
-    expect((await upload(room, 'f'.repeat(32), { material: 'worksheet', title: 'Ninth upload' })).status).toBe(409);
-    expect(realtime.rooms.get(room.code).pictures.size).toBe(8);
+    const id = n => n.toString(16).padStart(32, '0');
+    for (let n = 1; n <= 8; n += 1) expect((await upload(room, id(n), { title: `Picture ${n}` })).status).toBe(201);
+    expect((await upload(room, id(9), { title: 'Ninth picture' })).status).toBe(409);
+    // A worksheet packet still fits after the pictures are used up.
+    for (let n = 1; n <= 24; n += 1) expect((await upload(room, id(100 + n), { material: 'worksheet', title: `Packet (Page ${n})` })).status).toBe(201);
+    expect((await upload(room, 'f'.repeat(32), { material: 'worksheet', title: 'Packet (Page 25)' })).status).toBe(409);
+    expect(realtime.rooms.get(room.code).pictures.size).toBe(32);
   });
 
   it('crops the existing picture piece in place on both screens', async () => {

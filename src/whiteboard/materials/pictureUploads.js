@@ -1,11 +1,11 @@
 import { cleanPictureMetadata } from '../../../shared/pictureMetadata.js';
-import { MAX_PICTURES, MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, isPictureId } from '../../../shared/pieces.js';
+import { MAX_PICTURES, MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, MAX_WORKSHEET_PAGES, isPictureId, uploadKind, uploadLimit } from '../../../shared/pieces.js';
 
 const cancelled = () => ({ cancelled: true, error: 'The import stopped because the lesson changed or it was cancelled. Pages already added stay in the lesson.' });
 const failure = (status) => ({ status, error: ({
   400: 'This page has an unsupported image size.',
   403: 'The lesson connection changed. Reconnect before adding this page.',
-  409: `This page could not be added. The lesson may have changed or reached its ${MAX_PICTURES}-upload limit.`,
+  409: `This page could not be added. The lesson may have changed or reached its upload limit (${MAX_WORKSHEET_PAGES} worksheet pages, ${MAX_PICTURES} pictures).`,
   413: 'This page image is too large. Try a smaller image.',
   415: 'This file could not be read as a picture. Try another file.',
 })[status] || 'The picture could not be uploaded. Check your connection and try again.' });
@@ -35,7 +35,7 @@ export function createPictureUploads({ role, getPictures, prepare, createId, onA
   const pending = new Map();
   const candidates = new Map(); // bounded uncertain HTTP outcomes, acknowledged by pic:add
   const existing = (id) => getPictures().get(id);
-  const count = () => [...getPictures().values()].filter((p) => !p.library).length;
+  const count = (kind) => [...getPictures().values()].filter((p) => uploadKind(p) === kind).length;
   function invalidate() {
     context++;
     candidates.clear();
@@ -69,10 +69,12 @@ export function createPictureUploads({ role, getPictures, prepare, createId, onA
     const requestKey = `${room.code}:${room.key}:${id}`;
     const same = pending.get(requestKey);
     if (same && same.generation === generation) return same.promise;
-    const reserved = [...pending.values()].filter((request) => request.generation === context && !existing(request.id)).length;
-    if (count() + reserved >= MAX_PICTURES) return Promise.resolve({ status: 409, error: `Up to ${MAX_PICTURES} uploaded pictures or worksheet pages per lesson.` });
+    // Worksheet pages and pictures each have their own allowance (shared/pieces.js).
+    const kind = uploadKind({ material: cleanPictureMetadata({ material: options.material }).material });
+    const reserved = [...pending.values()].filter((request) => request.kind === kind && request.generation === context && !existing(request.id)).length;
+    if (count(kind) + reserved >= uploadLimit(kind === 'worksheet')) return Promise.resolve({ status: 409, error: kind === 'worksheet' ? `Up to ${MAX_WORKSHEET_PAGES} worksheet pages per lesson.` : `Up to ${MAX_PICTURES} uploaded pictures per lesson.` });
     const controller = new AbortController();
-    const request = { id, generation, controller };
+    const request = { id, generation, controller, kind };
     const abort = () => controller.abort();
     options.signal?.addEventListener('abort', abort, { once: true });
     const current = () => context === generation && !controller.signal.aborted;
@@ -86,7 +88,7 @@ export function createPictureUploads({ role, getPictures, prepare, createId, onA
         if (!validPreparedPicture(image)) return failure(image?.blob?.size > MAX_PICTURE_BYTES ? 413 : 400);
         copy = { blob: image.blob, w: image.w, h: image.h, ...cleanPictureMetadata({ material: options.material, title: options.title ?? input?.name }) };
         candidates.set(id, { generation, copy });
-        while (candidates.size > MAX_PICTURES) candidates.delete(candidates.keys().next().value);
+        while (candidates.size > MAX_WORKSHEET_PAGES + MAX_PICTURES) candidates.delete(candidates.keys().next().value);
         const response = await upload(destination, id, copy, { signal: controller.signal });
         if (!current()) {
           if (context === generation) acceptPicture(existing(id));

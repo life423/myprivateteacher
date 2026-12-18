@@ -11,6 +11,7 @@ import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
 import WorksheetView from './materials/WorksheetView.jsx';
+import { documentPages } from './materials/worksheetPages.js';
 import SessionImageActions from './materials/SessionImageActions.jsx';
 import { popActivity } from '../phoneme-pop/components/PopControls.jsx';
 import { usePhonemeTutor } from '../phoneme-pop/game/usePhonemeTutor.js';
@@ -657,7 +658,7 @@ export default function TutorRoom() {
           }
         }}
       />;
-  const worksheetPages = wb.pictures.filter(p => p.material === 'worksheet');
+  const worksheetPages = documentPages(wb.pictures, sheet?.pic); // page turns stay inside one PDF
   // Scrolling and the divider change often: send the newest state at most every 60ms.
   const pushSheet = (next) => {
     sheetRef.current = next;
