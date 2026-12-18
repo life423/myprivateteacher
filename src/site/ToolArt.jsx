@@ -17,7 +17,7 @@ export default function ToolArt({ id, small = false }) {
   }
   if (id === 'letter-tiles') {
     return (
-      <div className={`${frame} bg-tint`} aria-hidden='true'>
+      <div className={`${frame} bg-tint ${small ? '!gap-1 !text-base' : 'max-sm:!gap-1 max-sm:!text-xl'}`} aria-hidden='true'>
         <LetterTile>c</LetterTile><LetterTile kind='vowel'>a</LetterTile><LetterTile>t</LetterTile>
         <span className='px-1 text-slate-400'>→</span>
         <LetterTile className='ring-2 ring-violet-400 ring-offset-2'>s</LetterTile><LetterTile kind='vowel'>a</LetterTile><LetterTile>t</LetterTile>

@@ -1,3 +1,4 @@
+import { Band } from './blocks.jsx';
 import { sectionLabel } from './ui.js';
 
 // Honest proof for a new product: what we shipped lately (from the merge history, dated), a note
@@ -22,8 +23,7 @@ const dateLabel = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('en-
 
 export default function RecentlyShipped() {
   return (
-    <section aria-labelledby='shipped-title' data-landing-chapter className='desk-dots bg-paper py-section'>
-      <div className='mx-auto grid max-w-6xl gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16'>
+    <Band tone='paper' aria-labelledby='shipped-title' data-landing-chapter inner='grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16'>
         <div className='min-w-0'>
           <p className={sectionLabel}>Built in the open</p>
           <h2 id='shipped-title' className='writing-lines mt-3 font-head text-title font-bold'>Recently shipped for tutors</h2>
@@ -54,7 +54,6 @@ export default function RecentlyShipped() {
             {' '}They're design references, not a claim about reading results.
           </p>
         </div>
-      </div>
-    </section>
+    </Band>
   );
 }
