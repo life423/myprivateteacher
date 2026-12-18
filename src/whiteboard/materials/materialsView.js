@@ -1,5 +1,6 @@
-const MATERIAL_TABS = ['letters', 'pictures', 'worksheets'];
-export const emptyMaterialsView = () => ({ active: 'letters', letters: { query: '', scrollTop: 0 }, pictures: { query: '', scrollTop: 0 }, worksheets: { query: '', scrollTop: 0 } });
+// Sounds and Marks appear only in the tutor's teaching dock.
+const MATERIAL_TABS = ['letters', 'sounds', 'pictures', 'marks', 'worksheets'];
+export const emptyMaterialsView = () => cleanMaterialsView({});
 export function cleanMaterialsView(input) {
   const value = input && typeof input === 'object' ? input : {};
   const result = { active: MATERIAL_TABS.includes(value.active) ? value.active : 'letters' };

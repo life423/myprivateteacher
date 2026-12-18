@@ -875,8 +875,13 @@ export default function TutorRoom() {
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
         content: <MaterialsWorkspace shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
           { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} onBrowseMarks={() => browse('marks')} marksDisabled={marksDisabled} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!gameOn ? () => stageApi.current?.showSoundBoxes() : null} /> },
+          { id: 'sounds', label: 'Sounds', dockOnly: true, placeholder: 'Search a sound, like sh',
+            content: (query) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery={query} onViewPicture={openPicture}
+              onPlaced={({ id }) => rememberMaterial(id)} /> },
           libraryTab('picture', 'Pictures'),
-          libraryTab('worksheet', 'Worksheets'),
+          { id: 'marks', label: 'Marks', dockOnly: true, search: false, heading: 'Teaching marks',
+            content: () => <TeachingMarks disabled={marksDisabled} onAdd={addTeachingMark} /> },
+          { ...libraryTab('worksheet', 'Worksheets'), dockLabel: 'Sheets' },
         ]} lesson={{ trigger: plansTrigger, open: false, onOpen: () => setLessonOpen(true), title: lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans', detail: lessonRunner.lesson ? `${lessonRunner.lesson.title}${lessonRunner.index >= 0 ? ` · ${lessonRunner.index + 1}/${lessonRunner.lesson.activities.length}` : ''}` : null, content: null }} activity={{
           open: gamesOpen,
           onOpen: () => setGamesOpen(true),

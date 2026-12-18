@@ -6,6 +6,8 @@ vi.mock('react', () => ({
   useLayoutEffect: (setup) => runtime.effects.push(setup),
   useEffect: () => {},
   useId: () => 'materials-test',
+  createContext: (value) => ({ value }),
+  useContext: (context) => context.value,
 }));
 import MaterialsWorkspace from './MaterialsWorkspace.jsx';
 let cleanup;

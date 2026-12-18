@@ -36,7 +36,8 @@ body {
 .teacher-sidebar [data-video-media].camera-frame:not(.fixed) {
   max-height: min(28dvh, 17rem);
 }
-.teacher-sidebar [aria-label="Letter choices"] {
+.teacher-sidebar [aria-label="Letter choices"],
+[data-teaching-dock] [aria-label="Letter choices"] {
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
 }
 

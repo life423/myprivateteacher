@@ -29,3 +29,23 @@ export function chooseArrangement(width, height) {
   if (usable(scale.stacked)) return 'stacked';
   return 'floating';
 }
+
+// The tutor's teaching dock (Letters, Sounds, Pictures, Marks, Sheets, Games) sits in the side
+// column under the video, or in a strip along the bottom with the video in a slim column beside
+// the board: whichever leaves the bigger board on this screen. Worked out from the window only,
+// so switching between the dock's categories never moves the board.
+export const DOCK = { height: 224, video: 256, gap: 16 };
+export function dockScales(width, height) {
+  const tall = height - SPACE.header - SPACE.padding;
+  const fit = (w, h) => Math.max(0, Math.min(w / STAGE.width, h / STAGE.height));
+  return {
+    side: fit(width - SPACE.rail - SPACE.side - SPACE.padding, tall),
+    bottom: fit(width - SPACE.rail - DOCK.video - DOCK.gap - SPACE.padding, tall - DOCK.height),
+  };
+}
+
+// The side keeps ties, so screens where it makes no real difference keep the layout people know.
+export function dockPlacement(width, height) {
+  const scale = dockScales(width, height);
+  return scale.bottom > scale.side ? 'bottom' : 'side';
+}

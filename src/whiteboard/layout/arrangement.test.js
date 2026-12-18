@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CELL_WIDTH } from '../../../shared/whiteboard.js';
-import { LETTER_MIN, boardScales, chooseArrangement } from './arrangement.js';
+import { LETTER_MIN, boardScales, chooseArrangement, dockPlacement, dockScales } from './arrangement.js';
 
 const sizes = (list) => list.map(([name, w, h]) => ({ name, w, h }));
 
@@ -57,6 +57,36 @@ describe('choosing the layout from the space there is', () => {
         if (arrangement === 'floating') continue; // phones zoom in and use the alphabet bar
         expect(boardScales(w, h)[arrangement] * CELL_WIDTH).toBeGreaterThanOrEqual(LETTER_MIN);
       }
+    }
+  });
+});
+
+describe('placing the tutor’s teaching dock where the board stays largest', () => {
+  it('keeps it beside the board on wide laptops and desktops', () => {
+    for (const { name, w, h } of sizes([
+      ['laptop 1366×768', 1366, 768],
+      ['MacBook Air 13', 1280, 800],
+      ['laptop 1440×900', 1440, 900],
+      ['desktop 1920×1080', 1920, 1080],
+      ['tall desktop 1920×1200', 1920, 1200],
+      ['wide desktop 2560×1440', 2560, 1440],
+    ])) expect([name, dockPlacement(w, h)]).toEqual([name, 'side']);
+  });
+
+  it('puts it under the board on squarer screens, where that leaves a bigger board', () => {
+    for (const { name, w, h } of sizes([
+      ['3:2 laptop 1440×960', 1440, 960],
+      ['iPad Air on its side', 1180, 820],
+      ['older iPad on its side', 1024, 768],
+      ['iPad Pro 13 on its side', 1366, 1024],
+    ])) expect([name, dockPlacement(w, h)]).toEqual([name, 'bottom']);
+  });
+
+  it('always chooses the placement with the bigger board', () => {
+    for (let w = 1024; w <= 2560; w += 37) for (let h = 600; h <= 1440; h += 41) {
+      const scale = dockScales(w, h);
+      const chosen = dockPlacement(w, h);
+      expect(scale[chosen]).toBeGreaterThanOrEqual(scale[chosen === 'side' ? 'bottom' : 'side']);
     }
   });
 });

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Gift, Plus, Undo2, X } from 'lucide-react';
 import { TakenBackBadge } from './TakeBack.jsx';
+import { useTeachingDock } from '../layout/dock.js';
 import { catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, libraryFaceCrop } from './libraryCatalog.js';
 
 // Catalog previews remain private and do not consume session-picture slots.
@@ -52,6 +53,7 @@ export function LibraryCatalog({
 
   const faceGesture = useRef(null);
   const catalogSearch = useRef(null);
+  const dock = useTeachingDock();
   const filtersTrigger = useRef(null);
   const filtersId = useId();
   const filtersOpen = view.filtersOpen === true;
@@ -182,7 +184,8 @@ export function LibraryCatalog({
           {libraryNote}
         </p>
       )}
-      <ul aria-label='Library cards' className='grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4'>
+      {/* In the teaching dock the cards size to the dock, not the window; a tap on the photo views the card. */}
+      <ul aria-label='Library cards' className={dock ? 'grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4'}>
         {filteredLibrary.map((item) => {
           const existing = pictures.find((picture) => picture.library === item.id);
           const showing = existing?.id === guidePic;
@@ -191,11 +194,11 @@ export function LibraryCatalog({
               {existing && withheldIds.has(existing.id) && <TakenBackBadge />}
               <LibraryPhoto card={item} loadImage={loadLibraryImage} disabled={!catalogReady} onOpen={() => viewCard(item)} />
               <h3 className='border-t border-slate-100 px-2 py-1 text-[13px] font-bold leading-snug text-slate-800'>{item.title}</h3>
-              <div data-card-actions className='mt-auto grid grid-cols-1 border-t border-slate-100 min-[420px]:grid-cols-2'>
+              <div data-card-actions className={`mt-auto grid grid-cols-1 border-t border-slate-100 ${dock ? '' : 'min-[420px]:grid-cols-2'}`}>
                 <button type='button' disabled={pendingCards.has(item.id) || !catalogReady} aria-label={`${libraryFaceCrop(item) ? 'Add face from' : 'Add'} ${item.title}`} onPointerDown={facePointerDown} onClick={(event) => activateFace(item, event)} onContextMenu={(event) => activateFace(item, event)} className='flex min-h-11 min-w-0 items-center justify-center gap-1 bg-violet-600 px-1.5 py-2 text-[11px] font-bold text-white hover:bg-violet-700 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-300'>
                   <Plus className='h-3 w-3 shrink-0' aria-hidden='true' /> {pendingCards.has(item.id) ? 'Adding…' : libraryFaceCrop(item) ? 'Add face' : 'Add'}
                 </button>
-                <button type='button' disabled={!catalogReady} aria-label={`View ${item.title}`} onClick={() => viewCard(item)} className='hidden min-h-11 min-w-0 items-center justify-center border-l border-slate-200 min-[420px]:flex px-1.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'>View card</button>
+                <button type='button' disabled={!catalogReady} aria-label={`View ${item.title}`} onClick={() => viewCard(item)} className={`hidden min-h-11 min-w-0 items-center justify-center border-l border-slate-200 ${dock ? '' : 'min-[420px]:flex'} px-1.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500`}>View card</button>
               </div>
               {existing && access?.(existing, item.title, 'row')}
             </li>

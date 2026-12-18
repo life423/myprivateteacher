@@ -6,7 +6,8 @@ import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { BOARD_SHAPE } from '../../../shared/whiteboard.js';
 import VideoPanel, { FaceToFace, SelfPreview } from '../video/VideoPanel.jsx';
 import { BoardFit } from '../stage/viewport.js';
-import { chooseArrangement } from './arrangement.js';
+import { DOCK, chooseArrangement, dockPlacement } from './arrangement.js';
+import { TeachingDock } from './dock.js';
 import { TUTOR_GUIDE_WIDTH, canDockTutorGuide } from '../../lessons/guideLayout.js';
 
 const SIDE = { fill: false, bar: false, align: 'center', tutorGuideFit: false };
@@ -31,6 +32,7 @@ const STACKED_WITH_BAR = { fill: true, bar: true, align: 'end', sticky: true };
 function useArrangement() {
   const pick = () => ({
     arrangement: chooseArrangement(window.innerWidth, window.innerHeight),
+    dock: dockPlacement(window.innerWidth, window.innerHeight),
     shortLandscape: window.innerHeight < 500 && window.innerWidth > window.innerHeight && window.innerWidth >= 568,
     viewportWidth: window.innerWidth,
     viewportHeight: window.innerHeight,
@@ -199,6 +201,11 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
   const revealFrame = useRef(null);
   const current = panels.some((p) => p.id === active) ? active : panels[0]?.id;
   const takeover = dockable && !guideDocked && !focus && sidebarTakeover ? sidebarTakeover : null;
+  // The tutor's teaching dock goes under the board, with the video in a slim column beside it,
+  // on screens where that leaves the bigger board (see dockPlacement). Its height is fixed, so
+  // nothing opened in it moves the board. Focus and the docked guide hide it but keep it mounted.
+  const bottomDock = arrangement === 'side' && teacher && dockable && view.dock === 'bottom' && !takeover;
+  const dockHidden = focus || guideDocked;
   const visiblePanel = !takeover && !activityActive && !guideDocked && !focus && (arrangement === 'side' || sheet !== 'closed') ? current : null;
   useLayoutEffect(() => {
     onPanelChange?.({ visiblePanel, shortLandscape, dockable });
@@ -320,22 +327,36 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
         {!focus && banner}
         <div className='relative flex min-h-0 flex-1 items-start justify-center gap-4 p-4'>
           {tools && (tutorDesktop ? <DesktopTools tools={tools} open={railOpen} onToggle={() => setRailOpen(was => !was)} /> : tools)}
-          {(() => {
-            const sideBoard = <main className={`wb-board relative isolate min-w-0 rounded-2xl bg-slate-100 shadow ${resizable && !focus && !guideDocked && !worksheet ? 'mx-auto' : ''}`}
-              style={worksheet ? { ...BOARD_SHAPE, width: 'min(100cqw, 160cqh)', height: 'auto' } : BOARD_SHAPE}>
-              <BoardFit.Provider value={guideDocked ? SIDE_GUIDE : SIDE}>{board}</BoardFit.Provider>
-            </main>;
-            return worksheet ? <SheetArea worksheet={worksheet} board={sideBoard} className='h-full flex-1' /> : sideBoard;
-          })()}
+          {/* With the dock at the bottom these wrap the board and the dock in one column; otherwise
+              they add no box, so the board keeps its place in the tree and never remounts. */}
+          <div data-board-column={bottomDock ? '' : undefined} className={bottomDock ? 'flex h-full min-h-0 min-w-0 flex-1 flex-col gap-4' : 'contents'}>
+            <div data-dock-board={bottomDock ? '' : undefined} className={bottomDock && !worksheet ? 'flex min-h-0 w-full flex-1 items-center justify-center' : 'contents'} style={bottomDock && !worksheet ? { containerType: 'size' } : undefined}>
+              {(() => {
+                const sideBoard = <main className={`wb-board relative isolate min-w-0 rounded-2xl bg-slate-100 shadow ${resizable && !focus && !guideDocked && !worksheet && !bottomDock ? 'mx-auto' : ''}`}
+                  style={worksheet || bottomDock ? { ...BOARD_SHAPE, width: 'min(100cqw, 160cqh)', height: 'auto' } : BOARD_SHAPE}>
+                  <BoardFit.Provider value={guideDocked ? SIDE_GUIDE : SIDE}>{board}</BoardFit.Provider>
+                </main>;
+                return worksheet ? <SheetArea worksheet={worksheet} board={sideBoard} className={bottomDock ? 'min-h-0 w-full flex-1' : 'h-full flex-1'} /> : sideBoard;
+              })()}
+            </div>
+            {bottomDock && <section data-teaching-dock='bottom' aria-label='Teaching dock' hidden={dockHidden} inert={dockHidden ? '' : undefined}
+              style={{ height: DOCK.height }} className={`${dockHidden ? 'hidden' : 'flex'} w-full shrink-0 flex-col`}>
+              {panels.map(({ id, content }) => (
+                <div key={id} id={`whiteboard-panel-${id}`} tabIndex={-1} ref={(node) => { panelNodes.current[id] = node; }} className={id === current ? 'flex h-full min-h-0 flex-col outline-none' : 'hidden'}>
+                  <TeachingDock.Provider value='bottom'>{content}</TeachingDock.Provider>
+                </div>
+              ))}
+            </section>}
+          </div>
           {guideDocked && <div data-tutor-guide-reservation aria-hidden='true' style={{ width: TUTOR_GUIDE_WIDTH }} className='h-full shrink-0' />}
           <aside data-workspace-sidebar id="lesson-sidebar" aria-label='Lesson tools'
-            data-sidebar-takeover={takeover ? '' : undefined} style={resizable ? { width: (takeover ? worksheetSidebar : sidebar).width } : undefined} hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`flex h-full min-h-0 shrink-0 flex-col gap-2 ${resizable ? 'teacher-sidebar relative' : '-m-1 w-64 overflow-hidden p-1 xl:w-72'} ${focus || guideDocked ? 'hidden' : ''}`}>
-            {resizable && !guideDocked && !focus && (takeover
+            data-sidebar-takeover={takeover ? '' : undefined} data-dock-video={bottomDock ? '' : undefined} style={bottomDock ? { width: DOCK.video } : resizable ? { width: (takeover ? worksheetSidebar : sidebar).width } : undefined} hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`flex h-full min-h-0 shrink-0 flex-col gap-2 ${resizable ? 'teacher-sidebar relative' : '-m-1 w-64 overflow-hidden p-1 xl:w-72'} ${focus || guideDocked ? 'hidden' : ''}`}>
+            {resizable && !guideDocked && !focus && !bottomDock && (takeover
               ? <SidebarResize key='worksheet' {...worksheetSidebar} label='Resize worksheet' />
               : <SidebarResize key='lesson' {...sidebar} />)}
             <VideoPanel ladderActive={ladderActive} teacher={teacher} preview={showVideo ? null : preview} player={callPlayer} call={call} peerName={peerName} onExpand={expandVideo} />
             {takeover && <div data-sidebar-worksheet className='flex min-h-0 flex-1 flex-col'>{takeover}</div>}
-            {!takeover && panels.length > 1 && (
+            {!takeover && !bottomDock && panels.length > 1 && (
               <div role='tablist' aria-label='Things for the board' className='sticky top-0 z-10 grid shrink-0 grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow'>
                 {panels.map(({ id, label }) => (
                   <button
@@ -351,9 +372,9 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
                 ))}
               </div>
             )}
-            {!takeover && panels.map(({ id, label, content }) => (
-              <div key={id} id={`whiteboard-panel-${id}`} role={panels.length > 1 ? 'tabpanel' : undefined} aria-label={panels.length > 1 ? label : undefined} tabIndex={-1} ref={(node) => { panelNodes.current[id] = node; }} className={id === current ? `${panels.length === 1 ? 'flex min-h-0 flex-1 flex-col ' : ''}scroll-mt-24 outline-none` : 'hidden'}>
-                {content}
+            {!takeover && !bottomDock && panels.map(({ id, label, content }) => (
+              <div key={id} id={`whiteboard-panel-${id}`} data-teaching-dock={teacher && dockable ? 'side' : undefined} role={panels.length > 1 ? 'tabpanel' : undefined} aria-label={panels.length > 1 ? label : undefined} tabIndex={-1} ref={(node) => { panelNodes.current[id] = node; }} className={id === current ? `${panels.length === 1 ? 'flex min-h-0 flex-1 flex-col ' : ''}scroll-mt-24 outline-none` : 'hidden'}>
+                <TeachingDock.Provider value={teacher && dockable ? 'side' : null}>{content}</TeachingDock.Provider>
               </div>
             ))}
           </aside>

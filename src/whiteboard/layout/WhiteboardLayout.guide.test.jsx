@@ -4,6 +4,7 @@ vi.mock('react', async original => ({ ...await original(), useState: value => ho
 vi.mock('../video/VideoPanel.jsx', () => ({ default: () => null }));
 import WhiteboardLayout, { DesktopTools } from './WhiteboardLayout.jsx';
 import SidebarResize from './SidebarResize.jsx';
+import { DOCK } from './arrangement.js';
 import { TUTOR_GUIDE_WIDTH } from '../../lessons/guideLayout.js';
 const mounted = [], listeners = new Map();
 function mount(initial) {
@@ -40,7 +41,14 @@ describe('tutor desktop guide reservation and tools', () => {
     expect(handle()).toBeUndefined(); // Tall tablet layout uses the bottom sheet.
     window.innerHeight = 720;
     listeners.get('resize')();
-    expect(handle().props.width).toBeLessThanOrEqual(1024 * 0.35);
+    // A squarer screen puts the teaching dock under the board, beside a slim video column.
+    expect(handle()).toBeUndefined();
+    expect(sidebar(tutor.render()).props.style.width).toBe(DOCK.video);
+    expect(find(tutor.render(), item => item.props?.['data-teaching-dock'] === 'bottom')).toBeDefined();
+    window.innerWidth = 1366;
+    window.innerHeight = 768;
+    listeners.get('resize')();
+    expect(handle().props.width).toBeLessThanOrEqual(1366 * 0.35);
     window.innerWidth = 1440;
     listeners.get('resize')();
     expect(handle().props.width).toBe(464);
@@ -51,6 +59,17 @@ describe('tutor desktop guide reservation and tools', () => {
     expect(sidebar(tutor.render()).props.style.width).toBe(350);
     tutor.render({ ...props, guideOpen: true });
     expect(handle()).toBeUndefined();
+  });
+  it('docks the teaching tools under the board only for the tutor, and keeps them mounted when the guide opens', () => {
+    window.innerWidth = 1180; window.innerHeight = 820;
+    const dock = tree => find(tree, item => item.props?.['data-teaching-dock'] === 'bottom');
+    expect(dock(mount({ ...props, guideOpen: undefined }).render())).toBeUndefined();
+    const hook = mount(props), closed = hook.render();
+    expect(dock(closed).props.style.height).toBe(DOCK.height);
+    expect(dock(closed).props.hidden).toBe(false);
+    const opened = hook.render({ ...props, guideOpen: true });
+    expect(dock(opened).props.hidden).toBe(true);
+    expect(fit(opened).type).toBe(fit(closed).type); expect(fit(opened).props.children).toBe(board);
   });
   it('replaces the sidebar space without removing its media node or remounting the board provider', () => {
     const hook = mount(props), closed = hook.render(), opened = hook.render({ ...props, guideOpen: true });
