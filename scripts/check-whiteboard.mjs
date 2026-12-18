@@ -95,7 +95,9 @@ async function start() {
     turn = { host, secret, tls: process.env.MPT_TEST_TURN_TLS === 'true' };
     report.cloudServices = true;
   }
-  realtime = attachRealtime(server, { allowedOrigins, turn, canStartLesson: async () => ({ ok: true }) });
+  // Every scenario opens its own lesson from 127.0.0.1, and a closed one is held for the tutor's
+  // grace period, so the production limit of 10 rooms per address would refuse the later scenarios.
+  realtime = attachRealtime(server, { allowedOrigins, turn, maxRoomsPerIp: 100, canStartLesson: async () => ({ ok: true }) });
   await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
   const base = `http://127.0.0.1:${server.address().port}`;
   allowedOrigins.add(base);
