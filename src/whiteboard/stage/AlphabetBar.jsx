@@ -147,7 +147,7 @@ export default function AlphabetBar({ hands = [], canHold = false, handActions =
             <span
               key={letter}
               data-letter={letter}
-              className={`flex h-9 items-center justify-center rounded-lg border text-lg font-extrabold sm:h-12 sm:rounded-xl sm:text-2xl ${tone(
+              className={`flex h-9 items-center justify-center rounded-lg border font-head text-lg font-semibold sm:h-12 sm:rounded-xl sm:text-2xl ${tone(
                 hands.some((h) => h.letter === letter),
               )}`}
             >

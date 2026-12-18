@@ -1,3 +1,4 @@
+import '@fontsource-variable/lexend';
 import { Backdrop, Marker } from './BoardBackdrop.jsx';
 import { useStageViewport } from './useStageViewport.js';
 import { DEFAULT_LINES } from '../../../shared/lines.js';

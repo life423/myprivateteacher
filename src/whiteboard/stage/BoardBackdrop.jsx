@@ -4,6 +4,7 @@ import { EraserMarker, PenMarker } from './Markers.jsx';
 import { INK } from './board.js';
 import { CELL_WIDTH, LETTERS, STAGE, STRIP, boardRect } from '../../../shared/whiteboard.js';
 import { soundBoxes } from '../../../shared/tiles.js';
+import { TILE_FONT } from '../../../shared/tileColors.js';
 
 // Letter highlights: violet under the student's hand, blue under the tutor's.
 // A letter a hand points at lights up in the hands' blue. `pointed` is those letters as one string.
@@ -32,7 +33,7 @@ export const Backdrop = memo(function Backdrop({ pointed, strip, boxes, lines, v
                 textAnchor='middle'
                 dominantBaseline='central'
                 className={tone.text}
-                style={{ fontSize: 56, fontWeight: 800 }}
+                style={{ fontFamily: TILE_FONT.family, fontSize: 58, fontWeight: TILE_FONT.weight }}
               >
                 {letter}
               </text>
