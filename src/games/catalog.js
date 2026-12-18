@@ -8,7 +8,7 @@ export const GAMES = [
     tag: 'Sound swap',
     tone: 'green',
     line: 'Change one sound at a time to climb from cat to mop.',
-    solo: null,
+    solo: '/word-ladder',
     isNew: true,
   },
   {
@@ -47,5 +47,5 @@ export const TONES = {
   amber: { tag: 'bg-amber-100 text-amber-900', art: 'bg-amber-50/70' },
 };
 
-// Where "Use in a lesson" goes: teaching, which asks a signed-out tutor to sign in first.
+// Where "Use in a lesson" goes: the tutor's lesson, which asks for Google sign-in first if needed.
 export const lessonPath = () => '/whiteboard/teach';

@@ -40,7 +40,7 @@ function WordCue({ audio, solved, children }) {
   );
 }
 
-export default function LadderBoard({ game, selected, onSelect, onAct, audio, plan }) {
+export default function LadderBoard({ game, selected, onSelect, onAct, audio, plan, coach }) {
   const host = useLadderSpace(game.boxes.length);
   const { completed: done, finished } = game;
   const solved = game.check?.solved;
@@ -122,6 +122,7 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio, pl
           </div>
 
           <p role='status' aria-live='polite' className='min-h-[1.75rem] text-center text-lg font-semibold'>{status}</p>
+          {coach}
 
           <div role='group' aria-label='Tiles to choose from' className='ladder-tray rounded-2xl border border-slate-200 bg-slate-50'>
             {game.tray.map((tile) => {

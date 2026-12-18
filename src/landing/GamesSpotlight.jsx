@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, Gamepad2, PlayCircle, Presentation, Volume2 } from 'lucide-react';
+import { ArrowRight, PlayCircle, Presentation, Volume2 } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { useAccount } from '../account/account.js';
 import Photo from './Photo.jsx';
 import GameArt from '../games/GameArt.jsx';
 import { gameById, lessonPath } from '../games/catalog.js';
+import { buttonClass, focusRing, sectionLabel, textLink } from './ui.js';
 
-// The home page's "Practice through play" section: one game at a time, picked with tabs.
-// Tabs: two by two on phones and beside the picture, four in a row on tablets.
+// The home page's "Practice through play" section: a section title, then one game at a time,
+// picked with tabs. Tabs: two by two on phones and beside the picture, four in a row on tablets.
 // Phones and tablets: the tabs and words first, the picture below. Laptops and up: side by side.
 const SPOTLIGHT = [
   {
@@ -36,8 +37,6 @@ const SPOTLIGHT = [
   },
 ];
 
-const focus = 'focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-violet-500';
-
 export default function GamesSpotlight() {
   const [index, setIndex] = useState(0);
   const [switched, setSwitched] = useState(false); // fade only a game someone picked, not the first one
@@ -62,16 +61,21 @@ export default function GamesSpotlight() {
   };
 
   return (
-    <section aria-labelledby='games-eyebrow' data-landing-chapter className='bg-gradient-to-b from-[#f2eff9] via-[#faf9fd] to-[#fcfbfe]'>
-      <div className='mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24'>
-        <div className='grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14'>
-          <div className='order-2 min-w-0 rounded-[1.75rem] border border-violet-200 bg-white p-3 shadow-lg shadow-violet-950/5 sm:p-5 lg:order-1'>
-            <div className='mb-3 flex items-center gap-2 px-1 text-xs font-semibold text-slate-600 sm:mb-4'>
-              <Gamepad2 className='h-4 w-4 text-violet-700' aria-hidden='true' />
-              Inside the game
-            </div>
+    <section aria-labelledby='games-title' data-landing-chapter className='bg-tint py-section'>
+      <div className='mx-auto max-w-6xl px-4 sm:px-6'>
+        <div className='mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-4'>
+          <div className='max-w-2xl'>
+            <p className={sectionLabel}>Practice through play</p>
+            <h2 id='games-title' className='mt-3 font-head text-title font-bold'>Reading games to play together or alone</h2>
+          </div>
+          <Link to='/games' className={`${textLink} inline-flex min-h-11 items-center gap-1.5`}>
+            See all games <ArrowRight className='h-4 w-4 shrink-0' aria-hidden='true' />
+          </Link>
+        </div>
+        <div className='grid items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16'>
+          <div className='order-2 min-w-0 rounded-[28px] border border-violet-200 bg-white p-3 shadow-[0_30px_60px_-30px_rgba(30,18,64,0.35)] sm:p-4 lg:order-1'>
             {/* Every game's picture shares one shape, so switching tabs never moves the page. */}
-            <div className='aspect-[20/13] overflow-hidden rounded-2xl border border-violet-100 bg-violet-50/70'>
+            <div className='aspect-[20/13] overflow-hidden rounded-[20px] border border-violet-100 bg-violet-50/70'>
               {shown.id === 'pop' ? (
                 <Photo name='phoneme-pop' width={1200} height={780} alt='Phoneme Pop with sound bubbles and c, short a, and t arranged to spell cat' className='block h-auto w-full' />
               ) : (
@@ -81,12 +85,11 @@ export default function GamesSpotlight() {
           </div>
 
           <div className='order-1 min-w-0 lg:order-2'>
-            <p id='games-eyebrow' className='text-xs font-bold uppercase tracking-[0.14em] text-violet-700'>Practice through play</p>
             <div
               role='tablist'
               aria-label='Games'
               onKeyDown={onKeyDown}
-              className='mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-violet-100/70 p-1 sm:grid-cols-4 lg:grid-cols-2'
+              className='grid grid-cols-2 gap-1 rounded-[14px] bg-[#ebe7fb] p-1 sm:grid-cols-4 lg:grid-cols-2'
             >
               {SPOTLIGHT.map((item, i) => {
                 const selected = i === index;
@@ -101,7 +104,7 @@ export default function GamesSpotlight() {
                     aria-controls='games-panel'
                     tabIndex={selected ? 0 : -1}
                     onClick={() => pick(i)}
-                    className={`min-h-11 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold leading-tight transition-colors sm:text-base ${selected ? 'bg-white text-violet-800 shadow-sm' : 'text-violet-700 hover:bg-white/60'} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600`}
+                    className={`min-h-11 whitespace-nowrap rounded-[10px] px-3 py-2 text-sm font-semibold leading-tight transition-colors ${selected ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'text-slate-600 hover:bg-white/60 hover:text-ink'} ${focusRing}`}
                   >
                     {gameById(item.id).name}
                   </button>
@@ -110,28 +113,22 @@ export default function GamesSpotlight() {
             </div>
 
             <div id='games-panel' role='tabpanel' aria-labelledby={`games-tab-${shown.id}`} key={shown.id} className={switched ? 'motion-safe:animate-[fadeIn_200ms_ease-out]' : ''}>
-              <h2 className='mt-6 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl'>{game.name}</h2>
-              <p className='mt-3 text-xl font-semibold leading-snug text-slate-800'>{shown.headline}</p>
-              <p className='mt-4 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg'>{shown.body}</p>
-              <p className='mt-5 flex items-center gap-2 text-sm text-slate-600'>
-                <Volume2 className='h-4 w-4 shrink-0 text-violet-700' aria-hidden='true' />
+              <h3 className='mt-8 font-head text-card font-semibold'>{game.name}</h3>
+              <p className='mt-2 text-lg font-semibold leading-snug text-ink'>{shown.headline}</p>
+              <p className='mt-3 max-w-lg text-base leading-relaxed text-slate-600'>{shown.body}</p>
+              <p className='mt-4 flex items-center gap-2 text-sm text-slate-600'>
+                <Volume2 className='h-4 w-4 shrink-0 text-slate-500' aria-hidden='true' />
                 {shown.meta}
               </p>
-              <div className='mt-7 flex flex-wrap items-center gap-x-5 gap-y-3'>
-                <Link
-                  to={game.solo || lessonPath(tutor)}
-                  className={`group inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-5 py-3 text-base font-semibold text-violet-800 transition-colors hover:border-violet-400 hover:bg-violet-100 sm:w-auto ${focus}`}
-                >
-                  {game.solo ? <PlayCircle className='h-6 w-6 shrink-0' aria-hidden='true' /> : <Presentation className='h-6 w-6 shrink-0' aria-hidden='true' />}
+              <div className='mt-6 flex flex-col gap-3 sm:flex-row'>
+                <Link to={game.solo || lessonPath(tutor)} className={`group ${buttonClass('neutral')}`}>
+                  {game.solo ? <PlayCircle className='h-5 w-5 shrink-0' aria-hidden='true' /> : <Presentation className='h-5 w-5 shrink-0' aria-hidden='true' />}
                   {game.solo ? `Play ${game.name}` : 'Use it in a lesson'}
                   <ArrowRight className='h-5 w-5 shrink-0 transition-transform motion-safe:group-hover:translate-x-1 motion-reduce:transition-none' aria-hidden='true' />
                 </Link>
-                <Link to='/games' className={`mx-auto inline-flex min-h-11 items-center rounded-lg px-1 text-base font-semibold text-violet-700 hover:underline sm:mx-0 ${focus}`}>
-                  See all games
-                </Link>
               </div>
-              <p className='mt-3 text-center text-xs text-slate-600 sm:text-left'>
-                {game.solo ? 'Free to play. No sign-up needed.' : 'Included in the tutor plan. Solo play is coming soon.'}
+              <p className='mt-3 text-[13px] text-slate-600'>
+                {game.solo ? 'Free to play. No sign-up needed.' : 'Free for tutors in live lessons. Solo play is coming soon.'}
               </p>
             </div>
           </div>

@@ -84,7 +84,7 @@ export default function GamesPage() {
               <p className='mt-1 text-base leading-relaxed text-slate-600'>You choose the words and the pace. Your student plays on their own screen.</p>
             </div>
             <Link to={lesson} className={`${primary} w-full shrink-0 md:w-auto`}>
-              {hasAccess(tutor) ? 'Start teaching' : 'Start free trial'} <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
+              {hasAccess(tutor) ? 'Start teaching' : 'Start teaching free'} <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
             </Link>
           </section>
 

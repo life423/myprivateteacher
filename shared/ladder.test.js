@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHAINS, PATTERNS, studentLadder, applyLadder, changedBox, chainsFor, cleanLadder, cleanLadderAct, climbed, isFinished, marks, newLadder, positionName, swapSummary, trayFor } from './ladder.js';
+import { CHAINS, PATTERNS, ladderHint, nextChain, studentLadder, applyLadder, changedBox, chainsFor, cleanLadder, cleanLadderAct, climbed, isFinished, marks, newLadder, positionName, swapSummary, trayFor } from './ladder.js';
 import { cleanTileText } from './tiles.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
@@ -160,5 +160,26 @@ describe('restoring and checking messages', () => {
     for (const bad of [null, {}, { a: 'show' }, { a: 'next' }, { a: 'put', box: 9, tile: 'a' }, { a: 'put', box: 0, tile: ' a' }, { a: 'put', box: 0, tile: '<b>' }]) {
       expect(cleanLadderAct(bad)).toBe(null);
     }
+  });
+
+  it('gives solo players a hint that names boxes, never the sounds', () => {
+    const game = newLadder('cat');
+    expect(ladderHint(game)).toBe(null);
+    const missed = applyLadder(build(game, ['c', 'a', 'p']), { a: 'check' });
+    expect(ladderHint(missed)).toBe('Listen again, then try a new sound in the last box.');
+    const two = applyLadder(build(game, ['m', 'a', 'p']), { a: 'check' });
+    expect(ladderHint(two)).toBe('Listen again, then try a new sound in the first and last boxes.');
+    const swapped = applyLadder(build(game, ['t', 'a', 'c']), { a: 'check' });
+    expect(ladderHint(swapped)).toMatch(/swap the first and last boxes/);
+    for (const hint of [missed, two, swapped].map(ladderHint)) expect(hint).not.toMatch(/\bcat\b/);
+    expect(ladderHint(applyLadder(build(game, ['c', 'a', 't']), { a: 'check' }))).toBe(null);
+  });
+
+  it('moves on to the next ladder in the same pattern and wraps round', () => {
+    for (const pattern of PATTERNS) {
+      const list = chainsFor(pattern.id);
+      list.forEach((chain, i) => expect(nextChain(chain.id)).toBe(list[(i + 1) % list.length].id));
+    }
+    expect(nextChain('nope')).toBe(CHAINS[0].id);
   });
 });

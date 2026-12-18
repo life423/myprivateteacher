@@ -100,6 +100,8 @@ The speaker button replays the word on your own device, even after a correct ans
 
 Use **Change chain** to select a new set of words. **Keep this chain** resumes the current game.
 
+Students can also play on their own at `/word-ladder`, with the same rules and board. The page says each word, moves on by itself after a correct **Check**, and after a miss names the boxes to fix without giving the word away. After two misses it offers **Show me**. Tap the current pattern again for another ladder.
+
 ### Teaching marks
 
 Open **Letters → Teaching marks** for a breve, macron, schwa, stress mark, cedilla, dot above, circumflex, two dots, silent-letter slash, underline, or syllable scoop. Add the mark when you are ready. The tutor chooses the convention appropriate for the student.
