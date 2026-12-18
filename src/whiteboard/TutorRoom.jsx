@@ -11,6 +11,7 @@ import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
 import WorksheetView from './materials/WorksheetView.jsx';
+import { useSheetInk } from './materials/useSheetInk.js';
 import { documentPages } from './materials/worksheetPages.js';
 import SessionImageActions from './materials/SessionImageActions.jsx';
 import { popActivity } from '../phoneme-pop/components/PopControls.jsx';
@@ -139,6 +140,7 @@ export default function TutorRoom() {
   const sheetRef = useRef(null);
   const sheetSend = useRef({ timer: null, last: 0 });
   const [paneOpenPic, setPaneOpenPic] = useState(null);
+  const sheetInk = useSheetInk(useCallback(msg => sendRef.current(msg), []));
   // Drop a PDF or picture anywhere on the lesson, or paste a PDF: it opens in the library
   // and uploads, with no Upload button or file window in between.
   const [incomingFile, setIncomingFile] = useState(null);
@@ -321,6 +323,7 @@ export default function TutorRoom() {
       phoneme.handle(msg);
       ladder.handle(msg);
       bingo.handle(msg);
+      if (sheetInk.handle(msg)) return;
       if (hands.handle(msg)) return;
       if (wb.handle(msg)) return;
       if (msg.t === 'browse') return setStudentBrowse({ open: msg.open === true, pic: msg.pic || null });
@@ -727,7 +730,9 @@ export default function TutorRoom() {
     onShare: (share) => changeSheet({ share }),
     node: <WorksheetView tutor sheet={sheet} src={pictureUrl(room.code, sheet.pic)} title={sheetPicture.title}
       pages={worksheetPages} onChange={changeSheet} onClose={() => pushSheet(null)}
-      onMagicSelect={() => openPicture({ id: sheet.pic })} />,
+      onMagicSelect={() => openPicture({ id: sheet.pic })}
+      ink={{ strokes: [...(sheetInk.ink.get(sheet.pic)?.values() || [])], canWrite: true, tool, aspect: sheetPicture.h / sheetPicture.w,
+        onDraw: (stroke, done) => sheetInk.draw(sheet.pic, stroke, done), onErase: id => sheetInk.erase(sheet.pic, id), onClear: () => sheetInk.clear(sheet.pic) }} />,
   } : null;
   const worksheetShown = Boolean(guidePic) && guidePic === pictureOpenRequest?.id;
   const worksheetPane = worksheetDocked && <section data-worksheet-pane aria-label='Worksheet' tabIndex={-1}

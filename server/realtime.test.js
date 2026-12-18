@@ -1250,6 +1250,30 @@ describe('deleting an upload', () => {
   });
 });
 
+describe('writing on a worksheet page', () => {
+  it('shares ink both ways, lets the student write only with tools on, and keeps it for late joiners', async () => {
+    const { tutor, code, key } = await openRoom();
+    const pic = 'd'.repeat(32);
+    realtime.pictures.add({ code, key, id: pic, w: 850, h: 1100, type: 'image/jpeg', bytes: Buffer.alloc(10), material: 'worksheet', title: 'P (Page 1)' });
+    const { student, key: studentKey } = await joinRoom(code);
+    tutor.send({ t: 'ink', pic, stroke: { id: 't1', c: 'blue', pts: [0.1, 0.2, 2, -1] } });
+    expect((await student.take('ink')).stroke).toEqual({ id: 't1', c: 'blue', by: 'tutor', pts: [0.1, 0.2, 1, 0] });
+    student.send({ t: 'ink', pic, stroke: { id: 's1', c: 'black', pts: [0.5, 0.5] } });
+    await nothing(tutor, 'ink');
+    tutor.send({ t: 'tools', on: true });
+    await student.take('tools');
+    student.send({ t: 'ink', pic, stroke: { id: 's1', c: 'black', pts: [0.5, 0.5, 0.6, 0.6] } });
+    expect((await tutor.take('ink')).stroke.by).toBe('student');
+    student.send({ t: 'ink:del', pic, id: 't1' }); // not theirs
+    await nothing(tutor, 'ink:del');
+    const late = await joinRoom(code, studentKey); // the student reloads
+    const all = (await late.student.take('ink:all')).ink[pic];
+    expect(all.map(s => s.id).sort()).toEqual(['s1', 't1']);
+    tutor.send({ t: 'ink:clear', pic });
+    expect((await late.student.take('ink:clear')).pic).toBe(pic);
+  });
+});
+
 describe('a shared worksheet', () => {
   it('lets only the tutor share a page, cleans what it says, and gives it to a student who joins late', async () => {
     const { tutor, code, key } = await openRoom();
