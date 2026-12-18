@@ -64,7 +64,7 @@ export default function GamesSpotlight() {
         <div className='mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-4'>
           <div className='max-w-2xl'>
             <p className={sectionLabel}>Practice through play</p>
-            <h2 id='games-title' className='mt-3 font-head text-title font-bold'>Reading games to play together or alone</h2>
+            <h2 id='games-title' className='writing-lines mt-3 font-head text-title font-bold'>Reading games to play together or alone</h2>
           </div>
           <Link to='/games' className={`${textLink} inline-flex min-h-11 items-center gap-1.5`}>
             See all games <ArrowRight className='h-4 w-4 shrink-0' aria-hidden='true' />
