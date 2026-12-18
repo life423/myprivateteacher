@@ -8,8 +8,9 @@ export default function TermsPage() {
       title='Terms of Service'
       summary={
         <>
-          <strong>The short version:</strong> tutors get a {LEGAL.trialDays}-day free trial with no card needed, then{' '}
-          {LEGAL.price}/month, and can cancel anytime. Lesson invoices are separate from that subscription. Your lesson
+          <strong>The short version:</strong> {LEGAL.service} is free for tutors and students. There’s no subscription and
+          we never ask for a card to use it. If that ever changes, we’ll tell you well in advance and nothing will be
+          charged unless you choose a paid plan yourself. Your lesson
           materials stay yours. Please use the service kindly and lawfully, and if you teach children, have their parent’s
           or guardian’s permission.
         </>
@@ -43,21 +44,14 @@ export default function TermsPage() {
         including video, and for following any rules that apply to your teaching.
       </P>
 
-      <H2 id='billing'>Free trial, subscription and cancelling</H2>
+      <H2 id='billing'>Price</H2>
       <List>
+        <li>{LEGAL.service} is free to use. There’s no trial, subscription or card needed to teach.</li>
         <li>
-          New tutors get a {LEGAL.trialDays}-day free trial. No card is needed to start, and if you don’t add one, the trial
-          simply ends and you’re never charged.
+          If we ever introduce paid features, we’ll email you at least 30 days beforehand. Nothing will be charged unless
+          you choose a paid plan yourself, and you could cancel it anytime.
         </li>
-        <li>
-          After the trial, the Tutor plan costs {LEGAL.price} per month (plus any applicable tax), billed in advance through
-          Stripe, and renews each month until you cancel.
-        </li>
-        <li>
-          You can cancel anytime from Account and billing. You keep access until the end of the period you’ve paid for.
-        </li>
-        <li>Payments aren’t refunded for partial months, except where the law requires.</li>
-        <li>If we change the price, we’ll email you at least 30 days before it applies to you.</li>
+        <li>Lesson invoice payments, described below, are separate.</li>
       </List>
 
       <H2 id='scheduling'>Scheduling lessons</H2>
@@ -70,7 +64,7 @@ export default function TermsPage() {
 
       <H2 id='invoices'>Lesson invoices and payments</H2>
       <P>
-        Lesson invoices are for the tutoring fees you enter and are separate from your {LEGAL.service} subscription.
+        Lesson invoices are for the tutoring fees you enter.
         Review the recipient, items, amount and due date before issuing an invoice. The app does not automatically email
         it; you choose when to print it or share its payment link. The current invoice form does not calculate tax
         automatically.
@@ -88,8 +82,8 @@ export default function TermsPage() {
         </li>
         <li>
           An online refund is a separate payment action. A requested or pending refund is not a completed refund; the app
-          updates its status from Stripe. Cancelling your subscription does not automatically void lesson invoices or
-          refund lesson payments.
+          updates its status from Stripe. Deleting your account does not automatically void lesson invoices or refund
+          lesson payments.
         </li>
       </List>
 

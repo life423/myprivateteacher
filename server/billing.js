@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 
-// Subscriptions with Stripe. Checkout starts the 14-day free trial (no card needed to start;
+// Subscriptions with Stripe, dormant while the app is free (see SUBSCRIPTIONS_REQUIRED in
+// index.js: without it there's no Checkout and nobody needs a plan to teach). Checkout starts the 14-day free trial (no card needed to start;
 // if the trial ends without one, the subscription simply ends and nobody is charged).
 // Stripe's billing page handles cards, invoices and cancelling. Stripe's notifications
 // (webhooks) keep each tutor's status current. Off unless STRIPE_SECRET_KEY is set.
@@ -102,7 +103,7 @@ export function connectBilling({ secretKey = process.env.STRIPE_SECRET_KEY, webh
           : {}),
         allow_promotion_codes: true,
         success_url: `${origin}/billing/done?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${origin}/#pricing`,
+        cancel_url: `${origin}/account`,
       });
       return session.url;
     },

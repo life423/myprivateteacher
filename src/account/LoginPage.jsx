@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { BookOpen, CalendarDays, CreditCard, LogOut, PlayCircle, Receipt, ShieldCheck, Sparkles } from 'lucide-react';
+import { BookOpen, CalendarDays, CreditCard, LogOut, PlayCircle, Receipt, ShieldCheck } from 'lucide-react';
 import { Link, navigate } from '../router.jsx';
 import { Avatar } from './AccountMenu.jsx';
 import GoogleButton from './GoogleButton.jsx';
-import { accessLabel, hasAccess, openBilling, signOut, startCheckout, useAccount } from './account.js';
+import { openBilling, signOut, useAccount } from './account.js';
 
 // Sign in, for tutors. Students join a lesson with a code and never need an account.
 export default function LoginPage() {
-  const { loading, tutor, googleClientId, trialDays } = useAccount();
+  const { loading, tutor, googleClientId } = useAccount();
   const [billingError, setBillingError] = useState(null);
   const [opening, setOpening] = useState(false); // waiting for Stripe: one click is enough
   const openStripe = (open) => {
@@ -37,11 +37,6 @@ export default function LoginPage() {
                 <p className='text-lg font-extrabold text-slate-900'>{tutor.name || tutor.email}</p>
                 <p className='text-sm text-slate-500'>{tutor.email}</p>
               </div>
-              {trialDays && (
-                <p className={`rounded-full px-3 py-1 text-sm font-semibold ${hasAccess(tutor) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                  {accessLabel(tutor)}
-                </p>
-              )}
             </div>
             <div className='mt-6 grid gap-2'>
               <Link to='/lessons' className='inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-violet-300 px-4 py-3 font-semibold text-violet-700 hover:bg-violet-50'>
@@ -61,7 +56,8 @@ export default function LoginPage() {
                   Admin panel
                 </Link>
               )}
-              {trialDays && (tutor.billingAccount && tutor.plan ? (
+              {/* Only for a tutor who once had a paid plan: receipts, or cancelling it. */}
+              {tutor.billingAccount && tutor.plan && (
                 <button
                   type='button'
                   disabled={opening}
@@ -71,17 +67,7 @@ export default function LoginPage() {
                   <CreditCard className='h-5 w-5' aria-hidden='true' />
                   {opening ? 'Opening…' : 'Manage billing'}
                 </button>
-              ) : !hasAccess(tutor) && (
-                <button
-                  type='button'
-                  disabled={opening}
-                  onClick={() => openStripe(startCheckout)}
-                  className='inline-flex items-center justify-center gap-2 rounded-xl border border-violet-300 px-4 py-3 font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-60'
-                >
-                  <Sparkles className='h-5 w-5' aria-hidden='true' />
-                  {opening ? 'Opening…' : `Start ${trialDays}-day free trial`}
-                </button>
-              ))}
+              )}
               {billingError && (
                 <p role='alert' className='text-sm font-semibold text-rose-700'>
                   {billingError}

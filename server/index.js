@@ -78,13 +78,16 @@ const cookieValue = (req, name) => cookieFrom(req.headers.cookie, name);
 
 const isHttps = (req) => req.secure || req.get('x-forwarded-proto') === 'https';
 
-// Starting a lesson. With billing switched on: a signed-in tutor with access (the owner, free
-// access, or a current trial or plan; see tutorAccess). Without billing, anyone can, as before.
-export function lessonGate({ accounts, billing } = {}) {
-  if (!accounts || !billing) return async () => ({ ok: true });
+// Starting a lesson needs a tutor signed in with Google. The app is free, so that's all it
+// needs. Only if paid plans are switched back on (requirePlan, with billing connected) does it
+// also need access: the owner, free access, or a current plan (see tutorAccess). Without
+// tutor accounts at all (local development), anyone can.
+export function lessonGate({ accounts, billing, requirePlan = false } = {}) {
+  if (!accounts) return async () => ({ ok: true });
   return async (cookieHeader) => {
     const tutor = await accounts.tutorFor(cookieFrom(cookieHeader, SESSION_COOKIE)).catch(() => null);
     if (!tutor) return { ok: false, reason: 'sign-in' };
+    if (!requirePlan || !billing) return { ok: true };
     return tutorAccess(tutor).ok ? { ok: true } : { ok: false, reason: 'plan' };
   };
 }
@@ -97,8 +100,8 @@ function sameSite(req) {
   return !origin || sameOrigin(origin, req.get('host'));
 }
 
-export function createApp({ pictures, library, accounts, billing, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments } = {}) {
-  const gate = lessonGate({ accounts, billing });
+export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments } = {}) {
+  const gate = lessonGate({ accounts, billing, requirePlan });
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', true);
@@ -231,7 +234,7 @@ export function createApp({ pictures, library, accounts, billing, liveLessons, w
     res.json({
       tutor: tutor ? publicTutor(tutor) : null,
       signIn: { google: accounts.clientId },
-      billing: billing ? { trialDays: TRIAL_DAYS } : null,
+      billing: billing && requirePlan ? { trialDays: TRIAL_DAYS } : null, // null while the app is free
       lesson: await gate(req.headers.cookie), // may this person start a lesson now?
     });
   });
@@ -267,8 +270,8 @@ export function createApp({ pictures, library, accounts, billing, liveLessons, w
     });
   }
 
-  // Billing with Stripe (tutors only): Checkout for the free trial and plan, Stripe's billing
-  // page, and Stripe's notifications. Checkout and billing need a signed-in tutor and this
+  // Billing with Stripe (tutors only): Stripe's billing page and notifications, plus Checkout
+  // only while paid plans are switched on (the app is free for now, so it's off). Checkout and billing need a signed-in tutor and this
   // site's own pages; notifications are accepted only with Stripe's signature.
   if (accounts && billing) {
     const origin = (req) => `${isHttps(req) ? 'https' : 'http'}://${req.get('host')}`;
@@ -284,7 +287,7 @@ export function createApp({ pictures, library, accounts, billing, liveLessons, w
         res.status(502).json({ error: 'Billing is not available right now. Please try again.' });
       }
     };
-    app.post('/api/billing/checkout', billingPage((tutor, at) => billing.checkout(tutor, at)));
+    if (requirePlan) app.post('/api/billing/checkout', billingPage((tutor, at) => billing.checkout(tutor, at)));
     app.post('/api/billing/portal', billingPage((tutor, at) => billing.portal(tutor, at)));
     app.get('/api/billing/done', async (req, res) => {
       res.set('Cache-Control', 'no-store');
@@ -380,15 +383,18 @@ export function start(port = PORT) {
   if (words) console.log('Word bank connected');
   const billing = connectBilling({ accounts });
   if (billing) console.log('Billing connected');
+  // The app is free: no trial, plan or checkout. SUBSCRIPTIONS_REQUIRED=true switches paid plans back on.
+  const requirePlan = process.env.SUBSCRIPTIONS_REQUIRED === 'true';
+  if (billing && requirePlan) console.log('Paid plans required to teach');
   if (library) console.log('Picture library connected');
   if (lessons) console.log('Saved lesson storage configured');
   // Lessons running now, for the admin panel (the realtime server starts just below).
   const liveLessons = () => (realtime ? { lessons: realtime.rooms.size, withStudent: [...realtime.rooms.values()].filter((r) => r.student).length } : null);
-  const server = http.createServer(createApp({ pictures, library, accounts, billing, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments }));
+  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments }));
   realtime = attachRealtime(server, {
     allowOrigin: socketOrigins({ canonicalHost: CANONICAL_HOST, extra: process.env.EXTRA_ORIGINS }),
     turn: { host: process.env.TURN_HOST, secret: process.env.TURN_SECRET, tls: process.env.TURN_TLS === 'true' },
-    canStartLesson: lessonGate({ accounts, billing }),
+    canStartLesson: lessonGate({ accounts, billing, requirePlan }),
   });
 
   server.listen(port, () => {

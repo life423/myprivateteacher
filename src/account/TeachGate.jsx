@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, CreditCard, LogIn, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, CreditCard, LogIn, Mail } from 'lucide-react';
 import { Link } from '../router.jsx';
 import GoogleButton from './GoogleButton.jsx';
-import { openBilling, refreshAccount, startCheckout, useAccount } from './account.js';
+import { LEGAL } from '../legal/facts.js';
+import { openBilling, refreshAccount, useAccount } from './account.js';
 
-// The tutor's way into a lesson. Once billing is on, starting one needs a signed-in tutor with a
-// current trial or plan; instead of the board, this says what's missing and offers the one step
+// The tutor's way into a lesson. Starting one needs a tutor signed in with Google (the app is
+// free, so nothing else); instead of the board, this says what's missing and offers the one step
 // that fixes it. (The server checks the same thing.) Rejoining a lesson already under way, after a
 // reload, is never stopped. Students never see this: they join with a code.
 const SAVED_LESSON = 'wb-tutor';
@@ -44,7 +45,7 @@ function Card({ icon: Icon, title, children }) {
 
 // What's missing, and the one button that fixes it.
 export function LessonGate({ reason }) {
-  const { tutor, googleClientId, trialDays } = useAccount();
+  const { tutor, googleClientId } = useAccount();
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState(null);
   const open = (go) => {
@@ -58,12 +59,11 @@ export function LessonGate({ reason }) {
       }
     });
   };
-  const days = trialDays || 14;
 
   if (reason === 'sign-in' || !tutor) {
     return (
       <Card icon={LogIn} title='Sign in to start teaching'>
-        <p className='mt-2 text-slate-600'>Your lessons and plan are saved to your account, so they follow you to any device.</p>
+        <p className='mt-2 text-slate-600'>Your lessons are saved to your account, so they follow you to any device.</p>
         <div className='mt-6'>
           {googleClientId ? <GoogleButton clientId={googleClientId} /> : <p className='text-sm text-slate-500'>Sign-in isn’t switched on yet.</p>}
           <p className='mt-4 text-xs leading-5 text-slate-500'>
@@ -85,7 +85,7 @@ export function LessonGate({ reason }) {
 
   if (reason === 'unavailable') {
     return (
-      <Card title='We couldn’t check your plan'>
+      <Card title='We couldn’t check your account'>
         <p className='mt-2 text-slate-600'>That’s on our side. Please try again in a moment.</p>
         <button
           type='button'
@@ -98,25 +98,18 @@ export function LessonGate({ reason }) {
     );
   }
 
-  const ended = Boolean(tutor.plan);
+  // Only if paid plans are ever switched back on: this account has no access to teach.
   return (
-    <Card icon={Sparkles} title={ended ? 'Your plan has ended' : 'Start your free trial to teach'}>
+    <Card icon={Mail} title='Your account can’t start lessons right now'>
       <p className='mt-2 text-slate-600'>
-        {ended
-          ? 'Subscribe to keep teaching: $19/month, cancel anytime. Your account is just as you left it.'
-          : `${days} days free, no credit card required. Then $19/month, cancel anytime.`}
+        Write to{' '}
+        <a href={`mailto:${LEGAL.email}`} className='font-semibold text-violet-700 underline underline-offset-2'>
+          {LEGAL.email}
+        </a>{' '}
+        and we’ll sort it out. Your account is just as you left it.
       </p>
-      <div className='mt-6 grid gap-2'>
-        <button
-          type='button'
-          disabled={opening}
-          onClick={() => open(startCheckout)}
-          className='inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 font-semibold text-white hover:bg-violet-700 disabled:opacity-60'
-        >
-          <Sparkles className='h-5 w-5' aria-hidden='true' />
-          {opening ? 'Opening…' : ended ? 'Subscribe for $19/month' : `Start ${days}-day free trial`}
-        </button>
-        {ended && tutor.billingAccount && (
+      {tutor.billingAccount && (
+        <div className='mt-6 grid gap-2'>
           <button
             type='button'
             disabled={opening}
@@ -126,8 +119,8 @@ export function LessonGate({ reason }) {
             <CreditCard className='h-5 w-5' aria-hidden='true' />
             Manage billing
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {error && (
         <p role='alert' className='mt-3 text-sm font-semibold text-rose-700'>
           {error}

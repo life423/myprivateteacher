@@ -31,7 +31,7 @@ Google sign-in uses a popup. An `origin_mismatch` usually means the current brow
 
 The server accepts state-changing requests and the classroom WebSocket only from pages whose `Origin` matches the host they were sent to ([origins.js](../server/origins.js)). This one rule covers production, the built app on 8080 and Vite on any port. `EXTRA_ORIGINS` (comma-separated) adds cross-host origins for the socket only. The backend verifies the Google ID token before creating an account session. If verification succeeds but saving the session fails, check database connectivity and firewall rules. The server retries initial connections with bounded backoff and does not replay account writes.
 
-For an isolated local whiteboard preview without billing, use a fresh checkout without cloud credentials. If an existing local environment already enables billing, `STRIPE_SECRET_KEY= npm run dev` in a POSIX shell clears that setting for the launched process only. This does not sign in a tutor or enable account or admin features. Restart normally to restore the configured gate.
+The app is free: starting a lesson needs a tutor signed in with Google, and nothing else. Paid plans (trial, Stripe Checkout, a plan required to teach) are switched off unless `SUBSCRIPTIONS_REQUIRED=true` is set, so the Stripe keys alone no longer gate teaching. For an isolated local whiteboard preview without sign-in, use a fresh checkout without cloud credentials (no `MONGODB_URI` or `GOOGLE_CLIENT_ID`); anyone can then start a lesson.
 
 ## Tests
 
