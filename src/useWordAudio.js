@@ -2,6 +2,17 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 // The room owns the voice. Changing layouts must not cut off or repeat a cue.
 // Decode the full clip and give the device a lead-in for the first consonant.
+// A clip that never loads or never reports its end (an iPad switching the
+// call's audio route, a page sent to the background) must not block replays.
+export const LOAD_LIMIT_MS = 8000;
+export const END_GRACE_S = 0.5;
+
+function within(promise, ms, message) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
 export function useWordAudio(cue, prompt, round) {
   const context = useRef(null);
   const player = useRef(null);
@@ -23,11 +34,11 @@ export function useWordAudio(cue, prompt, round) {
     let active = null;
     let busy = false;
 
-    const load = async (ctx, id) => {
+    const load = (ctx, id) => within((async () => {
       const response = await fetch(`/ladder-cues/${id}.flac`, { signal });
       if (!response.ok) throw new Error('Word audio unavailable');
       return ctx.decodeAudioData(await response.arrayBuffer());
-    };
+    })(), LOAD_LIMIT_MS, 'Word audio took too long');
     async function run(manual) {
       if (busy || signal.aborted) return;
       busy = true;
@@ -57,11 +68,20 @@ export function useWordAudio(cue, prompt, round) {
           const volume = ctx.createGain();
           source.buffer = buffer;
           source.connect(volume).connect(ctx.destination);
-          const ended = new Promise(resolve => { source.onended = resolve; });
+          const delay = id === cue ? 0.09 : 0.025;
+          let timer;
+          const ended = new Promise(resolve => {
+            source.onended = resolve;
+            timer = setTimeout(resolve, (delay + buffer.duration + END_GRACE_S) * 1000);
+          });
           active = { source, volume };
-          source.start(ctx.currentTime + (id === cue ? 0.09 : 0.025));
+          source.start(ctx.currentTime + delay);
           setStatus('playing');
           await ended;
+          clearTimeout(timer);
+          source.onended = null;
+          // The cleanup below fades out an interrupted clip itself.
+          if (!signal.aborted) try { source.stop(); } catch { /* Already finished. */ }
           source.disconnect();
           volume.disconnect();
           active = null;

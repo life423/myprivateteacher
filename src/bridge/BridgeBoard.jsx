@@ -15,9 +15,9 @@ export default function BridgeBoard({ game, selected, onSelect, onPlace }) {
   const { miss } = game;
 
   return (
-    <div className='flex flex-col items-center gap-8'>
-      <div className='relative w-full overflow-hidden rounded-3xl bg-gradient-to-b from-sky-200 to-sky-400 px-4 pb-10 pt-12 shadow-inner'>
-        <ol className='relative z-10 flex flex-wrap items-end justify-center gap-2 sm:gap-3' aria-label='The bridge'>
+    <div data-slot='bridge-board' className='flex flex-col items-center gap-8'>
+      <div data-slot='bridge-sky' className='relative w-full overflow-hidden rounded-3xl bg-gradient-to-b from-sky-200 to-sky-400 px-4 pb-10 pt-12 shadow-inner'>
+        <ol className='relative z-10 flex flex-wrap items-end justify-center gap-2 sm:gap-3' aria-label='The bridge' data-slot='bridge'>
           {game.letters.split('').map((letter, i) => {
             const gap = game.slots.includes(i);
             if (!gap) {
@@ -69,7 +69,7 @@ export default function BridgeBoard({ game, selected, onSelect, onPlace }) {
         )}
       </p>
 
-      <div className='flex flex-wrap justify-center gap-3' aria-label='Letters to choose from'>
+      <div className='flex flex-wrap justify-center gap-3' aria-label='Letters to choose from' data-slot='bridge-tray'>
         {game.tray.map((letter) => {
           const picked = selected === letter;
           return (

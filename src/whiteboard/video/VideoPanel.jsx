@@ -302,7 +302,7 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
   const expandedPicture = open && active && !needsRetry;
   const incoming = expandedPicture && call.remoteStream;
   const [ratio, setRatio] = useState(4 / 3);
-  const windowState = useVideoWindow(panel, { teacher: teacher && !activityDock, ladderActive, ratio, mobile: floating, available: Boolean(on && incoming), pinned });
+  const windowState = useVideoWindow(panel, { teacher: teacher && !activityDock, ratio, mobile: floating, available: Boolean(on && incoming), pinned });
   const detached = windowState?.detached;
   const free = Boolean(windowState?.layout);
   // Keep the student picture and call controls together on short game boards.

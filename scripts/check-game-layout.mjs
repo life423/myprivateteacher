@@ -36,4 +36,25 @@ export async function checkGameDock(tutor, student, game) {
         !el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     }).map(el => el.ariaLabel || el.textContent)
   )).toEqual([]);
+  await checkFieldSlots(dock, game);
+}
+
+// The teacher's field restyles the shared boards through data-slot hooks.
+// A board that loses its hook would quietly fall back to the student sizing.
+async function checkFieldSlots(dock, game) {
+  const problems = await dock.locator('.tb-field').evaluate((field, game) => {
+    const short = field.clientHeight < 21 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const expected = {
+      ladder: [['chain', 'justifyContent', 'center']],
+      bridge: [['bridge-sky', 'paddingLeft', '5.6px'], ['bridge', 'columnGap', null]],
+      phoneme: short ? [['pop-bubbles', 'rowGap', '5.6px']] : [],
+    }[game] || [];
+    return expected.flatMap(([slot, prop, value]) => {
+      const el = field.querySelector(`[data-slot="${slot}"]`);
+      if (!el) return [`missing ${slot}`];
+      const actual = getComputedStyle(el)[prop];
+      return value === null || actual === value ? [] : [`${slot} ${prop} is ${actual}`];
+    });
+  }, game);
+  if (problems.length) throw new Error(`Teacher ${game} field: ${problems.join(', ')}`);
 }

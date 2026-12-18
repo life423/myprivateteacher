@@ -90,8 +90,9 @@ export async function checkWordLadder({ tutor, student }, out) {
   await expect(student.getByRole('list', { name: 'Chain' })).toHaveCount(0);
   await tap(tutor, /Hear Word 1/i);
   assert.equal(await heard(tutor, 1), firstClip);
-  await tap(board(student), /Hear Word 1/i);
-  await tap(board(student), /Hear Word 1/i);
+  // Two quick presses while the word is still playing should play it once.
+  // Two separate Playwright taps can land after a short clip has finished.
+  await button(board(student), /Hear Word 1/i).evaluate(speaker => { speaker.click(); speaker.click(); });
   assert.equal(await heard(student, 2), firstClip);
   // Drag tiles into boxes, swap two placed tiles, and drag one off to empty its box.
   const boxes = page => board(page).locator('[data-ladder-box]');

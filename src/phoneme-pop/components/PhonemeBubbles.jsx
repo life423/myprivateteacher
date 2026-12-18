@@ -13,7 +13,7 @@ export default function PhonemeBubbles({ tiles, size, checked, mouth, selected, 
   const extra = tiles.length > size;
   const photo = card && photoFor(card.photoKey);
   return (
-    <div className='w-full flex flex-col items-center gap-4 sm:gap-5'>
+    <div data-slot='pop-bubbles' className='w-full flex flex-col items-center gap-4 sm:gap-5'>
       <div className='flex items-center gap-3'>
         <p className='text-center text-base sm:text-lg font-semibold text-purple-700'>{extra ? `Choose ${size} sounds. Leave one out.` : 'Put the sounds back in order!'}</p>
         {onHearWord && <button
@@ -42,7 +42,7 @@ export default function PhonemeBubbles({ tiles, size, checked, mouth, selected, 
               className='pop-choice flex min-h-11 min-w-[2.75rem] flex-col items-center gap-1 motion-safe:animate-pop disabled:cursor-default'
               style={{ animationDelay: `${i * 80}ms` }}
             >
-              <span className='h-9 sm:h-10 text-2xl sm:text-3xl' aria-hidden='true'>{visual?.symbol}</span>
+              <span className='pop-symbol h-9 sm:h-10 text-2xl sm:text-3xl' aria-hidden='true'>{visual?.symbol}</span>
               <span
                 className={`pop-chip grid w-full place-items-center rounded-full py-2 font-bold text-white shadow-xl transition-transform ${
                   isSelected
@@ -59,14 +59,14 @@ export default function PhonemeBubbles({ tiles, size, checked, mouth, selected, 
       </div>
 
       {mouth && !photo && <p className="grid min-h-20 place-items-center text-center text-sm font-semibold text-slate-600">Choose a tile to see how to make its sound.</p>}
-      {photo && <button type="button" onClick={() => onHearSound(card.id)} aria-label="Hear selected sound"
+      {photo && <button type="button" onClick={() => onHearSound(card.id)} aria-label="Hear selected sound" data-slot="pop-mouth"
         className="flex max-w-sm items-center gap-3 rounded-xl bg-white p-2 text-left text-sm text-slate-700 shadow-sm">
         <img src={photo} className="size-16 shrink-0 rounded-lg object-cover" alt="" />
         <span><strong className="block text-violet-800">{card.title}</strong>{card.instruction}</span>
         <Volume2 aria-hidden="true" className="size-5 shrink-0 text-violet-700" />
       </button>}
       <div className={`pop-answer flex max-w-full min-h-[4.5rem] flex-wrap items-center justify-center gap-3 rounded-xl bg-white px-4 py-3 shadow-lg sm:flex-row sm:gap-4 ${feedback ? 'ring-4 ring-red-300' : ''}`}>
-        <div className='flex min-w-[6rem] flex-wrap items-center justify-center gap-2 text-2xl font-bold text-gray-800'>
+        <div data-slot='pop-picked' className='flex min-w-[6rem] flex-wrap items-center justify-center gap-2 text-2xl font-bold text-gray-800'>
           {selected.length === 0 ? (
             <span className='text-base font-medium text-gray-500'>Tap the sounds in order</span>
           ) : (

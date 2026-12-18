@@ -5,7 +5,7 @@ const empty = { left: 0, top: 0, width: 0, height: 0 };
 
 // Presentation only. The player stays in its original DOM parent, even when
 // its panel changes from a flex item in the sidebar to a fixed window.
-export function useVideoWindow(panel, { teacher, ladderActive, mobile, available, pinned, ratio }) {
+export function useVideoWindow(panel, { teacher, mobile, available, pinned, ratio }) {
   const [placement, setPlacement] = useState(() => teacher ? readPlacement(mobile) : null);
   const [area, setArea] = useState(empty);
   const drag = useRef(null);
@@ -51,7 +51,7 @@ export function useVideoWindow(panel, { teacher, ladderActive, mobile, available
       window.removeEventListener('resize', measure);
       drag.current = null;
     };
-  }, [picture, movable, mobile, panel, ladderActive]);
+  }, [picture, movable, mobile, panel]);
 
   if (!teacher) return null;
   const save = next => {
@@ -65,7 +65,7 @@ export function useVideoWindow(panel, { teacher, ladderActive, mobile, available
   };
   if (!picture || !area.width) return { detached, toggle };
 
-  const layout = windowGeometry(area, placement, ratio, ladderActive);
+  const layout = windowGeometry(area, placement, ratio);
   const left = drag.current?.left ?? placement.x > 0.5;
   const start = event => {
     if (!event.isPrimary || event.button !== 0 || drag.current) return;
