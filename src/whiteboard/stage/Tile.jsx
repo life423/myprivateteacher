@@ -1,11 +1,6 @@
 import { TILE_HEIGHT, tileWidth } from '../../../shared/tiles.js';
-
 // Default colour groups. Each tile stores its kind, so a tutor's own scheme can replace these later.
-const TILE_COLORS = {
-  vowel: { fill: '#fde68a', edge: '#d97706' },
-  consonant: { fill: '#ffffff', edge: '#94a3b8' },
-  team: { fill: '#bfdbfe', edge: '#3b82f6' },
-};
+import { TILE_COLORS } from '../../../shared/tileColors.js';
 const HOLDER = { tutor: '#2563eb', student: '#7c3aed' };
 const SMOOTH = 'motion-safe:transition-transform motion-safe:duration-100 motion-safe:ease-out';
 

@@ -1,3 +1,5 @@
+import { TILE_COLORS } from './shared/tileColors.js';
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
@@ -12,7 +14,19 @@ export default {
         tint: '#f5f3ff',
         deep: { DEFAULT: '#1e1240', text: '#d9d2f3', muted: '#b9aee6' },
         mark: { DEFAULT: '#fde68a', ink: '#78350f' },
-        good: { DEFAULT: '#0f766e', soft: '#ccfbf1', light: '#a7f3d0' },
+        // Green matches the games' "right" feedback (emerald), so it always means yes / included.
+        good: { DEFAULT: '#047857', soft: '#d1fae5', light: '#a7f3d0' },
+        // The lesson desk: warm paper behind the hero, with faint dots like a whiteboard.
+        paper: { DEFAULT: '#fffdf8', dot: '#e9e4d8', edge: '#e7e2d6' },
+        // Letter tiles by sound type, from the app itself.
+        tile: {
+          vowel: TILE_COLORS.vowel.fill,
+          'vowel-edge': TILE_COLORS.vowel.edge,
+          consonant: TILE_COLORS.consonant.fill,
+          'consonant-edge': TILE_COLORS.consonant.edge,
+          team: TILE_COLORS.team.fill,
+          'team-edge': TILE_COLORS.team.edge,
+        },
       },
       fontFamily: {
         head: ['"Lexend Variable"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
