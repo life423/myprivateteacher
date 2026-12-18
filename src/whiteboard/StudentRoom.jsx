@@ -1,13 +1,13 @@
 import { settleReadingFrame } from './stage/readingFocus.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eraser, LayoutGrid, MousePointer2, Pencil, Undo2 } from 'lucide-react';
+import { Eraser, Highlighter, LayoutGrid, MousePointer2, Pencil, Undo2 } from 'lucide-react';
 import { navigate } from '../router.jsx';
 import { useRealtime } from './useRealtime.js';
 import { useFrameState } from './useFrameState.js';
 import { useWhiteboard } from './useWhiteboard.js';
 import Stage from './stage/Stage.jsx';
 import { BoardPageIndicator } from './controls/BoardPages.jsx';
-import { INK } from './stage/board.js';
+import { HIGHLIGHT, INK } from './stage/board.js';
 import { STAGE } from '../../shared/whiteboard.js';
 import { useHands } from './stage/useHands.js';
 import WhiteboardLayout from './layout/WhiteboardLayout.jsx';
@@ -376,6 +376,7 @@ export default function StudentRoom({ code }) {
             <ToolButton icon={MousePointer2} label='Select' description='Select and move pictures and tiles' pressed={tool === 'none'} onClick={() => chooseTool('none')} />
             <HandsTool hands={hands} />
             <ToolButton icon={Pencil} label='Draw' swatch={INK.student} pressed={tool === 'pen'} onClick={() => chooseTool(tool === 'pen' ? 'none' : 'pen')} />
+            <ToolButton icon={Highlighter} label='Highlight' swatch={HIGHLIGHT} pressed={tool === 'highlighter'} onClick={() => chooseTool(tool === 'highlighter' ? 'none' : 'highlighter')} />
             <ToolButton icon={Eraser} label='Erase' pressed={tool === 'eraser'} onClick={() => chooseTool(tool === 'eraser' ? 'none' : 'eraser')} />
             <ToolButton icon={Undo2} label='Undo' disabled={!wb.canUndo} onClick={wb.undo} />
           </ToolRail>

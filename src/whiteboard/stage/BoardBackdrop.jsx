@@ -1,7 +1,7 @@
 import { guideRows } from './guides.js';
 import { memo } from 'react';
 import { EraserMarker, PenMarker } from './Markers.jsx';
-import { INK } from './board.js';
+import { HIGHLIGHT, INK } from './board.js';
 import { CELL_WIDTH, LETTERS, STAGE, STRIP, boardRect } from '../../../shared/whiteboard.js';
 import { soundBoxes } from '../../../shared/tiles.js';
 import { TILE_FONT } from '../../../shared/tileColors.js';
@@ -69,6 +69,7 @@ export const Backdrop = memo(function Backdrop({ pointed, strip, boxes, lines, v
 // Each person's pen or eraser where they are. (The hands are shared, and drawn separately.)
 export function Marker({ kind, x, y, by, smooth }) {
   if (kind === 'pen') return <PenMarker x={x} y={y} color={INK[by]} smooth={smooth} />;
+  if (kind === 'highlighter') return <PenMarker x={x} y={y} color={HIGHLIGHT} smooth={smooth} />;
   if (kind === 'eraser') return <EraserMarker x={x} y={y} smooth={smooth} />;
   return null;
 }

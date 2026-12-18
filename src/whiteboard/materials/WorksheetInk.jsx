@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { INK } from '../stage/board.js';
+import { HIGHLIGHT, HIGHLIGHT_OPACITY, INK } from '../stage/board.js';
 
 // Writing on a worksheet page. Both people can write: the tutor always, the student while
 // their tools are on. The rail's Draw and Erase choose the tool. An Apple Pencil (or any pen)
@@ -26,7 +26,7 @@ export default function WorksheetInk({ strokes = [], me, canWrite, tool, aspect,
   const box = useRef(null);
   const drag = useRef(null);
   const [stylus, setStylus] = useState(false);
-  const fingerTool = canWrite && (tool === 'pen' || tool === 'eraser') ? tool : null;
+  const fingerTool = canWrite && (tool === 'pen' || tool === 'highlighter' || tool === 'eraser') ? tool : null;
   const fingersWrite = Boolean(fingerTool) && !stylus;
 
   // iPad Safari scrolls on a Pencil stroke unless its touches are cancelled here.
@@ -51,13 +51,13 @@ export default function WorksheetInk({ strokes = [], me, canWrite, tool, aspect,
     if (!canWrite || !event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
     const pen = event.pointerType === 'pen';
     if (pen && !stylus) setStylus(true);
-    const use = pen ? (tool === 'eraser' ? 'eraser' : 'pen') : event.pointerType === 'touch' ? (fingersWrite ? fingerTool : null) : fingerTool;
+    const use = pen ? (tool === 'eraser' || tool === 'highlighter' ? tool : 'pen') : event.pointerType === 'touch' ? (fingersWrite ? fingerTool : null) : fingerTool;
     if (!use) return;
     event.preventDefault();
     try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* a pointer the browser no longer tracks */ }
     const [x, y] = at(event);
     if (use === 'eraser') { drag.current = { id: event.pointerId, eraser: true }; eraseAt(x, y); return; }
-    const stroke = { id: newId(), c: me === 'tutor' ? 'blue' : 'black', by: me, pts: [x, y] };
+    const stroke = { id: newId(), c: use === 'highlighter' ? 'yellow' : me === 'tutor' ? 'blue' : 'black', by: me, pts: [x, y] };
     drag.current = { id: event.pointerId, stroke };
     onDraw(stroke);
   };
@@ -85,10 +85,15 @@ export default function WorksheetInk({ strokes = [], me, canWrite, tool, aspect,
 
   return <div ref={box} data-worksheet-ink={fingerTool || (stylus ? 'pen-ready' : 'none')}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-    className={`relative mx-auto w-full max-w-[60rem] ${fingersWrite ? 'touch-none' : ''} ${fingerTool === 'pen' ? 'cursor-crosshair' : fingerTool === 'eraser' ? 'cursor-cell' : ''}`}>
+    className={`relative mx-auto w-full max-w-[60rem] ${fingersWrite ? 'touch-none' : ''} ${fingerTool === 'pen' || fingerTool === 'highlighter' ? 'cursor-crosshair' : fingerTool === 'eraser' ? 'cursor-cell' : ''}`}>
     {children}
     <svg aria-hidden='true' viewBox={`0 0 1 ${aspect}`} preserveAspectRatio='none' className='pointer-events-none absolute inset-0 h-full w-full'>
-      {strokes.map(stroke => stroke.pts.length === 2
+      <g opacity={HIGHLIGHT_OPACITY}>
+        {strokes.filter(stroke => stroke.c === 'yellow').map(stroke => <polyline key={stroke.id} data-ink-by={stroke.by} data-highlight=''
+          points={stroke.pts.length === 2 ? [...stroke.pts, ...stroke.pts].join(' ') : stroke.pts.join(' ')} fill='none' stroke={HIGHLIGHT}
+          strokeWidth={0.025} strokeLinecap='round' strokeLinejoin='round' />)}
+      </g>
+      {strokes.filter(stroke => stroke.c !== 'yellow').map(stroke => stroke.pts.length === 2
         ? <circle key={stroke.id} cx={stroke.pts[0]} cy={stroke.pts[1]} r={0.0025} fill={INK[stroke.by] || INK.tutor} />
         : <polyline key={stroke.id} data-ink-by={stroke.by} points={stroke.pts.join(' ')} fill='none' stroke={INK[stroke.by] || INK.tutor}
           strokeWidth={0.005} strokeLinecap='round' strokeLinejoin='round' />)}

@@ -358,12 +358,40 @@ try {
   assert.equal(await strokesOn(tutor, 'tutor'), 1, 'the student cannot rub out the tutor’s writing');
   await tutor.locator('[data-clear-ink]').click();
   await student.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline').length === 0);
+  // Highlighter: one see-through yellow for both, on the page; Clear writing takes it too.
+  await tutor.locator('button', { hasText: /^Highlight$/ }).first().click();
+  await scribble(tutor, 0.15, 0.55);
+  await student.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] [data-highlight][data-ink-by=tutor]').length === 1);
+  await student.locator('button', { hasText: /^Highlight$/ }).first().click();
+  await scribble(student, 0.3, 0.8);
+  await tutor.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] [data-highlight][data-ink-by=student]').length === 1);
+  const look = await tutor.locator('[data-worksheet-ink] [data-highlight]').first().evaluate(el => ({ color: el.getAttribute('stroke'), opacity: el.parentElement.getAttribute('opacity') }));
+  assert.equal(look.color, '#facc15'); assert(Number(look.opacity) < 0.6, 'highlights are see-through');
+  await student.screenshot({ path: join(out, 'highlight-student.png') });
+  await student.locator('button', { hasText: /^Erase$/ }).first().click();
+  await scribble(student, 0.3, 0.8, 30);
+  await tutor.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] [data-highlight][data-ink-by=student]').length === 0);
+  await tutor.locator('[data-clear-ink]').click();
+  await student.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline').length === 0);
   await tutor.locator('button', { hasText: /^Select$/ }).first().click();
   await tutor.getByRole('button', { name: /Lesson controls/ }).click();
   await tutor.getByRole('switch', { name: 'Student tools' }).click();
   await tutor.keyboard.press('Escape');
   await tutorView.getByRole('button', { name: 'Stop sharing the worksheet' }).click();
   await student.locator('[data-worksheet-view]').waitFor({ state: 'detached' });
+  // The highlighter on the board too: the student gets a highlighter stroke.
+  await tutor.locator('button', { hasText: /^Highlight$/ }).first().click();
+  const surface = await tutor.locator('[data-board-surface]').boundingBox();
+  await tutor.mouse.move(surface.x + surface.width * 0.3, surface.y + surface.height * 0.45);
+  await tutor.mouse.down();
+  await tutor.mouse.move(surface.x + surface.width * 0.7, surface.y + surface.height * 0.5, { steps: 10 });
+  await tutor.mouse.up();
+  await student.waitForFunction(() => window.smokeReceived.some(m => m.t === 's' && m.tool === 'highlighter'));
+  await student.waitForTimeout(300);
+  await student.screenshot({ path: join(out, 'highlight-board-student.png') });
+  await tutor.locator('button', { hasText: /^Undo$/ }).first().click();
+  await student.waitForFunction(() => window.smokeReceived.some(m => m.t === 'undo'));
+  await tutor.locator('button', { hasText: /^Select$/ }).first().click();
   // Deleting an upload: an X on each page, Undo for a few seconds, then it is gone everywhere.
   await tutor.getByRole('tab', { name: /^(Worksheets|Sheets)$/ }).first().click();
   await pane.waitFor();

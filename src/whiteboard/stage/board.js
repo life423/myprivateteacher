@@ -1,6 +1,11 @@
 import { BOARD, STAGE } from '../../../shared/whiteboard.js';
 
 export const INK = { tutor: '#2563eb', student: '#111827' };
+// The highlighter: one yellow, drawn solid on its own see-through layer, so a stroke
+// that crosses itself doesn't get darker and the writing underneath shows through.
+export const HIGHLIGHT = '#facc15';
+export const HIGHLIGHT_OPACITY = 0.45;
+const HIGHLIGHT_WIDTH = 30;
 const PEN_WIDTH = 6;
 export const ERASER_WIDTH = 44;
 export const MAX_STROKE_NUMBERS = 8000; // matches the server's cap (4,000 points)
@@ -88,9 +93,10 @@ export const insideBoard = ({ x, y }, rect = BOARD) =>
 function applyStyle(ctx, stroke) {
   const eraser = stroke.tool === 'eraser';
   ctx.globalCompositeOperation = eraser ? 'destination-out' : 'source-over';
-  ctx.strokeStyle = eraser ? '#000000' : INK[stroke.by] || INK.student;
+  const highlight = stroke.tool === 'highlighter';
+  ctx.strokeStyle = eraser ? '#000000' : highlight ? HIGHLIGHT : INK[stroke.by] || INK.student;
   ctx.fillStyle = ctx.strokeStyle;
-  ctx.lineWidth = eraser ? ERASER_WIDTH : PEN_WIDTH;
+  ctx.lineWidth = eraser ? ERASER_WIDTH : highlight ? HIGHLIGHT_WIDTH : PEN_WIDTH;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 }
@@ -123,5 +129,9 @@ export function drawAll(ctx, strokes) {
 // Two ink layers: the tutor's writing, with the student's on top. A student's
 // eraser only reaches their own layer, so it can't rub out the tutor's writing;
 // the tutor's eraser reaches both.
-export const TUTOR_LAYER = (stroke) => stroke.by === 'tutor';
-export const STUDENT_LAYER = (stroke) => stroke.by === 'student' || stroke.tool === 'eraser';
+// Highlights get the same two layers, underneath the writing.
+const highlight = (stroke) => stroke.tool === 'highlighter';
+export const TUTOR_LAYER = (stroke) => stroke.by === 'tutor' && !highlight(stroke);
+export const STUDENT_LAYER = (stroke) => (stroke.by === 'student' && !highlight(stroke)) || stroke.tool === 'eraser';
+export const TUTOR_HIGHLIGHTS = (stroke) => stroke.by === 'tutor' && (highlight(stroke) || stroke.tool === 'eraser');
+export const STUDENT_HIGHLIGHTS = (stroke) => (stroke.by === 'student' && highlight(stroke)) || stroke.tool === 'eraser';

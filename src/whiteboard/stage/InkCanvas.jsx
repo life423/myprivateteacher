@@ -6,7 +6,7 @@ import { STAGE } from '../../../shared/whiteboard.js';
 // to the board (`clip`), drawing the strokes that `include` picks. New points draw
 // straight away; anything that changes the order (a stroke ending, undo, clear)
 // replays the whole list.
-function InkCanvas({ board, layout, include, clip }) {
+function InkCanvas({ board, layout, include, clip, opacity }) {
   const ref = useRef(null);
 
   useEffect(() => {
@@ -46,7 +46,7 @@ function InkCanvas({ board, layout, include, clip }) {
       ref={ref}
       aria-hidden='true'
       className='pointer-events-none absolute'
-      style={{ left: layout.left, top: layout.top, width: layout.width, height: layout.height }}
+      style={{ left: layout.left, top: layout.top, width: layout.width, height: layout.height, opacity }}
     />
   );
 }
