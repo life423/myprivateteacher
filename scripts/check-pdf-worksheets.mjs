@@ -48,6 +48,7 @@ try {
   await maker.close();
 
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  globalThis.failureShot = async () => { for (const [i, page] of context.pages().entries()) await page.screenshot({ path: join(out, `failure-${i}.png`) }).catch(() => {}); };
   context.setDefaultTimeout(15_000);
   const tutor = await context.newPage();
   const student = await context.newPage();
@@ -109,7 +110,7 @@ try {
   await tutorShared.getByRole('button', { name: 'Stop sharing the worksheet' }).click();
   await student.locator('[data-worksheet-view]').waitFor({ state: 'detached' });
   // Uploading from inside the library stays private, with page turns in the pane.
-  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await tutor.getByRole('tab', { name: /^(Worksheets|Sheets)$/ }).first().click();
   await pane.waitFor();
   await pane.getByRole('button', { name: /^Choose a part of worksheet \(Page 1\)/ }).click();
   await pane.locator('[data-page-nav]').getByText(`Page 1 of ${PDF_PAGES}`).waitFor();
@@ -121,7 +122,7 @@ try {
   // Whole pages still go on the board large and apart, one tap each, from the pane.
   await pane.getByRole('button', { name: 'Close worksheet' }).click();
   await pane.waitFor({ state: 'detached' });
-  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await tutor.getByRole('tab', { name: /^(Worksheets|Sheets)$/ }).first().click();
   await pane.waitFor();
   // A whole packet does not use up the picture uploads.
   assert.match(await pane.getByText(/^\d+\/\d+/).first().innerText(), new RegExp(`^${PDF_PAGES}/24`));
@@ -161,7 +162,7 @@ try {
     await pane.waitFor({ state: 'detached' });
   }
   const boardBefore = await tutor.locator('main.wb-board').boundingBox();
-  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await tutor.getByRole('tab', { name: /^(Worksheets|Sheets)$/ }).first().click();
   await pane.waitFor();
   await pane.getByRole('button', { name: /^Choose a part of worksheet/ }).first().click();
   assert.equal(await tutor.locator('#tutor-picture-library[role=dialog]').isVisible(), false, 'the worksheet window should not open on a wide screen');
@@ -182,6 +183,17 @@ try {
   await tutor.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.09);
   await tutor.waitForTimeout(300);
   await tutor.screenshot({ path: join(out, 'tutor-magic-select.png') });
+  // With a part selected, Add to board is on screen without scrolling, at several window sizes.
+  for (const size of [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }, { width: 1440, height: 900 }]) {
+    await tutor.setViewportSize(size);
+    await tutor.waitForTimeout(400);
+    const add = pane.getByRole('button', { name: /to board/i }).last();
+    const at = await add.boundingBox();
+    assert(at && at.y >= 0 && at.y + at.height <= size.height, `Add to board in view at ${size.width}x${size.height}: ${JSON.stringify(at)}`);
+    const scrolls = await tutor.locator('[data-worksheet-pane-body]').evaluate(el => el.scrollHeight > el.clientHeight + 1);
+    assert.equal(scrolls, false, `the worksheet pane does not scroll at ${size.width}x${size.height}`);
+    await tutor.screenshot({ path: join(out, `tutor-selected-${size.width}x${size.height}.png`) });
+  }
   const before = await tutor.evaluate(() => window.smokeSent.filter(m => m.t === 'piece:add').length);
   await pane.getByRole('button', { name: /board/i }).last().click();
   await tutor.waitForFunction(n => window.smokeSent.filter(m => m.t === 'piece:add').length > n, before);
@@ -195,7 +207,7 @@ try {
   // Reading it together. Side by side: both boards make room; only the tutor has a handle.
   const studentBoard = async () => (await student.locator('main.wb-board').boundingBox()).width;
   const studentBoardBefore = await studentBoard();
-  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await tutor.getByRole('tab', { name: /^(Worksheets|Sheets)$/ }).first().click();
   await pane.waitFor();
   await pane.getByRole('button', { name: /^Choose a part of worksheet/ }).first().click();
   await pane.locator('[data-worksheet-share]').getByRole('button', { name: 'Side by side' }).click();
@@ -353,7 +365,7 @@ try {
   await tutorView.getByRole('button', { name: 'Stop sharing the worksheet' }).click();
   await student.locator('[data-worksheet-view]').waitFor({ state: 'detached' });
   // Deleting an upload: an X on each page, Undo for a few seconds, then it is gone everywhere.
-  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await tutor.getByRole('tab', { name: /^(Worksheets|Sheets)$/ }).first().click();
   await pane.waitFor();
   const last = `worksheet (Page ${PDF_PAGES})`;
   await pane.getByRole('button', { name: `Delete ${last}` }).click();
@@ -380,6 +392,7 @@ try {
   await context.close();
 } catch (error) {
   console.error(error);
+  await globalThis.failureShot?.();
   process.exitCode = 1;
 } finally {
   await browser.close();
