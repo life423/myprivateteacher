@@ -6,10 +6,11 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Eraser, FileText, Gamepad2, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2, X } from 'lucide-react';
+import { BookOpen, Columns, Eraser, FileText, Gamepad2, LayoutGrid, Maximize2, MousePointer2, Pencil, Trash2, Undo2, X } from 'lucide-react';
 import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
+import WorksheetView from './materials/WorksheetView.jsx';
 import SessionImageActions from './materials/SessionImageActions.jsx';
 import { popActivity } from '../phoneme-pop/components/PopControls.jsx';
 import { usePhonemeTutor } from '../phoneme-pop/game/usePhonemeTutor.js';
@@ -131,6 +132,55 @@ export default function TutorRoom() {
   const closePictureLibrary = () => { clearPreparedMaterial(); setBrowsing(null); setPicturePreviewOpen(false); setPictureOpenRequest(null); };
   const [studentBrowse, setStudentBrowse] = useState({ open: false, pic: null }); // where the student is browsing
   const [guidePic, setGuidePic] = useState(null); // the picture this tutor is pointing at
+  // A worksheet page shared with the student: beside the board or instead of it (see WorksheetView).
+  const [sheet, setSheet] = useState(null);
+  const sheetRef = useRef(null);
+  const sheetSend = useRef({ timer: null, last: 0 });
+  const [paneOpenPic, setPaneOpenPic] = useState(null);
+  // Drop a PDF or picture anywhere on the lesson, or paste a PDF: it opens in the library
+  // and uploads, with no Upload button or file window in between.
+  const [incomingFile, setIncomingFile] = useState(null);
+  const [dropping, setDropping] = useState(false);
+  const isPdf = file => file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  const takeFile = (file) => {
+    if (!file || !(isPdf(file) || file.type.startsWith('image/'))) return false;
+    const material = isPdf(file) || browsing === 'worksheet' ? 'worksheet' : 'picture';
+    if (browsing !== material) browse(material);
+    setIncomingFile({ file, n: Date.now() });
+    return true;
+  };
+  const takeFileRef = useRef(takeFile);
+  takeFileRef.current = takeFile;
+  useEffect(() => {
+    const files = event => [...(event.dataTransfer?.items || [])].some(item => item.kind === 'file');
+    let depth = 0;
+    const enter = event => { if (!files(event)) return; depth++; setDropping(true); };
+    const leave = () => { depth = Math.max(0, depth - 1); if (!depth) setDropping(false); };
+    const over = event => { if (files(event)) event.preventDefault(); };
+    const drop = event => {
+      depth = 0; setDropping(false);
+      const file = [...(event.dataTransfer?.files || [])][0];
+      if (!file) return;
+      event.preventDefault();
+      takeFileRef.current(file);
+    };
+    const paste = event => {
+      const file = [...(event.clipboardData?.files || [])].find(isPdf);
+      if (file && takeFileRef.current(file)) event.preventDefault();
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    window.addEventListener('paste', paste);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+      window.removeEventListener('paste', paste);
+    };
+  }, []);
   // Saved room credentials are not authorized until this connection's room reply.
   const [confirmedRoom, setConfirmedRoom] = useState(null);
   const [studentMarker, setStudentMarker] = useFrameState(null);
@@ -259,6 +309,7 @@ export default function TutorRoom() {
       if (hands.handle(msg)) return;
       if (wb.handle(msg)) return;
       if (msg.t === 'browse') return setStudentBrowse({ open: msg.open === true, pic: msg.pic || null });
+      if (msg.t === 'sheet') { sheetRef.current = msg.sheet || null; return setSheet(msg.sheet || null); }
       if (msg.t === 'view') return setStudentView({ x: msg.x, y: msg.y, w: msg.w, h: msg.h });
       if (msg.t === 'room') {
         const isNew = !roomRef.current.code;
@@ -550,6 +601,9 @@ export default function TutorRoom() {
         onCropPiece={wb.pieceActions.crop}
         onCancelCrop={() => setPictureOpenRequest(null)}
         layout='drawer'
+        onOpenChange={setPaneOpenPic}
+        incomingFile={incomingFile}
+        onIncomingTaken={taken => setIncomingFile(current => current === taken ? null : current)}
         docked={worksheetDocked}
         material={worksheets ? 'worksheet' : 'picture'}
         browseOnly={Boolean(preparedMaterial)}
@@ -566,6 +620,38 @@ export default function TutorRoom() {
           }
         }}
       />;
+  const worksheetPages = wb.pictures.filter(p => p.material === 'worksheet');
+  // Scrolling and the divider change often: send the newest state at most every 60ms.
+  const pushSheet = (next) => {
+    sheetRef.current = next;
+    setSheet(next);
+    const state = sheetSend.current;
+    const flush = () => { state.timer = null; state.last = Date.now(); sendRef.current?.({ t: 'sheet', sheet: sheetRef.current }); };
+    clearTimeout(state.timer);
+    const wait = 60 - (Date.now() - state.last);
+    if (wait <= 0) flush(); else state.timer = setTimeout(flush, wait);
+  };
+  const changeSheet = (partial) => { if (sheetRef.current) pushSheet({ ...sheetRef.current, ...partial }); };
+  const shareSheet = (pic, mode) => {
+    const was = sheetRef.current;
+    pushSheet({ pic, mode, share: was?.share ?? 0.4, y: was?.pic === pic ? was.y : 0, free: was?.free ?? false, n: (was?.n || 0) + 1 });
+    closePictureLibrary();
+  };
+  const sharePic = worksheets && paneOpenPic && wb.pictures.find(p => p.id === paneOpenPic)?.material === 'worksheet' ? paneOpenPic : null;
+  const shareBar = sharePic && <div data-worksheet-share className='mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-2'>
+    <span className='min-w-0 flex-1 basis-32 text-xs font-semibold text-violet-900'>Read it together:</span>
+    <button type='button' onClick={() => shareSheet(sharePic, 'side')} className='inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-semibold text-violet-800 shadow-sm ring-1 ring-violet-200 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'><Columns className='h-4 w-4' aria-hidden='true' />Side by side</button>
+    <button type='button' onClick={() => shareSheet(sharePic, 'full')} className='inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-semibold text-violet-800 shadow-sm ring-1 ring-violet-200 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'><Maximize2 className='h-4 w-4' aria-hidden='true' />Full view</button>
+  </div>;
+  const sheetPicture = sheet && wb.pictures.find(p => p.id === sheet.pic);
+  const sharedWorksheet = sheet && sheetPicture && !gameOn ? {
+    mode: sheet.mode,
+    share: sheet.share,
+    onShare: (share) => changeSheet({ share }),
+    node: <WorksheetView tutor sheet={sheet} src={pictureUrl(room.code, sheet.pic)} title={sheetPicture.title}
+      pages={worksheetPages} onChange={changeSheet} onClose={() => pushSheet(null)}
+      onMagicSelect={() => openPicture({ id: sheet.pic })} />,
+  } : null;
   const worksheetShown = Boolean(guidePic) && guidePic === pictureOpenRequest?.id;
   const worksheetPane = worksheetDocked && <section data-worksheet-pane aria-label='Worksheet' tabIndex={-1}
     onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); closePictureLibrary(); } }}
@@ -576,7 +662,7 @@ export default function TutorRoom() {
       <span data-worksheet-privacy className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${worksheetShown ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}>{worksheetShown ? 'Student can see' : 'Only you see this'}</span>
       <button type='button' onClick={closePictureLibrary} aria-label='Close worksheet' className='inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'><X className='h-5 w-5' aria-hidden='true' /></button>
     </header>
-    <div className='min-h-0 flex-1 overflow-y-auto p-3'>{libraryPanel}</div>
+    <div className='min-h-0 flex-1 overflow-y-auto p-3'>{shareBar}{libraryPanel}</div>
   </section>;
   return (
     <>
@@ -588,6 +674,7 @@ export default function TutorRoom() {
       ))}
       guideOpen={lessonOpen}
       sidebarTakeover={worksheetPane || null}
+      worksheet={sharedWorksheet}
       persistentControls={<>{pictureLibraryShortcut()}{guideShortcut()}</>}
       header={
         <div data-tutor-header>
@@ -751,9 +838,12 @@ export default function TutorRoom() {
           }
           return id;
         }} />
-      </> : libraryPanel}
+      </> : <>{shareBar}{libraryPanel}</>}
     </MaterialDialog>
     {gameUndo && !gameOn && undoToast}
+    {dropping && <div data-drop-hint aria-hidden='true' className='pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-4 border-dashed border-violet-500 bg-violet-50/80'>
+      <p className='rounded-2xl bg-white px-6 py-4 text-lg font-extrabold text-violet-800 shadow-lg'>Drop a PDF or picture to open it</p>
+    </div>}
     </>
   );
 }

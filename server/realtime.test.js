@@ -1131,6 +1131,24 @@ describe('the shared picture library', () => {
   });
 });
 
+describe('a shared worksheet', () => {
+  it('lets only the tutor share a page, cleans what it says, and gives it to a student who joins late', async () => {
+    const { tutor, code, key } = await openRoom();
+    const pic = 'a'.repeat(32);
+    realtime.pictures.add({ code, key, id: pic, w: 850, h: 1100, type: 'image/jpeg', bytes: Buffer.alloc(10), material: 'worksheet', title: 'Short a (Page 1)' });
+    tutor.send({ t: 'sheet', sheet: { pic, mode: 'full', share: 2, y: -1, free: 'yes', n: 3 } });
+    await nothing(tutor, 'sheet');
+    const { student } = await joinRoom(code);
+    expect((await student.take('sheet')).sheet).toEqual({ pic, mode: 'full', share: 0.75, y: 0, free: false, n: 3 });
+    tutor.send({ t: 'sheet', sheet: { pic, mode: 'side', share: 0.4, y: 0.5, free: true, n: 4 } });
+    expect((await student.take('sheet')).sheet).toMatchObject({ mode: 'side', share: 0.4, y: 0.5, free: true });
+    student.send({ t: 'sheet', sheet: { pic, mode: 'full' } }); // only the tutor shares
+    await nothing(tutor, 'sheet');
+    tutor.send({ t: 'sheet', sheet: { pic: 'b'.repeat(32), mode: 'full' } }); // not in this session
+    expect((await student.take('sheet')).sheet).toBeNull();
+  });
+});
+
 describe('starting a lesson', () => {
   it('needs the go-ahead for a new lesson, but never for rejoining your own', async () => {
     let verdict = { ok: false, reason: 'sign-in' };

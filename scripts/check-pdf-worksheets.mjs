@@ -4,7 +4,7 @@
 // Usage: npm run build && node scripts/check-pdf-worksheets.mjs [--browser chrome|msedge|chromium] [--output DIR]
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,15 +69,33 @@ try {
   for (const page of [tutor, student]) for (const b of await page.getByRole('button', { name: 'Close this message', exact: true }).all()) if (await b.isVisible()) await b.click();
   await tutor.bringToFront();
 
+  // The short way in: drop the PDF onto the lesson. Every page imports with no questions and
+  // page 1 opens beside the board, ready to read together or Magic select. Zero clicks so far.
+  const pdfBase64 = readFileSync(pdfPath).toString('base64');
+  await tutor.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([bytes], 'worksheet.pdf', { type: 'application/pdf' }));
+    const target = document.querySelector('main.wb-board') || document.body;
+    for (const type of ['dragenter', 'dragover']) target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    await new Promise(r => setTimeout(r, 50));
+    if (!document.querySelector('[data-drop-hint]')) throw new Error('no drop hint while dragging a file');
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  }, pdfBase64);
+  const pane = tutor.locator('[data-worksheet-pane]');
+  await pane.getByRole('button', { name: 'Magic select' }).waitFor({ timeout: 30_000 });
+  await tutor.locator('dialog[data-pdf-import]').waitFor({ state: 'detached' });
+  assert.equal(await tutor.locator('[data-drop-hint]').count(), 0, 'the drop hint goes away');
+  assert.equal(await tutor.evaluate(() => window.smokeSent.filter(m => m.t === 'piece:add').length), 0, 'nothing is dumped on the board');
+  await pane.locator('[data-worksheet-share]').waitFor();
+  await tutor.screenshot({ path: join(out, 'tutor-after-drop.png') });
+  // Whole pages still go on the board large and apart, one tap each, from the pane.
+  await pane.getByRole('button', { name: 'Close worksheet' }).click();
+  await pane.waitFor({ state: 'detached' });
   await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
-  await tutor.locator('input[type=file][accept*="pdf"]').setInputFiles(pdfPath);
-  const dialog = tutor.locator('dialog[data-pdf-import]');
-  await dialog.waitFor();
-  for (let p = 1; p <= PAGES; p += 1) await dialog.getByLabel(`Select page ${p}`, { exact: true }).check();
-  await dialog.getByRole('button', { name: `Import ${PAGES} pages` }).click();
-  await dialog.getByRole('button', { name: 'Done' }).waitFor({ timeout: 30_000 });
-  await dialog.getByRole('button', { name: 'Done' }).click();
-  await tutor.waitForFunction(n => window.smokeReceived.filter(m => m.t === 'piece:add' || (m.t === 'piece' && m.piece)).length >= n || false, PAGES, { timeout: 5000 }).catch(() => {});
+  await pane.waitFor();
+  for (let p = 1; p <= PAGES; p += 1) await pane.getByRole('button', { name: `Add worksheet (Page ${p}) to board` }).click();
+  await tutor.waitForFunction(n => window.smokeSent.filter(m => m.t === 'piece:add').length >= n, PAGES, { timeout: 5000 });
   await tutor.waitForTimeout(800);
 
   // Board geometry as both screens' server state reports it.
@@ -107,7 +125,6 @@ try {
   // Opening a page puts it beside the board for the tutor only: the board shrinks rather than
   // being covered, the video stays visible, and no window blocks the lesson.
   await tutor.bringToFront();
-  const pane = tutor.locator('[data-worksheet-pane]');
   if (await pane.isVisible()) {
     await pane.getByRole('button', { name: 'Close worksheet' }).click();
     await pane.waitFor({ state: 'detached' });
@@ -144,6 +161,83 @@ try {
   await pane.waitFor({ state: 'detached' });
   const boardClosed = await tutor.locator('main.wb-board').boundingBox();
   assert(Math.abs(boardClosed.width - boardBefore.width) < 2, 'closing gives the board its room back');
+  // Reading it together. Side by side: both boards make room; only the tutor has a handle.
+  const studentBoard = async () => (await student.locator('main.wb-board').boundingBox()).width;
+  const studentBoardBefore = await studentBoard();
+  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await pane.waitFor();
+  await pane.getByRole('button', { name: /^Choose a part of worksheet/ }).first().click();
+  await pane.locator('[data-worksheet-share]').getByRole('button', { name: 'Side by side' }).click();
+  const tutorView = tutor.locator('[data-worksheet-view=tutor]');
+  const studentView = student.locator('[data-worksheet-view=student]');
+  await tutorView.waitFor();
+  await studentView.waitFor();
+  await student.locator('[data-worksheet-view=student] img').evaluate(img => img.complete || new Promise(done => img.addEventListener('load', done, { once: true })));
+  assert(await studentBoard() < studentBoardBefore, 'the student board makes room for the worksheet');
+  assert.equal(await student.locator('[data-sheet-divider=tutor]').count(), 0, 'the student gets no divider handle');
+  const paneWidth = async (page) => (await page.locator('[data-sheet-pane]').boundingBox()).width;
+  const studentPaneBefore = await paneWidth(student);
+  const handle = tutor.locator('[data-sheet-divider=tutor]');
+  const h = await handle.boundingBox();
+  await tutor.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await tutor.mouse.down();
+  await tutor.mouse.move(h.x - 200, h.y + h.height / 2, { steps: 6 });
+  await tutor.mouse.up();
+  await student.waitForFunction(w => document.querySelector('[data-sheet-pane]').getBoundingClientRect().width > w + 40, studentPaneBefore);
+  // Scrolling: the student follows the tutor's place on the page.
+  const scrollTo = (page, f) => page.locator('[data-worksheet-scroll]').evaluate((el, f) => { el.scrollTop = f * (el.scrollHeight - el.clientHeight); el.dispatchEvent(new Event('scroll')); }, f);
+  const placeOf = page => page.locator('[data-worksheet-scroll]').evaluate(el => el.scrollHeight - el.clientHeight > 0 ? el.scrollTop / (el.scrollHeight - el.clientHeight) : -1);
+  assert((await placeOf(tutor)) >= 0, 'the page should be taller than the pane, so there is something to scroll');
+  await scrollTo(tutor, 0.6);
+  await student.waitForFunction(() => { const el = document.querySelector('[data-worksheet-scroll]'); return Math.abs(el.scrollTop / (el.scrollHeight - el.clientHeight) - 0.6) < 0.05; });
+  await tutor.screenshot({ path: join(out, 'side-tutor.png') });
+  await student.screenshot({ path: join(out, 'side-student.png') });
+  // The student can't wander unless the tutor allows it.
+  await student.locator('[data-worksheet-scroll]').hover();
+  await student.mouse.wheel(0, -600);
+  await student.waitForTimeout(300);
+  assert(Math.abs((await placeOf(student)) - 0.6) < 0.05, 'a locked student page stays with the tutor');
+  await tutorView.getByRole('button', { name: /Student scrolls/ }).click();
+  await student.waitForTimeout(300);
+  await student.mouse.wheel(0, -600);
+  await student.locator('[data-worksheet-back]').waitFor();
+  await student.screenshot({ path: join(out, 'side-student-free.png') });
+  await student.locator('[data-worksheet-back]').click();
+  await student.locator('[data-worksheet-following]').waitFor();
+  await student.waitForFunction(() => { const el = document.querySelector('[data-worksheet-scroll]'); return Math.abs(el.scrollTop / (el.scrollHeight - el.clientHeight) - 0.6) < 0.05; });
+  // Full view: the worksheet replaces the whiteboard on both screens.
+  await tutorView.getByRole('button', { name: /Full view/ }).click();
+  await student.locator('[data-sheet-area=full]').waitFor();
+  const cover = await student.locator('[data-sheet-pane]').boundingBox();
+  const under = await student.locator('[data-sheet-board]').boundingBox();
+  assert(cover.width >= under.width - 2 && cover.height >= under.height - 2, 'full view covers the whole board area');
+  await tutor.screenshot({ path: join(out, 'full-tutor.png') });
+  await student.screenshot({ path: join(out, 'full-student.png') });
+  // A student who reloads (or joins late) lands back in the shared worksheet.
+  await student.reload();
+  await student.locator('[data-worksheet-view=student]').waitFor();
+  assert.equal(await student.locator('[data-sheet-area=full]').count(), 1);
+  // iPad and phone students: the same shared worksheet, laid out for the screen.
+  for (const [name, size] of [['ipad', { width: 820, height: 1180 }], ['phone', { width: 393, height: 852 }]]) {
+    await student.setViewportSize(size);
+    await tutorView.getByRole('button', { name: /Side by side/ }).click();
+    await student.locator('[data-sheet-area=side] [data-worksheet-view=student]').waitFor();
+    await student.waitForTimeout(400);
+    const board = await student.locator('main').first().boundingBox();
+    const sheetBox = await student.locator('[data-worksheet-view=student]').boundingBox();
+    assert(sheetBox.y >= board.y + board.height - 4, `${name}: the worksheet stacks under the board`);
+    await student.screenshot({ path: join(out, `${name}-side-student.png`) });
+    await tutorView.getByRole('button', { name: /Full view/ }).click();
+    await student.locator('[data-worksheet-view=student]').waitFor();
+    await student.waitForTimeout(400);
+    await student.screenshot({ path: join(out, `${name}-full-student.png`) });
+    const tutorPlace = await placeOf(tutor);
+    await student.waitForFunction(f => { const el = document.querySelector('[data-worksheet-scroll]'); const room = el.scrollHeight - el.clientHeight; return room <= 0 || Math.abs(el.scrollTop / room - f) < 0.05; }, tutorPlace, { timeout: 4000 })
+      .catch(async () => { throw new Error(`${name}: student place ${await placeOf(student)} vs tutor ${tutorPlace}`); });
+  }
+  await student.setViewportSize({ width: 1440, height: 900 });
+  await tutorView.getByRole('button', { name: 'Stop sharing the worksheet' }).click();
+  await student.locator('[data-worksheet-view]').waitFor({ state: 'detached' });
   assert.deepEqual(errors, [], 'page errors');
   console.log(JSON.stringify({ ok: true, out, pieces: pieces.map(p => ({ w: Math.round(p.w), h: Math.round(p.h), x: Math.round(p.x), y: Math.round(p.y) })) }));
   await context.close();
