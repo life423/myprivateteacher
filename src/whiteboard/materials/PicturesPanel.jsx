@@ -41,6 +41,7 @@ export default function PicturesPanel({
   guidePic = null, // the picture the tutor is pointing at (blue)
   onGuide, // tutor: show a picture on the student's screen, or stop (null)
   onOpenChange, // told which picture is open (or null)
+  docked = false, // shown beside the board rather than in a window: pages stay open after adding a part
   notice = null, // a line at the top: { text, tone: 'violet' | 'sky', action?: { label, onClick } }
   onPlace,
   onPlaced,
@@ -240,7 +241,7 @@ export default function PicturesPanel({
     sharing={{ guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw }}
     placement={{ stageApi, onAddPreparedBoxes, onAddPreparedLetter, onCropPiece, onPlace, onPlaced, ensureSessionPicture }}
     activity={activity}
-    {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog }}
+    {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked }}
   />;
 
   if (recent) {

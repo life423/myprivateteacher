@@ -79,7 +79,7 @@ export default function TutorRoom() {
   const [busy, setBusy] = useState(false);
   const [gated, setGated] = useState(null); // why the server won't start a lesson ('sign-in', 'plan')
   const [selectedTileId, setSelectedTileId] = useState(null); // clicked, ready to change
-  const [{ visiblePanel, shortLandscape }, setPanelState] = useState({ visiblePanel: null });
+  const [{ visiblePanel, shortLandscape, dockable }, setPanelState] = useState({ visiblePanel: null });
   // A short landscape sheet covers the footer, so keep launchers in the sheet.
   const activePanel = shortLandscape ? null : visiblePanel;
   const [shortcutSlot, setShortcutSlot] = useState(null);
@@ -535,6 +535,49 @@ export default function TutorRoom() {
 
   const guideShortcut = () => lessonRunner.lesson && <button ref={guideTrigger} type='button' aria-label='Tutor guide' aria-expanded={lessonOpen} aria-controls='tutor-guide' onClick={() => setLessonOpen(open => !open)} className='inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-2 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'><BookOpen className='hidden h-4 w-4 xl:block' aria-hidden='true' /><span className='xl:hidden'>Guide</span><span className='hidden xl:inline'>Tutor guide</span></button>;
 
+  // On wide screens a worksheet opens beside the board, for the tutor only, instead of in a
+  // window over it: the board shrinks, the video stays visible, and parts can be pulled out
+  // one after another. Smaller screens keep the window.
+  const worksheetDocked = worksheets && !marksOpen && Boolean(dockable);
+  const libraryPanel = <PicturesPanel
+        {...pictureProps}
+        openPictureRequest={pictureOpenRequest}
+        preparedPicture={preparedMaterial}
+        onAddPreparedSource={addPreparedSource}
+        onAddPreparedLetter={addPreparedLetter}
+        onAddPreparedBoxes={addPreparedBoxes}
+        onClosePreparedPicture={closePictureLibrary}
+        onCropPiece={wb.pieceActions.crop}
+        onCancelCrop={() => setPictureOpenRequest(null)}
+        layout='drawer'
+        docked={worksheetDocked}
+        material={worksheets ? 'worksheet' : 'picture'}
+        browseOnly={Boolean(preparedMaterial)}
+        catalogView={catalog}
+        onCatalogViewChange={updateCatalog}
+        onViewerChange={setPicturePreviewOpen}
+        showLibrary
+        notice={studentBrowsing ? { text: browseText, tone: 'violet' } : null}
+        onPlaced={({ keepOpen, id }) => {
+          if (!preparedMaterial) rememberMaterial(id);
+          if (!keepOpen && !worksheetDocked) {
+            closePictureLibrary();
+            layout.current?.closeSheet();
+          }
+        }}
+      />;
+  const worksheetShown = Boolean(guidePic) && guidePic === pictureOpenRequest?.id;
+  const worksheetPane = worksheetDocked && <section data-worksheet-pane aria-label='Worksheet' tabIndex={-1}
+    onKeyDown={event => { if (event.key === 'Escape' && !event.defaultPrevented) { event.preventDefault(); closePictureLibrary(); } }}
+    className='flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl bg-white shadow outline-none'>
+    <header className='flex shrink-0 items-center gap-2 border-b border-slate-200 px-3 py-2'>
+      <FileText className='h-5 w-5 shrink-0 text-violet-600' aria-hidden='true' />
+      <h2 className='min-w-0 flex-1 truncate text-sm font-extrabold text-slate-900'>{preparedMaterial ? 'Choose teaching pieces' : 'Worksheet'}</h2>
+      <span data-worksheet-privacy className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${worksheetShown ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}>{worksheetShown ? 'Student can see' : 'Only you see this'}</span>
+      <button type='button' onClick={closePictureLibrary} aria-label='Close worksheet' className='inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'><X className='h-5 w-5' aria-hidden='true' /></button>
+    </header>
+    <div className='min-h-0 flex-1 overflow-y-auto p-3'>{libraryPanel}</div>
+  </section>;
   return (
     <>
     <WhiteboardLayout
@@ -544,6 +587,7 @@ export default function TutorRoom() {
           closePanel={() => layout.current?.closeSheet()} />
       ))}
       guideOpen={lessonOpen}
+      sidebarTakeover={worksheetPane || null}
       persistentControls={<>{pictureLibraryShortcut()}{guideShortcut()}</>}
       header={
         <div data-tutor-header>
@@ -694,7 +738,7 @@ export default function TutorRoom() {
     </TutorGuide>
     <MaterialDialog centered compact={marksOpen} popupVideo={popupVideo} id="tutor-picture-library" icon={worksheets ? FileText : LayoutGrid}
       title={marksOpen ? 'Teaching marks' : preparedMaterial ? 'Choose teaching pieces' : worksheets ? 'Worksheet library' : 'Picture library'}
-      open={Boolean(browsing)} onClose={closePictureLibrary} previewOpen={picturePreviewOpen}
+      open={Boolean(browsing) && !worksheetDocked} onClose={closePictureLibrary} previewOpen={picturePreviewOpen}
       catalogReady={marksOpen || worksheets || libraryState.status === 'ready'} catalogScrollTop={marksOpen ? 0 : catalog.scrollTop}
       onCatalogScroll={marksOpen ? undefined : scrollTop => updateCatalog({ scrollTop })}>
       {marksOpen ? <>
@@ -707,32 +751,7 @@ export default function TutorRoom() {
           }
           return id;
         }} />
-      </> : <PicturesPanel
-        {...pictureProps}
-        openPictureRequest={pictureOpenRequest}
-        preparedPicture={preparedMaterial}
-        onAddPreparedSource={addPreparedSource}
-        onAddPreparedLetter={addPreparedLetter}
-        onAddPreparedBoxes={addPreparedBoxes}
-        onClosePreparedPicture={closePictureLibrary}
-        onCropPiece={wb.pieceActions.crop}
-        onCancelCrop={() => setPictureOpenRequest(null)}
-        layout='drawer'
-        material={worksheets ? 'worksheet' : 'picture'}
-        browseOnly={Boolean(preparedMaterial)}
-        catalogView={catalog}
-        onCatalogViewChange={updateCatalog}
-        onViewerChange={setPicturePreviewOpen}
-        showLibrary
-        notice={studentBrowsing ? { text: browseText, tone: 'violet' } : null}
-        onPlaced={({ keepOpen, id }) => {
-          if (!preparedMaterial) rememberMaterial(id);
-          if (!keepOpen) {
-            closePictureLibrary();
-            layout.current?.closeSheet();
-          }
-        }}
-      />}
+      </> : libraryPanel}
     </MaterialDialog>
     {gameUndo && !gameOn && undoToast}
     </>
