@@ -4,7 +4,7 @@
 .video-launcher {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 .video-launcher > span {
   flex: 1 0 auto;
@@ -12,12 +12,18 @@
 }
 .video-launcher > span,
 .video-launcher ~ p {
-  padding-inline-start: clamp(0px, 4cqi - 10px, 4px);
+  padding-inline-start: 4px;
 }
 .video-launcher > button:first-of-type {
-  padding-inline: clamp(12px, 6cqi, 24px);
+  padding-inline: clamp(16px, 5cqi, 24px);
 }
-@container video-panel (max-width: 14rem) {
+/* The disclosure's 44px target is much wider than its 16px chevron. Let the
+   target reach into the panel padding so the chevron sits as far from the
+   right edge as the label does from the left, without shrinking the target. */
+.video-launcher > button:last-of-type:not(:first-of-type) {
+  margin-inline: -10px;
+}
+@container video-panel (max-width: 15rem) {
   .video-launcher > span > svg { display: none; }
 }
 @container video-panel (max-width: 12.5rem) {
