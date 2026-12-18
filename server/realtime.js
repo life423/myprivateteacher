@@ -216,6 +216,7 @@ export function attachRealtime(server, options = {}) {
     room.pictureGeneration += 1;
     for (const pic of room.pictures.values()) releasePicture(pic);
     room.pictures.clear();
+    room.sheet = null;
     for (const page of room.pages.values()) { page.pictureIds.clear(); page.offers.clear(); }
   };
 
@@ -276,6 +277,18 @@ export function attachRealtime(server, options = {}) {
   const tooManyMisses = (ip) => missesOf(ip).length >= joinAttemptsPerWindow;
   const recordMiss = (ip) => joinAttempts.set(ip, [...missesOf(ip), Date.now()]);
 
+  const cleanSheet = (value, room) => {
+    if (!value || typeof value !== 'object' || !isPictureId(value.pic) || !room.pictures.has(value.pic)) return null;
+    const number = (n, low, high, fallback) => (Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : fallback);
+    return {
+      pic: value.pic,
+      mode: value.mode === 'full' ? 'full' : 'side',
+      share: Math.round(number(value.share, 0.25, 0.75, 0.4) * 1000) / 1000,
+      y: Math.round(number(value.y, 0, 1, 0) * 10000) / 10000,
+      free: value.free === true,
+      n: Math.round(number(value.n, 0, 1e9, 0)),
+    };
+  };
   const rememberPicture = (room, id) => {
     const picture = room.pictures.get(id);
     if (!picture || room.pictureIds.has(id)) return;
@@ -385,6 +398,7 @@ export function attachRealtime(server, options = {}) {
       send(ws, { t: 'room', role: 'tutor', code: room.code, key: room.key, fresh, restoring: room.restoring, ...pageHeader(room) });
       sendPresence(room);
       if (!fresh || (msg.pageProtocol === 1 && !room.restoring)) send(ws, boardMessage(room));
+      if (room.sheet && room.pictures.has(room.sheet.pic)) send(ws, { t: 'sheet', sheet: room.sheet });
       if (!fresh && msg.pageProtocol === 1 && !room.restoring) {
         for (const page of room.pages.values()) if (page.id !== room.pageId) {
           send(ws, { t: 'page:cache', pageId: room.pageId, pageEpoch: room.pageEpoch, board: cachedPage(page) });
@@ -414,6 +428,10 @@ export function attachRealtime(server, options = {}) {
       send(ws, { t: 'room', role: 'student', code: room.code, key: room.studentKey, restoring: room.restoring, ...pageHeader(room) });
       sendPresence(room);
       send(ws, boardMessage(room, 'sync', 'student'));
+      if (room.sheet && room.pictures.has(room.sheet.pic)) {
+        send(ws, { t: 'pic:add', pic: sharedPicture(room.pictures.get(room.sheet.pic)) });
+        send(ws, { t: 'sheet', sheet: room.sheet });
+      }
       if (room.pointers.tutor) send(ws, { t: 'p', ...room.pointers.tutor });
       if (returning && room.pointers.student) {
         const { x, y, l } = room.pointers.student;
@@ -467,6 +485,16 @@ export function attachRealtime(server, options = {}) {
       const pic = isPictureId(msg.pic) && ws.room.pictures.has(msg.pic) ? msg.pic : null;
       if (pic) rememberPicture(ws.room, pic);
       send(otherSide(ws.room, 'tutor'), { t: 'guide', pic });
+    },
+    // A worksheet page the tutor shares: beside the board ('side') or instead of it ('full').
+    // The tutor owns it: the divider's share, where the page is scrolled to, and whether the
+    // student may scroll on their own. The student's screen follows; a late joiner gets it too.
+    sheet(ws, msg) {
+      if (!isTutor(ws) || !allow(ws, 'sheet', 30)) return;
+      const sheet = cleanSheet(msg.sheet, ws.room);
+      if (sheet) rememberPicture(ws.room, sheet.pic);
+      ws.room.sheet = sheet;
+      send(otherSide(ws.room, 'tutor'), { t: 'sheet', sheet });
     },
     focus(ws, msg) {
       const rect = viewRect(msg);

@@ -184,6 +184,10 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
       const pieces = [...room.pieces.values()];
       send(room.tutor, { t: 'pieces', pieces, pictures: [...room.pictures.values()].map(sharedPicture), pictureIds: [], offers: [] });
       send(room.student, { t: 'pieces', pieces, pictures: [], pictureIds: [], offers: [] });
+      if (room.sheet && !room.pictures.has(room.sheet.pic)) {
+        room.sheet = null;
+        for (const side of [room.tutor, room.student]) send(side, { t: 'sheet', sheet: null });
+      }
     },
     // Tutor only, right after a restart: one piece of the board they kept (its picture goes up first).
     'rs-piece'(ws, msg) {

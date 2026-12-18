@@ -18,6 +18,7 @@ import { HandsTool, ToolButton, ToolRail } from './controls/Toolbar.jsx';
 import PicturesPanel from './materials/PicturesPanel.jsx';
 import { MaterialDialog } from './materials/MaterialDialog.jsx';
 import { pictureUrl } from './materials/pictures.js';
+import WorksheetView from './materials/WorksheetView.jsx';
 import { useVideoCall } from './video/useVideoCall.js';
 import { PopupVideo } from './video/VideoPanel.jsx';
 import { MessageScreen, StageNotice, StatusPill, TopBar } from './ui.jsx';
@@ -85,6 +86,7 @@ export default function StudentRoom({ code }) {
   const [pictureOpenRequest, setPictureOpenRequest] = useState(null);
   const [viewingPic, setViewingPic] = useState(null); // the picture open in the slide-out
   const [guidePic, setGuidePic] = useState(null); // the picture the tutor is pointing at
+  const [sheet, setSheet] = useState(null); // a worksheet page the tutor shares (WorksheetView)
   const layout = useRef(null); // the shared layout: open a panel, focus mode
   // Zoom and pan are this screen's own. The tutor sees which part of the board it shows, and
   // can bring it to the part they're teaching (follow tutor).
@@ -162,6 +164,7 @@ export default function StudentRoom({ code }) {
       }
       if (hands.handle(msg)) return;
       if (wb.handle(msg)) return;
+      if (msg.t === 'sheet') { setSheet(msg.sheet || null); return; }
       if (msg.t === 'guide') {
         setGuidePic(msg.pic || null);
         if (msg.pic) setBrowsing(true); // the tutor is showing them a picture: open the library
@@ -322,9 +325,16 @@ export default function StudentRoom({ code }) {
     stageApi,
   };
 
+  const sheetPicture = sheet && wb.pictures.find(p => p.id === sheet.pic);
+  const sharedWorksheet = sheet && !game ? {
+    mode: sheet.mode,
+    share: sheet.share,
+    node: <WorksheetView sheet={sheet} src={pictureUrl(code, sheet.pic)} title={sheetPicture?.title} />,
+  } : null;
   return (
     <>
     <WhiteboardLayout
+      worksheet={sharedWorksheet}
       ladderActive={spokenGame}
       header={
         <TopBar
