@@ -33,6 +33,7 @@ const BingoSolo = lazyPage(() => import('./bingo/BingoSolo.jsx'));
 const BridgeSolo = lazyPage(() => import('./bridge/BridgeSolo.jsx'));
 const LadderSolo = lazyPage(() => import('./ladder/LadderSolo.jsx'));
 const WhiteboardLobby = lazyPage(() => import('./whiteboard/WhiteboardLobby.jsx'));
+const NotFoundPage = lazyPage(() => import('./NotFoundPage.jsx'));
 const TutorRoom = lazyPage(() => import('./whiteboard/TutorRoom.jsx'));
 const StudentRoom = lazyPage(() => import('./whiteboard/StudentRoom.jsx'));
 
@@ -94,7 +95,9 @@ function page(path) {
   }
   const code = path.startsWith('/whiteboard/') ? path.slice('/whiteboard/'.length) : '';
   if (isRoomCode(code)) return { title: 'Alphabet Whiteboard', needs: [StudentRoom], element: <StudentRoom key={code} code={code} /> };
-  return { title: null, needs: [], element: <LandingPage /> };
+  if (path === '/' || path === '') return { title: null, needs: [], element: <LandingPage /> };
+  // Anything else isn't a page here (the server answers it with a 404).
+  return one('Page not found', NotFoundPage);
 }
 
 // Links start fetching their page's code as soon as a pointer or finger is on them.

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -22,10 +23,35 @@ import { invoiceRoutes } from './invoiceRoutes.js';
 import { connectInvoicePayments } from './invoicePayments.js';
 import { installInvoicePaymentRoutes } from './invoicePaymentRoutes.js';
 import { sameOrigin, socketOrigins } from './origins.js';
+import { pageFor, pageHtml } from '../shared/seo.js';
 
 const PORT = Number(process.env.PORT) || 8080;
 const CANONICAL_HOST = process.env.CANONICAL_HOST || 'myprivateteacher.com';
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
+
+// The HTML for an app page, read once from the build: a public page's prerendered file, or the
+// app shell with the page's head tags. null when there's no build.
+const documents = new Map();
+function pageDocument(page) {
+  const key = page.kind === 'public' ? `public:${page.path}` : `${page.kind}:${page.title}`;
+  if (documents.has(key)) return documents.get(key);
+  let html = null;
+  try {
+    if (page.kind === 'public') {
+      const file = page.path === '/' ? 'index' : page.path.slice(1).replace(/\//g, '_');
+      html = readFileSync(path.join(DIST, 'prerendered', `${file}.html`), 'utf8');
+    }
+  } catch {
+    html = null; // not prerendered: fall back to the shell below
+  }
+  try {
+    html ??= pageHtml(readFileSync(path.join(DIST, 'index.html'), 'utf8'), page);
+  } catch {
+    return null;
+  }
+  documents.set(key, html);
+  return html;
+}
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 const SECURITY_HEADERS = {
@@ -341,14 +367,29 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
     (req, res) => res.sendStatus(404),
   );
 
+  // The prerendered pages are only sent at their own addresses.
+  app.use('/prerendered', (req, res) => res.sendStatus(404));
+
   // Everything else revalidates on each visit.
   app.use(express.static(DIST, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
-  // Client-side routes (/, /phoneme-pop, /whiteboard/4827, ...) all get the app shell.
+  // Client-side routes (/, /phoneme-pop, /whiteboard/4827, ...) all get the app. Public pages come
+  // prerendered with their own title, description, canonical address and structured data; signed-in
+  // pages and lesson rooms are marked noindex; anything else is a real 404 (the app shows "not
+  // found"). Pages that moved for good redirect permanently.
   app.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const page = pageFor(req.path);
+    if (page.kind === 'moved') {
+      const query = req.originalUrl.slice(req.path.length);
+      return res.redirect(301, `${page.to}${query}`);
+    }
     res.set('Cache-Control', 'no-cache');
-    res.sendFile(path.join(DIST, 'index.html'));
+    res.type('html');
+    if (page.kind === 'public' && page.path !== req.path) return res.redirect(301, `${page.path}${req.originalUrl.slice(req.path.length)}`);
+    const html = pageDocument(page);
+    if (!html) return res.sendFile(path.join(DIST, 'index.html')); // no build yet (some tests)
+    res.status(page.kind === 'missing' ? 404 : 200).send(html);
   });
 
   return app;
