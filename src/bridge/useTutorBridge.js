@@ -31,6 +31,11 @@ export function useTutorBridge(send, { context, isCurrentContext } = {}) {
     setGame(null);
     send({ t: 'game', game: null }, context);
   };
+  // Undo after End game or a switch: the same bridge, just as it was
+  const resume = (saved) => {
+    setSelected(null);
+    commit(saved);
+  };
   const place = (slot, letter) => {
     const next = applyAct(gameRef.current, { a: 'place', slot, letter });
     if (next === gameRef.current) return;
@@ -64,5 +69,5 @@ export function useTutorBridge(send, { context, isCurrentContext } = {}) {
     }
   };
 
-  return { game, settings, selected, setSelected, start, stop, place, showNext, changeSettings, handle };
+  return { game, settings, selected, setSelected, start, stop, resume, place, showNext, changeSettings, handle };
 }

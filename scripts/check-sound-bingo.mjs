@@ -182,8 +182,17 @@ export async function checkSoundBingo({ tutor, student, context }, base, out) {
   assert.deepEqual(await state(student),before);
   await tap(card(tutor),'Call next sound');
   await expect.poll(async()=> (await state(student)).step).toBe(1);
+  // End game is one tap, so it offers an undo that brings back the same card and turn.
+  const playing = await state(student);
+  await tap(tutor,'Put Sound Bingo away');
+  await expect(card(student)).toHaveCount(0);
+  await tap(tutor,'Undo: bring back Sound Bingo');
+  await expect(card(student)).toHaveCount(1);
+  assert.deepEqual(await state(student),playing);
+  await expect(tutor.locator('[data-game-undo]')).toHaveCount(0);
   await tap(tutor,'Put Sound Bingo away');
   await expect(card(student)).toHaveCount(0);
   await expect(student.locator('[data-board-surface]')).toBeVisible();
+  await expect(tutor.locator('[data-game-undo]')).toBeVisible();
   return { solo:true, classroom:true, twoCards:true, automatic:true, manual:true, sizes };
 }

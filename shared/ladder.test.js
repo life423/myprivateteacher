@@ -4,6 +4,7 @@ import { cleanTileText } from './tiles.js';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { ladderCues } from './ladderCues.js';
+import { soundId } from './soundIds.js';
 
 const build = (state, sounds) => sounds.reduce((s, tile, box) => applyLadder(s, { a: 'put', box, tile }), state);
 
@@ -39,6 +40,13 @@ describe('the chains', () => {
     expect(changedBox(cat, 2)).toBe(0);
     expect(swapSummary(cat)).toBe('last, first, middle, last');
     expect(positionName(1, 4)).toBe('second');
+  });
+
+  it('never offer two spellings of one sound on a tray (c and k)', () => {
+    for (const chain of CHAINS) {
+      const ids = trayFor(chain).map((tile) => soundId(tile));
+      expect(new Set(ids).size, chain.id + ': ' + trayFor(chain).join(' ')).toBe(ids.length);
+    }
   });
 
   it('offer the same tray for the whole chain, with every sound it needs', () => {

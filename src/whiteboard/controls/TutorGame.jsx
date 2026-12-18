@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, Gamepad2, LayoutGrid, Settings2, Star, X } from 'lucide-react';
+import { ChevronDown, Flag, Gamepad2, LayoutGrid, Settings2, Star, X } from 'lucide-react';
 import './tutorGame.css';
 
-export default function TutorGame({ activity, name, video, pages, panel, openPanel, closePanel }) {
+export default function TutorGame({ activity, name, video, pages, panel, notice, openPanel, closePanel }) {
   const { id, score, field, controls, settings, stop } = activity;
   const [editing, setEditing] = useState(false);
   const content = useRef(null);
@@ -48,6 +48,7 @@ export default function TutorGame({ activity, name, video, pages, panel, openPan
         </div>
         <div className="tb-body">
           <div className="tb-video">{video}</div>
+          {notice}
           {overlay ? (
             <div className="tb-options" ref={content}>
               {panel || <div className="tb-settings">
@@ -65,7 +66,7 @@ export default function TutorGame({ activity, name, video, pages, panel, openPan
           <button type="button" aria-label="Materials" onClick={e => toggle(e, 'materials')} disabled={overlay}>
             <LayoutGrid aria-hidden="true" /><span>Materials</span>
           </button>
-          <button type="button" aria-label={`Put ${id === 'bridge' ? 'the bridge' : name} away`} onClick={stop}><X aria-hidden="true" /><span>End game</span></button>
+          <button type="button" aria-label={`Put ${id === 'bridge' ? 'the bridge' : name} away`} onClick={stop}><Flag aria-hidden="true" /><span>End game</span></button>
         </div>
       </div>
     </div>

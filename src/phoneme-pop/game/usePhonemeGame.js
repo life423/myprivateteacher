@@ -35,7 +35,8 @@ export function usePhonemeGame({ onChange, context, isCurrentContext, enabled = 
     if ('focus' in patch || ('listen' in patch && !popWords[s.word.word])) {
       chooseLevel(s.level, context, options);
     } else if (('listen' in patch || 'extras' in patch) && s.phase !== 'celebrating') {
-      change({ type: 'next', options, next: { level: s.level, word: s.word, solved: s.solved } });
+      // The same word, re-dealt with new tiles: keep what the child already tried on it.
+      change({ type: 'next', options, keep: true, next: { level: s.level, word: s.word, solved: s.solved } });
     } else change({ type: 'options', options });
   };
 

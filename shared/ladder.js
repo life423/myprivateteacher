@@ -18,7 +18,9 @@ export const PATTERNS = [
 ];
 
 // Every step swaps one sound for another, and no step swaps a spelling while keeping its sound
-// (feet → feat), so "change one sound" is always the honest instruction. ladder.test.js checks.
+// (feet → feat), so "change one sound" is always the honest instruction. No tray offers two
+// spellings of one sound either (c and k), since a child who only hears the word can't choose
+// between them. ladder.test.js checks both.
 export const CHAINS = [
   { id: 'cat', pattern: 'short', words: [w('cat', 'c a t'), w('cap', 'c a p'), w('map', 'm a p'), w('mop', 'm o p'), w('mob', 'm o b')], extra: ['s', 'i'] },
   { id: 'sit', pattern: 'short', words: [w('sit', 's i t'), w('sat', 's a t'), w('mat', 'm a t'), w('map', 'm a p'), w('mop', 'm o p')], extra: ['b', 'e'] },
@@ -33,8 +35,8 @@ export const CHAINS = [
   { id: 'boat', pattern: 'teams', words: [w('boat', 'b oa t'), w('coat', 'c oa t'), w('coal', 'c oa l'), w('goal', 'g oa l'), w('goat', 'g oa t')], extra: ['s', 'ai'] },
   { id: 'seat', pattern: 'teams', words: [w('seat', 's ea t'), w('heat', 'h ea t'), w('heap', 'h ea p'), w('leap', 'l ea p'), w('leaf', 'l ea f')], extra: ['m', 'oa'] },
   { id: 'card', pattern: 'r', words: [w('card', 'c ar d'), w('hard', 'h ar d'), w('harm', 'h ar m'), w('farm', 'f ar m'), w('form', 'f or m')], extra: ['t', 'ir'] },
-  { id: 'bark', pattern: 'r', words: [w('bark', 'b ar k'), w('park', 'p ar k'), w('part', 'p ar t'), w('cart', 'c ar t'), w('card', 'c ar d')], extra: ['m', 'or'] },
-  { id: 'fork', pattern: 'r', words: [w('fork', 'f or k'), w('cork', 'c or k'), w('corn', 'c or n'), w('horn', 'h or n'), w('born', 'b or n')], extra: ['d', 'ar'] },
+  { id: 'bark', pattern: 'r', words: [w('bark', 'b ar k'), w('park', 'p ar k'), w('part', 'p ar t'), w('dart', 'd ar t'), w('dark', 'd ar k')], extra: ['m', 'or'] },
+  { id: 'fork', pattern: 'r', words: [w('fork', 'f or k'), w('fort', 'f or t'), w('port', 'p or t'), w('porch', 'p or ch'), w('torch', 't or ch')], extra: ['d', 'ar'] },
 ];
 
 export const MAX_BOXES = 6;

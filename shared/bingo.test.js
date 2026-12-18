@@ -91,4 +91,18 @@ describe('Sound Bingo', () => {
     expect(bingoView(action(g,'hint')).hint).toBe(voice(target(g)));
     expect(bingoView(action(g,'show')).marks).toEqual([target(g)]);
   });
+
+  it('undoing Next keeps the square that was just found', () => {
+    let g = action(newBingo(defaultBingo),'show');
+    const found = target(g);
+    const back = action(action(g,'next'),'undo');
+    expect(target(back)).toBe(found);
+    expect(bingoView(back).marks).toEqual([found]);
+    expect(bingoView(action(back,'undo')).marks).toEqual([]);
+    expect(action(newBingo(defaultBingo),'undo').step).toBe(0);
+    const two = { ...newBingo({ ...defaultBingo, two:true }), hit:true, tutorHit:true };
+    const twoBack = action(action(two,'next'),'undo');
+    expect(twoBack).toMatchObject({ step:0, hit:true, tutorHit:true });
+    expect(action(two,'next').step).toBe(1);
+  });
 });

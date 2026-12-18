@@ -6,7 +6,7 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Eraser, FileText, Gamepad2, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { BookOpen, Eraser, FileText, Gamepad2, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2, X } from 'lucide-react';
 import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
@@ -174,10 +174,46 @@ export default function TutorRoom() {
   });
   const popAudio = usePopAudio(phoneme.active ? phoneme.state : null, phoneme.active ? popWords[phoneme.state.word.word] : null, true);
   const ladderAudio = useWordAudio(ladder.board?.cue);
-  const gameView = bridge.game ? bridgeActivity(bridge)
+  const activeView = bridge.game ? bridgeActivity(bridge)
     : ladder.game ? ladderActivity(ladder, ladderAudio)
     : phoneme.active ? popActivity(phoneme, popAudio)
     : bingo.game ? bingoActivity(bingo) : null;
+  // Ending or switching a game takes one tap, so for a few seconds it can be undone instead of
+  // asking first. The undo belongs to the page it happened on.
+  const [gameUndo, setGameUndo] = useState(null);
+  const hooks = { bridge, ladder, phoneme, bingo };
+  const savedGame = () => bridge.game ? { id: 'bridge', game: bridge.game }
+    : ladder.game ? { id: 'ladder', game: ladder.game }
+    : phoneme.active ? { id: 'phoneme', game: phoneme.state }
+    : bingo.game ? { id: 'bingo', game: bingo.game } : null;
+  const stopGames = (keep) => {
+    if (keep !== 'bridge' && bridge.game) bridge.stop();
+    if (keep !== 'phoneme' && phoneme.active) phoneme.stop();
+    if (keep !== 'bingo' && bingo.game) bingo.stop();
+    if (keep !== 'ladder' && ladder.game) ladder.stop();
+  };
+  const nameOf = id => GAMES.find(game => game.id === id)?.name ?? 'the game';
+  const offerUndo = (saved, text) => setGameUndo(saved && { ...saved, text, name: nameOf(saved.id), page: wb.pageId, at: Date.now() });
+  const endGame = () => {
+    const saved = savedGame();
+    stopGames();
+    offerUndo(saved, `${nameOf(saved?.id)} ended`);
+  };
+  const undoGame = () => {
+    const saved = gameUndo;
+    setGameUndo(null);
+    if (!saved || saved.page !== wb.pageId) return;
+    stopGames(saved.id);
+    hooks[saved.id].resume(saved.game);
+  };
+  useEffect(() => {
+    if (!gameUndo) return undefined;
+    const timer = setTimeout(() => setGameUndo(null), GAME_UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [gameUndo]);
+  useEffect(() => setGameUndo(null), [wb.pageId]);
+  const gameView = activeView && { ...activeView, stop: endGame };
+  const undoToast = gameUndo && <GameUndoToast key={gameUndo.at} text={gameUndo.text} name={gameUndo.name} inline={Boolean(activeView)} onUndo={undoGame} onDismiss={() => setGameUndo(null)} />;
   const gameOn = Boolean(gameView);
   const gameName = GAMES.find(game => game.id === gameView?.id)?.name;
 
@@ -403,10 +439,9 @@ export default function TutorRoom() {
   const startGame = (id, option) => {
     if (id === 'bingo' && bingo.blocked) return;
     if (id === 'ladder' && ladder.blocked) return;
-    if (id !== 'bridge' && bridge.game) bridge.stop();
-    if (id !== 'phoneme' && phoneme.active) phoneme.stop();
-    if (id !== 'bingo' && bingo.game) bingo.stop();
-    if (id !== 'ladder' && ladder.game) ladder.stop();
+    const saved = savedGame();
+    stopGames(id);
+    offerUndo(saved && saved.id !== id ? saved : null, `Switched to ${nameOf(id)}`);
     if (id === 'bridge') bridge.start();
     else if (id === 'phoneme') phoneme.start();
     else if (id === 'bingo') bingo.start(option);
@@ -504,7 +539,7 @@ export default function TutorRoom() {
     <>
     <WhiteboardLayout
       renderActivity={gameOn && (({ video, panel }) => (
-        <TutorGame key={wb.pageId} activity={gameView} name={gameName} video={video} panel={panel} pages={pageControls}
+        <TutorGame key={wb.pageId} activity={gameView} name={gameName} video={video} panel={panel} pages={pageControls} notice={undoToast}
           openPanel={games => { setGamesOpen(games); layout.current?.show('materials'); }}
           closePanel={() => layout.current?.closeSheet()} />
       ))}
@@ -699,6 +734,27 @@ export default function TutorRoom() {
         }}
       />}
     </MaterialDialog>
+    {gameUndo && !gameOn && undoToast}
     </>
+  );
+}
+
+const GAME_UNDO_MS = 8000;
+
+// After a switch it sits over the top of the new game's board, where nothing needs a tap yet;
+// after End game it floats near the top of the whiteboard, clear of the toolbars and sheets.
+function GameUndoToast({ text, name, inline, onUndo, onDismiss }) {
+  return (
+    <div role='status' data-game-undo className={inline ? 'tb-notice' : 'fixed inset-x-0 top-[calc(4.25rem+env(safe-area-inset-top))] z-[60] flex justify-center px-3 pointer-events-none'}>
+      <div className='pointer-events-auto flex max-w-full items-center gap-1 rounded-2xl bg-slate-900 py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-xl'>
+        <span className='min-w-0 truncate'>{text}</span>
+        <button type='button' aria-label={`Undo: bring back ${name}`} onClick={onUndo} className='inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-bold text-violet-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300'>
+          <Undo2 className='h-4 w-4' aria-hidden='true' />Undo
+        </button>
+        <button type='button' aria-label='Dismiss' onClick={onDismiss} className='inline-flex h-11 w-11 items-center justify-center rounded-xl text-slate-300 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300'>
+          <X className='h-4 w-4' aria-hidden='true' />
+        </button>
+      </div>
+    </div>
   );
 }
