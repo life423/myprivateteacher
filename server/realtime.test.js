@@ -107,6 +107,42 @@ describe('whiteboard rooms', () => {
     expect((await tutor.take('closed')).reason).toBe('ended');
   });
 
+  it('lets the tutor teach again on the code they ended, and brings the student back in', async () => {
+    const { tutor, code, key } = await openRoom();
+    const { student, key: studentKey } = await joinRoom(code);
+    tutor.send({ t: 'end' });
+    expect((await student.take('closed')).reason).toBe('ended');
+    // The student's finished screen refreshes: it hears the lesson is over, not a wrong code.
+    const back = await connect();
+    back.send({ t: 'join', code, key: studentKey });
+    expect((await back.take('closed')).reason).toBe('ended');
+    await nothing(back, 'error');
+    // Nobody else gets this code while it waits, and a stranger can't take it over.
+    const stranger = await connect();
+    stranger.send({ t: 'create', code, key: 'f'.repeat(32) });
+    expect((await stranger.take('room')).code).not.toBe(code);
+    const again = await connect();
+    again.send({ t: 'create', code, key });
+    const room = await again.take('room');
+    expect(room.code).toBe(code);
+    expect(room.key).toBe(key);
+    expect((await back.take('reopened')).code).toBe(code);
+    expect((await student.take('reopened')).code).toBe(code);
+    back.send({ t: 'join', code, key: studentKey });
+    expect((await back.take('room')).key).toBe(studentKey);
+    for (const c of [tutor, student, stranger, again, back]) c.ws.close();
+  });
+
+  it('treats an ended lesson as no room for anyone without its student key', async () => {
+    const { tutor, code } = await openRoom();
+    tutor.send({ t: 'end' });
+    await tutor.take('closed');
+    const other = await connect();
+    other.send({ t: 'join', code });
+    expect((await other.take('error')).reason).toBe('no-room');
+    for (const c of [tutor, other]) c.ws.close();
+  });
+
   it('relays pointers both ways, clamped, with the tool', async () => {
     const { tutor, code } = await openRoom();
     expect(code).toMatch(/^[0-9]{4}$/);
@@ -1128,6 +1164,24 @@ describe('the shared picture library', () => {
     await nothing(tutor, 'guide');
     tutor.send({ t: 'browse', open: true, pic }); // only the student reports
     await nothing(student, 'browse');
+  });
+});
+
+describe('a shared worksheet', () => {
+  it('lets only the tutor share a page, cleans what it says, and gives it to a student who joins late', async () => {
+    const { tutor, code, key } = await openRoom();
+    const pic = 'a'.repeat(32);
+    realtime.pictures.add({ code, key, id: pic, w: 850, h: 1100, type: 'image/jpeg', bytes: Buffer.alloc(10), material: 'worksheet', title: 'Short a (Page 1)' });
+    tutor.send({ t: 'sheet', sheet: { pic, mode: 'full', share: 2, y: -1, free: 'yes', n: 3 } });
+    await nothing(tutor, 'sheet');
+    const { student } = await joinRoom(code);
+    expect((await student.take('sheet')).sheet).toEqual({ pic, mode: 'full', share: 0.75, y: 0, free: false, n: 3 });
+    tutor.send({ t: 'sheet', sheet: { pic, mode: 'side', share: 0.4, y: 0.5, free: true, n: 4 } });
+    expect((await student.take('sheet')).sheet).toMatchObject({ mode: 'side', share: 0.4, y: 0.5, free: true });
+    student.send({ t: 'sheet', sheet: { pic, mode: 'full' } }); // only the tutor shares
+    await nothing(tutor, 'sheet');
+    tutor.send({ t: 'sheet', sheet: { pic: 'b'.repeat(32), mode: 'full' } }); // not in this session
+    expect((await student.take('sheet')).sheet).toBeNull();
   });
 });
 

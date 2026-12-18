@@ -62,7 +62,9 @@ function PagePreview({ document, page }) {
 
 // PDF bytes and previews stay in this browser. Only an explicit import sends
 // selected, rasterized pages through the existing worksheet-image upload path.
-export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext = null, onImportPage, onClose, returnFocusRef, popupVideo }) {
+// A PDF that fits in the lesson's free slots imports straight away, every page, and the window
+// closes itself (onFinished gets the pages in order). Only a longer PDF stops to ask which pages.
+export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext = null, onImportPage, onClose, onFinished, returnFocusRef, popupVideo }) {
   const dialog = useRef(null);
   const headingId = useId(), slotsId = useId();
   const closeRef = useRef(onClose);
@@ -95,6 +97,9 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
   const groups = document ? Math.ceil(document.numPages / PAGE_GROUP) : 0;
   const pages = document ? Array.from({ length: Math.min(PAGE_GROUP, document.numPages - group * PAGE_GROUP) }, (_, index) => group * PAGE_GROUP + index + 1) : [];
   const selectedCount = selected.size;
+  const finishedRef = useRef(onFinished);
+  finishedRef.current = onFinished;
+  const auto = useRef(null);
   const finished = completed.size > 0 && selectedCount === 0;
 
   useEffect(() => {
@@ -196,7 +201,8 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
           break;
         }
       }
-      if (!controller.signal.aborted && imported === chosen.length) setNotice(`${imported} ${imported === 1 ? 'page imported' : 'pages imported'}. You can select more pages or choose Done.`);
+      if (!controller.signal.aborted && imported === chosen.length && !auto.current) setNotice(`${imported} ${imported === 1 ? 'page imported' : 'pages imported'}. You can select more pages or choose Done.`);
+      return !controller.signal.aborted && imported === chosen.length;
     } finally {
       if (batch.current === controller) {
         batch.current = null;
@@ -204,6 +210,20 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
       }
     }
   };
+
+  // Once the PDF opens: choose every page that fits; if that is the whole PDF, go.
+  useEffect(() => {
+    if (!document || auto.current !== null) return;
+    const fits = document.numPages <= remainingRef.current;
+    auto.current = fits;
+    const pages = Array.from({ length: Math.min(document.numPages, remainingRef.current) }, (_, index) => index + 1);
+    selectedRef.current = new Set(pages);
+    setSelected(new Set(pages));
+    if (fits && pages.length) importSelected().then((done) => {
+      if (done && alive.current) (finishedRef.current || closeRef.current)([...completedRef.current.entries()].sort((a, b) => a[0] - b[0]).map(([, result]) => result));
+    });
+    else if (!fits) setNotice(`This PDF has ${document.numPages} pages and ${remainingRef.current} upload ${remainingRef.current === 1 ? 'slot is' : 'slots are'} free. The first ${pages.length} are chosen; change them if you like.`);
+  }, [document]);
 
   const checkbox = (page) => <label className='flex min-h-11 min-w-0 cursor-pointer items-center gap-2 px-2 text-sm font-semibold text-slate-800'>
     <input type='checkbox' aria-label={`Select page ${page}`} aria-describedby={slotsId} checked={selected.has(page)} disabled={importing || completed.has(page) || (!selected.has(page) && selectedCount >= remaining)} onChange={(event) => choose(page, event.target.checked)} className='h-5 w-5 shrink-0 accent-violet-600' />
@@ -246,10 +266,10 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
       </div>
       <footer data-pdf-import-footer className='pdf-import-footer'>
         <div id={slotsId} className='mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-600'><span>{selectedCount} selected{completed.size ? ` · ${completed.size} imported` : ''}</span><span>{remaining} of {MAX_PICTURES} upload slots remaining</span></div>
-        <p role='status' aria-live='polite' className='mb-2 text-xs leading-relaxed text-slate-700'>{progress ? `Importing page ${progress.page} (${progress.index} of ${progress.total})…` : notice || 'Only selected pages will be added to this lesson.'}</p>
+        <p role='status' aria-live='polite' className='mb-2 text-xs leading-relaxed text-slate-700'>{progress ? `Importing page ${progress.page} (${progress.index} of ${progress.total})…` : notice || (auto.current ? 'Adding every page to your lesson…' : 'Only selected pages will be added to this lesson.')}</p>
         <div className='grid grid-cols-[1fr_2fr] gap-2'>
           <button type='button' onClick={importing ? cancelBatch : onClose} className={secondary}>{importing ? 'Stop import' : 'Cancel'}</button>
-          <button type='button' disabled={importing || Boolean(loadError) || !document || (!finished && (!selectedCount || remaining < 1))} onClick={finished ? onClose : importSelected} className={primary}>{importing ? 'Importing…' : finished ? 'Done' : `${failures.size ? 'Retry' : 'Import'} ${selectedCount || ''} ${selectedCount === 1 ? 'page' : 'pages'}`}</button>
+          <button type='button' disabled={importing || Boolean(loadError) || !document || (!finished && (!selectedCount || remaining < 1))} onClick={finished ? () => (onFinished || onClose)([...completedRef.current.entries()].sort((a, b) => a[0] - b[0]).map(([, result]) => result)) : importSelected} className={primary}>{importing ? 'Importing…' : finished ? 'Done' : `${failures.size ? 'Retry' : 'Import'} ${selectedCount || ''} ${selectedCount === 1 ? 'page' : 'pages'}`}</button>
         </div>
       </footer>
     </div>

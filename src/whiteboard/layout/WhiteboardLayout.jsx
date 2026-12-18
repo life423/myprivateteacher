@@ -72,6 +72,52 @@ function ExitFocus({ onClick, inline = false }) {
   );
 }
 
+// The divider between the board and a shared worksheet. Only the tutor gets a handle; the
+// student's screen draws a plain line and follows the tutor's share of the space.
+const clampShare = (n) => Math.min(0.75, Math.max(0.25, n));
+function SheetDivider({ vertical, share, onShare }) {
+  const drag = useRef(null);
+  if (!onShare) return <div data-sheet-divider='follow' aria-hidden='true' className={vertical ? 'h-px w-full shrink-0 bg-slate-300' : 'h-full w-px shrink-0 bg-slate-300'} />;
+  const at = (event) => {
+    const area = drag.current?.area;
+    if (!area) return share;
+    const box = area.getBoundingClientRect();
+    return clampShare(vertical ? (box.bottom - event.clientY) / box.height : (box.right - event.clientX) / box.width);
+  };
+  return <div role='separator' tabIndex={0} data-sheet-divider='tutor' aria-label='Worksheet size' aria-orientation={vertical ? 'horizontal' : 'vertical'}
+    aria-valuemin={25} aria-valuemax={75} aria-valuenow={Math.round(share * 100)} aria-valuetext={`Worksheet takes ${Math.round(share * 100)}%`}
+    title='Drag to change how much room the worksheet takes. The student’s screen follows.'
+    className={`group flex shrink-0 touch-none select-none items-center justify-center rounded-lg outline-none focus-visible:bg-violet-100 ${vertical ? 'h-5 w-full cursor-row-resize' : 'h-full w-5 cursor-col-resize'}`}
+    onKeyDown={(event) => {
+      const step = { ArrowLeft: 0.05, ArrowUp: 0.05, ArrowRight: -0.05, ArrowDown: -0.05 }[event.key];
+      if (step === undefined) return;
+      event.preventDefault();
+      onShare(clampShare(share + step));
+    }}
+    onPointerDown={(event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      drag.current = { id: event.pointerId, area: event.currentTarget.closest('[data-sheet-area]') };
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }}
+    onPointerMove={(event) => { if (drag.current?.id === event.pointerId) onShare(at(event)); }}
+    onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
+    <span className={`rounded-full bg-violet-500 group-hover:bg-violet-700 ${vertical ? 'h-1.5 w-16' : 'h-16 w-1.5'}`} />
+  </div>;
+}
+
+// The board and a shared worksheet in one space. Side by side: the board takes what the
+// worksheet leaves (stacked on upright screens). Full view: the worksheet covers the board,
+// which stays measured underneath so nothing on it moves.
+function SheetArea({ worksheet, vertical, board, className = '' }) {
+  const full = worksheet.mode === 'full';
+  return <div data-sheet-area={worksheet.mode} className={`relative flex min-h-0 min-w-0 ${vertical ? 'flex-col' : ''} ${className}`}>
+    <div data-sheet-board inert={full ? '' : undefined} className='relative flex min-h-0 min-w-0 items-center justify-center'
+      style={{ containerType: 'size', flex: full ? '1 1 100%' : `1 1 ${(1 - worksheet.share) * 100}%` }}>{board}</div>
+    {!full && <SheetDivider vertical={vertical} share={worksheet.share} onShare={worksheet.onShare} />}
+    <div data-sheet-pane className={full ? 'absolute inset-0 z-10' : 'flex min-h-0 min-w-0'} style={full ? undefined : { flex: `1 1 ${worksheet.share * 100}%` }}>{worksheet.node}</div>
+  </div>;
+}
+
 export function DesktopTools({ tools, open, onToggle }) {
   // Center the disclosure and rail as one group beside the board. Bound it to
   // the available workspace so a short screen scrolls tools instead of clipping.
@@ -83,7 +129,7 @@ export function DesktopTools({ tools, open, onToggle }) {
   </div>;
 }
 
-export default function WhiteboardLayout({ ladderActive, header, banner, tools, board: staticBoard, renderBoard, renderActivity, alphabet, call, peerName, panels = [], controls, onPanelChange, persistentControls, guideOpen, sidebarTakeover }) {
+export default function WhiteboardLayout({ ladderActive, header, banner, tools, board: staticBoard, renderBoard, renderActivity, alphabet, call, peerName, panels = [], controls, onPanelChange, persistentControls, guideOpen, sidebarTakeover, worksheet }) {
   const view = useArrangement();
   const { shortLandscape, viewportWidth, viewportHeight } = view;
   // Dock only where the existing adaptive layout has room for a side column.
@@ -244,11 +290,15 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
         <div className='relative flex min-h-0 flex-1 gap-3 p-3'>
           {tools && <div className='flex shrink-0 items-center'>{tools}</div>}
           <div className='flex min-w-0 flex-1 flex-col gap-2'>
-            {alphabet}
+            {/* Full view takes the whole whiteboard away, its alphabet bar included. */}
+            {worksheet?.mode !== 'full' && alphabet}
             <div className="relative min-h-0 flex-1 [&:has([data-board-footer])]:[--board-footer-height:44px]">
-              <main className='relative isolate h-full w-full overflow-hidden rounded-2xl bg-slate-100 shadow'>
-                <BoardFit.Provider value={alphabet ? STACKED_WITH_BAR : STACKED}>{board}</BoardFit.Provider>
-              </main>
+              {(() => {
+                const stackedBoard = <main className='relative isolate h-full w-full overflow-hidden rounded-2xl bg-slate-100 shadow'>
+                  <BoardFit.Provider value={alphabet ? STACKED_WITH_BAR : STACKED}>{board}</BoardFit.Provider>
+                </main>;
+                return worksheet ? <SheetArea worksheet={worksheet} vertical board={stackedBoard} className='h-full w-full' /> : stackedBoard;
+              })()}
               <FloatingVideo>
                 <VideoPanel ladderActive={ladderActive} teacher={teacher} preview={showVideo ? null : preview} player={callPlayer} call={call} peerName={peerName} floating collapse={focus} onExpand={expandVideo} />
               </FloatingVideo>
@@ -270,9 +320,13 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
         {!focus && banner}
         <div className='relative flex min-h-0 flex-1 items-start justify-center gap-4 p-4'>
           {tools && (tutorDesktop ? <DesktopTools tools={tools} open={railOpen} onToggle={() => setRailOpen(was => !was)} /> : tools)}
-          <main className={`wb-board relative isolate min-w-0 rounded-2xl bg-slate-100 shadow ${resizable && !focus && !guideDocked ? 'mx-auto' : ''}`} style={BOARD_SHAPE}>
-            <BoardFit.Provider value={guideDocked ? SIDE_GUIDE : SIDE}>{board}</BoardFit.Provider>
-          </main>
+          {(() => {
+            const sideBoard = <main className={`wb-board relative isolate min-w-0 rounded-2xl bg-slate-100 shadow ${resizable && !focus && !guideDocked && !worksheet ? 'mx-auto' : ''}`}
+              style={worksheet ? { ...BOARD_SHAPE, width: 'min(100cqw, 160cqh)', height: 'auto' } : BOARD_SHAPE}>
+              <BoardFit.Provider value={guideDocked ? SIDE_GUIDE : SIDE}>{board}</BoardFit.Provider>
+            </main>;
+            return worksheet ? <SheetArea worksheet={worksheet} board={sideBoard} className='h-full flex-1' /> : sideBoard;
+          })()}
           {guideDocked && <div data-tutor-guide-reservation aria-hidden='true' style={{ width: TUTOR_GUIDE_WIDTH }} className='h-full shrink-0' />}
           <aside data-workspace-sidebar id="lesson-sidebar" aria-label='Lesson tools'
             data-sidebar-takeover={takeover ? '' : undefined} style={resizable ? { width: (takeover ? worksheetSidebar : sidebar).width } : undefined} hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`flex h-full min-h-0 shrink-0 flex-col gap-2 ${resizable ? 'teacher-sidebar relative' : '-m-1 w-64 overflow-hidden p-1 xl:w-72'} ${focus || guideDocked ? 'hidden' : ''}`}>
@@ -317,12 +371,13 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
       {!focus && banner}
       <div className='relative min-h-0 flex-1 p-2'>
         {/* The floating tools and video live in the same space as the board, above the bottom bar. */}
-        <div className='relative flex h-full w-full flex-col gap-2'>
+        <div data-sheet-area={worksheet?.mode} className='relative flex h-full w-full flex-col gap-2'>
           {/* The board omits its own strip whenever this bar is present. Keep the bar visible
               in landscape too, with compact rows that leave room for the writing area. */}
-          {alphabet && <div data-external-alphabet className='shrink-0 [@media(max-height:500px)]:[&_[aria-label=Alphabet]]:gap-0.5 [@media(max-height:500px)]:[&_[aria-label=Alphabet]]:p-1 [@media(max-height:500px)]:[&_[data-letter]]:h-7 [@media(max-height:500px)]:[&_[data-letter]]:rounded-md [@media(max-height:500px)]:[&_[data-letter]]:text-base'>{alphabet}</div>}
-          <main className='relative isolate min-h-0 w-full flex-1 overflow-hidden rounded-2xl bg-slate-100 shadow [&:has([data-board-footer])]:[--board-footer-height:44px]'>
+          {alphabet && worksheet?.mode !== 'full' && <div data-external-alphabet className='shrink-0 [@media(max-height:500px)]:[&_[aria-label=Alphabet]]:gap-0.5 [@media(max-height:500px)]:[&_[aria-label=Alphabet]]:p-1 [@media(max-height:500px)]:[&_[data-letter]]:h-7 [@media(max-height:500px)]:[&_[data-letter]]:rounded-md [@media(max-height:500px)]:[&_[data-letter]]:text-base'>{alphabet}</div>}
+          <main className={`relative isolate min-h-0 w-full flex-1 overflow-hidden rounded-2xl bg-slate-100 shadow [&:has([data-board-footer])]:[--board-footer-height:44px] ${worksheet?.mode === 'full' ? '[&_[data-board-footer]]:invisible' : ''}`}>
             <BoardFit.Provider value={alphabet ? FILL_WITH_BAR : FILL}>{board}</BoardFit.Provider>
+            {worksheet?.mode === 'full' && <div data-sheet-pane className='absolute inset-0 z-10'>{worksheet.node}</div>}
             {/* Inside the board, so they never sit over the alphabet bar */}
             <div
               style={toolsBesideVideo ? { right: landscapeWidth + 4, top: 'clamp(0px, (100% - var(--board-footer-height,0px) - 60px) / 2, 12px)', bottom: 'calc(var(--board-footer-height,0px) + 0.75rem)' } : undefined}
@@ -335,6 +390,10 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
               </FloatingVideo>
             </div>
           </main>
+          {worksheet?.mode === 'side' && <>
+            <SheetDivider vertical share={worksheet.share} onShare={worksheet.onShare} />
+            <div data-sheet-pane className='flex min-h-0 min-w-0' style={{ flex: `0 0 ${worksheet.share * 100}%` }}>{worksheet.node}</div>
+          </>}
             {exitOverlay}
         </div>
       </div>

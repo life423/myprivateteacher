@@ -104,7 +104,7 @@ async function openLesson(room){
 async function endButton(room){
   const close=room.tutor.getByRole('button',{name:'Close tutor guide',exact:true});
   if(await close.isVisible())await activate(room,close);
-  const button=room.tutor.getByRole('button',{name:'End session',exact:true});
+  const button=room.tutor.getByRole('button',{name:'End lesson',exact:true}).first();
   if(!await button.isVisible())await activate(room,room.tutor.getByRole('button',{name:'Lesson controls',exact:true}));
   await button.waitFor();return button;
 }
@@ -378,9 +378,9 @@ async function run(base,mobile){
       return{freshDictationPage:true,earlierLearnerTilesPreserved:ids.length,...await privacy(room)};
     });
     await check(room,'After saving private drafts, ending the lesson closes both screens and removes resume credentials',async()=>{
-      await activate(room,await endButton(room));await tutor.waitForURL(/\/whiteboard$/);
+      await activate(room,await endButton(room));await activate(room,tutor.getByRole('dialog',{name:'End this lesson?'}).getByRole('button',{name:'End lesson',exact:true}));await tutor.waitForURL(/\/whiteboard\/done$/);
       await until(()=>!realtime.rooms.has(room.code),'Ending must close the real fixture room');
-      await student.getByRole('heading',{name:'The session is over',exact:true}).waitFor();
+      await student.getByRole('heading',{name:'Lesson finished!',exact:true}).waitFor();
       assert.equal(await tutor.evaluate(()=>sessionStorage.getItem('wb-tutor')),null);
       return{roomEnded:true,resumeCredentialsRemoved:true,...await privacy(room)};
     });

@@ -143,7 +143,8 @@ describe('asynchronous lesson picture writes', () => {
     room.tutor.send({ t: 'end' });
     await room.tutor.take('closed');
     const next = await openRoom({ code: room.code, key: reuse === 'same key' ? room.key : 'b'.repeat(32) });
-    expect(next.code).toBe(room.code);
+    // Only the same tutor (same key) gets an ended lesson's code back; anyone else gets a new one.
+    expect(next.code === room.code).toBe(reuse === 'same key');
     expect(next.key === room.key).toBe(reuse === 'same key');
     imageResult.resolve(card);
     expect((await response).status).toBe(409);

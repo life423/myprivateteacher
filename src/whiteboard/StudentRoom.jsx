@@ -18,9 +18,11 @@ import { HandsTool, ToolButton, ToolRail } from './controls/Toolbar.jsx';
 import PicturesPanel from './materials/PicturesPanel.jsx';
 import { MaterialDialog } from './materials/MaterialDialog.jsx';
 import { pictureUrl } from './materials/pictures.js';
+import WorksheetView from './materials/WorksheetView.jsx';
 import { useVideoCall } from './video/useVideoCall.js';
 import { PopupVideo } from './video/VideoPanel.jsx';
 import { MessageScreen, StageNotice, StatusPill, TopBar } from './ui.jsx';
+import LessonFinished from './LessonFinished.jsx';
 import BridgeBoard from '../bridge/BridgeBoard.jsx';
 import PhonemeBoard from '../phoneme-pop/components/PhonemeBoard.jsx';
 import { fromWire } from '../../shared/phoneme.js';
@@ -72,6 +74,7 @@ function LeaveLesson({ code, onLeave }) {
 export default function StudentRoom({ code }) {
   const storageKey = `wb-student-${code}`;
   const [phase, setPhase] = useState('joining'); // joining | in | rejoining | a key of ENDINGS
+  const [closedReason, setClosedReason] = useState(null); // why the lesson closed: 'ended' by the tutor, or 'tutor-left'
   const [tutorHere, setTutorHere] = useState(true);
   const [toolsOn, setToolsOn] = useState(false);
   const [tool, setTool] = useState('none'); // Select mode moves board objects without drawing.
@@ -85,6 +88,7 @@ export default function StudentRoom({ code }) {
   const [pictureOpenRequest, setPictureOpenRequest] = useState(null);
   const [viewingPic, setViewingPic] = useState(null); // the picture open in the slide-out
   const [guidePic, setGuidePic] = useState(null); // the picture the tutor is pointing at
+  const [sheet, setSheet] = useState(null); // a worksheet page the tutor shares (WorksheetView)
   const layout = useRef(null); // the shared layout: open a panel, focus mode
   // Zoom and pan are this screen's own. The tutor sees which part of the board it shows, and
   // can bring it to the part they're teaching (follow tutor).
@@ -162,6 +166,7 @@ export default function StudentRoom({ code }) {
       }
       if (hands.handle(msg)) return;
       if (wb.handle(msg)) return;
+      if (msg.t === 'sheet') { setSheet(msg.sheet || null); return; }
       if (msg.t === 'guide') {
         setGuidePic(msg.pic || null);
         if (msg.pic) setBrowsing(true); // the tutor is showing them a picture: open the library
@@ -198,8 +203,19 @@ export default function StudentRoom({ code }) {
             : { kind: msg.m, by: 'tutor', x: msg.x * STAGE.width, y: msg.y * STAGE.height, smooth: true },
         );
       } else if (msg.t === 'closed') {
-        sessionStorage.removeItem(storageKey);
+        // The tutor may teach again on this code: keep the seat's key so this screen goes back in.
+        if (msg.reason !== 'ended') {
+          sessionStorage.removeItem(storageKey);
+          keyRef.current = null;
+        }
+        clearTimeout(retryTimer.current);
+        setClosedReason(msg.reason || null);
         setPhase('closed');
+      } else if (msg.t === 'reopened' && msg.code === code) {
+        firstBoard.current = true;
+        retries.current = 0;
+        setPhase('joining');
+        sendRef.current(joinMessage());
       } else if (msg.t === 'error') {
         // After a deploy the room comes back once the tutor reconnects, so keep trying for about a
         // minute, less often as it goes: each miss counts toward the server's limit on wrong codes.
@@ -289,6 +305,12 @@ export default function StudentRoom({ code }) {
     pageSend({ t: 'game:act', act });
   };
 
+  const finish = () => {
+    send({ t: 'leave' });
+    sessionStorage.removeItem(storageKey);
+    navigate('/');
+  };
+  if (status !== 'replaced' && phase === 'closed') return <LessonFinished waiting={closedReason === 'ended'} onDone={finish} />;
   const ending = ENDINGS[status === 'replaced' ? 'replaced' : phase];
   if (ending) return <MessageScreen title={ending[0]}>{ending[1]}</MessageScreen>;
 
@@ -322,13 +344,20 @@ export default function StudentRoom({ code }) {
     stageApi,
   };
 
+  const sheetPicture = sheet && wb.pictures.find(p => p.id === sheet.pic);
+  const sharedWorksheet = sheet && !game ? {
+    mode: sheet.mode,
+    share: sheet.share,
+    node: <WorksheetView sheet={sheet} src={pictureUrl(code, sheet.pic)} title={sheetPicture?.title} />,
+  } : null;
   return (
     <>
     <WhiteboardLayout
+      worksheet={sharedWorksheet}
       ladderActive={spokenGame}
       header={
         <TopBar
-          title='Alphabet Whiteboard'
+          title='Your lesson'
           end={<LeaveLesson code={code} onLeave={leave} />}
         >
           <span className='shrink-0 text-base font-semibold text-slate-700'>Room {code}</span>

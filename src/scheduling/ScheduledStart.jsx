@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Link } from '../router.jsx';
 import { MessageScreen } from '../whiteboard/ui.jsx';
+import { forgetLessonStudent, rememberLessonStudent } from '../whiteboard/lessonSummary.js';
+import { TEACHING_SESSION_KEY } from '../whiteboard/teachingSession.js';
+
+// Who a lesson is with, for its wrap-up: a calendar start names the student; a plain new
+// lesson (not a refresh of one in progress, nor Teach again) is with nobody named.
+const lessonInProgress = () => { try { return Boolean(sessionStorage.getItem(TEACHING_SESSION_KEY)); } catch { return false; } };
 
 export default function ScheduledStart({ children }) {
   const [appointment] = useState(() => new URLSearchParams(window.location.search).get('appointment'));
   const [state, setState] = useState(appointment ? 'loading' : 'ready');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!appointment) return undefined;
+    if (!appointment) {
+      if (!lessonInProgress()) forgetLessonStudent(sessionStorage);
+      return undefined;
+    }
     const controller = new AbortController();
     setState('loading');
     fetch(`/api/schedule/occurrences/${encodeURIComponent(appointment)}`, { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
@@ -16,6 +25,7 @@ export default function ScheduledStart({ children }) {
         const result = await response.json();
         if (!result.occurrence) throw new Error('unavailable');
         if (controller.signal.aborted) return;
+        rememberLessonStudent(sessionStorage, result.occurrence.studentName);
         // Use the current owned preparation, including a change since this
         // calendar card was rendered. A bookmarked appointment also starts fresh.
         const url = new URL(window.location.href);

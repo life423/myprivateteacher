@@ -74,6 +74,9 @@ export function attachRealtime(server, options = {}) {
     // (origin, host) => boolean. Defaults to exact matches against allowedOrigins.
     allowOrigin = (origin) => allowedOrigins.has(origin),
     tutorGraceMs = 60_000,
+    // How long a lesson the tutor ended can be started again on the same code, with the
+    // student's finished screen still waiting to go back in.
+    endedLessonMs = 2 * 60 * 60_000,
     maxRooms = 500,
     maxRoomsPerIp = 10,
     joinAttemptsPerWindow = 30,
@@ -86,6 +89,36 @@ export function attachRealtime(server, options = {}) {
   } = options;
 
   const rooms = new Map();
+  // Lessons the tutor ended: code -> { key, studentKey, waiters, timer }. Only the same tutor
+  // (same code and key) can start one again, and only its student is told.
+  const ended = new Map();
+  const stopWaiting = (ws) => {
+    const entry = ws.waitingFor && ended.get(ws.waitingFor);
+    if (entry) entry.waiters.delete(ws);
+    ws.waitingFor = null;
+  };
+  const wait = (ws, code) => {
+    stopWaiting(ws);
+    const entry = ended.get(code);
+    if (!entry) return;
+    entry.waiters.add(ws);
+    ws.waitingFor = code;
+  };
+  const forgetEnded = (code) => {
+    const entry = ended.get(code);
+    if (!entry) return null;
+    clearTimeout(entry.timer);
+    ended.delete(code);
+    for (const ws of entry.waiters) ws.waitingFor = null;
+    return entry;
+  };
+  const rememberEnded = (room) => {
+    forgetEnded(room.code);
+    const entry = { key: room.key, studentKey: room.studentKey, waiters: new Set(), timer: setTimeout(() => forgetEnded(room.code), endedLessonMs) };
+    entry.timer.unref?.();
+    ended.set(room.code, entry);
+    if (room.student) wait(room.student, room.code);
+  };
   // Opaque, server-only tickets bind asynchronous picture writes to one lesson state.
   const pictureWrites = new WeakMap();
   const joinAttempts = new Map();
@@ -216,6 +249,7 @@ export function attachRealtime(server, options = {}) {
     room.pictureGeneration += 1;
     for (const pic of room.pictures.values()) releasePicture(pic);
     room.pictures.clear();
+    room.sheet = null;
     for (const page of room.pages.values()) { page.pictureIds.clear(); page.offers.clear(); }
   };
 
@@ -226,6 +260,7 @@ export function attachRealtime(server, options = {}) {
     for (const side of HAND_SIDES) letGo(room.hands[side]);
     forgetPictures(room);
     if (rooms.get(room.code) === room) rooms.delete(room.code);
+    if (reason === 'ended') rememberEnded(room);
     for (const ws of [room.tutor, room.student]) {
       if (!ws) continue;
       ws.room = null;
@@ -264,7 +299,7 @@ export function attachRealtime(server, options = {}) {
   const newCode = () => {
     for (let i = 0; i < 100; i += 1) {
       const code = String(randomInt(1000, 10000));
-      if (!rooms.has(code)) return code;
+      if (!rooms.has(code) && !ended.has(code)) return code;
     }
     return null;
   };
@@ -276,6 +311,18 @@ export function attachRealtime(server, options = {}) {
   const tooManyMisses = (ip) => missesOf(ip).length >= joinAttemptsPerWindow;
   const recordMiss = (ip) => joinAttempts.set(ip, [...missesOf(ip), Date.now()]);
 
+  const cleanSheet = (value, room) => {
+    if (!value || typeof value !== 'object' || !isPictureId(value.pic) || !room.pictures.has(value.pic)) return null;
+    const number = (n, low, high, fallback) => (Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : fallback);
+    return {
+      pic: value.pic,
+      mode: value.mode === 'full' ? 'full' : 'side',
+      share: Math.round(number(value.share, 0.25, 0.75, 0.4) * 1000) / 1000,
+      y: Math.round(number(value.y, 0, 1, 0) * 10000) / 10000,
+      free: value.free === true,
+      n: Math.round(number(value.n, 0, 1e9, 0)),
+    };
+  };
   const rememberPicture = (room, id) => {
     const picture = room.pictures.get(id);
     if (!picture || room.pictureIds.has(id)) return;
@@ -346,7 +393,8 @@ export function attachRealtime(server, options = {}) {
       }
       let fresh = false;
       if (!room) {
-        const reuse = isRoomCode(msg.code) && isKey(msg.key) && !rooms.has(msg.code);
+        const again = isRoomCode(msg.code) && isKey(msg.key) && ended.get(msg.code)?.key === msg.key;
+        const reuse = isRoomCode(msg.code) && isKey(msg.key) && !rooms.has(msg.code) && (!ended.has(msg.code) || again);
         const code = reuse ? msg.code : newCode();
         let owned = 0;
         for (const r of rooms.values()) if (r.ip === ws.ip) owned += 1;
@@ -371,6 +419,13 @@ export function attachRealtime(server, options = {}) {
         initializePages(room);
         rooms.set(code, room);
         fresh = true;
+        // The tutor is teaching again on the code they ended: their student's finished
+        // screen keeps its seat and goes back in.
+        const previous = reuse && again ? forgetEnded(code) : null;
+        if (previous) {
+          room.studentKey = previous.studentKey;
+          for (const waiter of previous.waiters) send(waiter, { t: 'reopened', code });
+        }
       }
       if (ws.room !== room) leaveRoom(ws);
       clearTimeout(room.closeTimer);
@@ -385,6 +440,7 @@ export function attachRealtime(server, options = {}) {
       send(ws, { t: 'room', role: 'tutor', code: room.code, key: room.key, fresh, restoring: room.restoring, ...pageHeader(room) });
       sendPresence(room);
       if (!fresh || (msg.pageProtocol === 1 && !room.restoring)) send(ws, boardMessage(room));
+      if (room.sheet && room.pictures.has(room.sheet.pic)) send(ws, { t: 'sheet', sheet: room.sheet });
       if (!fresh && msg.pageProtocol === 1 && !room.restoring) {
         for (const page of room.pages.values()) if (page.id !== room.pageId) {
           send(ws, { t: 'page:cache', pageId: room.pageId, pageEpoch: room.pageEpoch, board: cachedPage(page) });
@@ -398,6 +454,14 @@ export function attachRealtime(server, options = {}) {
     join(ws, msg) {
       if (tooManyMisses(ws.ip)) return send(ws, { t: 'error', reason: 'slow-down' });
       const room = isRoomCode(msg.code) ? rooms.get(msg.code) : undefined;
+      const over = !room && isRoomCode(msg.code) ? ended.get(msg.code) : undefined;
+      if (over && isKey(msg.key) && msg.key === over.studentKey) {
+        // This lesson's student came back to its finished screen (a refresh or a dropped
+        // connection): say it is over, and keep them ready to go back in.
+        if (ws.room) leaveRoom(ws);
+        wait(ws, msg.code);
+        return send(ws, { t: 'closed', reason: 'ended' });
+      }
       if (!room) {
         recordMiss(ws.ip);
         return send(ws, { t: 'error', reason: 'no-room' });
@@ -405,6 +469,7 @@ export function attachRealtime(server, options = {}) {
       const returning = isKey(msg.key) && msg.key === room.studentKey;
       if (room.student && room.student !== ws && !returning) return send(ws, { t: 'error', reason: 'room-full' });
       if (ws.room !== room) leaveRoom(ws);
+      stopWaiting(ws);
       replace(room, room.student, ws);
       room.student = ws;
       ws.bingoVersion = msg.bingoVersion;
@@ -414,6 +479,10 @@ export function attachRealtime(server, options = {}) {
       send(ws, { t: 'room', role: 'student', code: room.code, key: room.studentKey, restoring: room.restoring, ...pageHeader(room) });
       sendPresence(room);
       send(ws, boardMessage(room, 'sync', 'student'));
+      if (room.sheet && room.pictures.has(room.sheet.pic)) {
+        send(ws, { t: 'pic:add', pic: sharedPicture(room.pictures.get(room.sheet.pic)) });
+        send(ws, { t: 'sheet', sheet: room.sheet });
+      }
       if (room.pointers.tutor) send(ws, { t: 'p', ...room.pointers.tutor });
       if (returning && room.pointers.student) {
         const { x, y, l } = room.pointers.student;
@@ -468,6 +537,16 @@ export function attachRealtime(server, options = {}) {
       if (pic) rememberPicture(ws.room, pic);
       send(otherSide(ws.room, 'tutor'), { t: 'guide', pic });
     },
+    // A worksheet page the tutor shares: beside the board ('side') or instead of it ('full').
+    // The tutor owns it: the divider's share, where the page is scrolled to, and whether the
+    // student may scroll on their own. The student's screen follows; a late joiner gets it too.
+    sheet(ws, msg) {
+      if (!isTutor(ws) || !allow(ws, 'sheet', 30)) return;
+      const sheet = cleanSheet(msg.sheet, ws.room);
+      if (sheet) rememberPicture(ws.room, sheet.pic);
+      ws.room.sheet = sheet;
+      send(otherSide(ws.room, 'tutor'), { t: 'sheet', sheet });
+    },
     focus(ws, msg) {
       const rect = viewRect(msg);
       if (!isTutor(ws) || !rect || !allow(ws, 'view', 12)) return;
@@ -479,6 +558,7 @@ export function attachRealtime(server, options = {}) {
     },
 
     leave(ws) {
+      stopWaiting(ws);
       leaveRoom(ws);
     },
   };
@@ -526,7 +606,7 @@ export function attachRealtime(server, options = {}) {
       }
       handlers[msg.t](ws, msg);
     });
-    ws.on('close', () => leaveRoom(ws));
+    ws.on('close', () => { stopWaiting(ws); leaveRoom(ws); });
   });
 
   // Only this site may open a socket, and only on /ws.
@@ -563,6 +643,7 @@ export function attachRealtime(server, options = {}) {
   // On shutdown (a deploy), close sockets with 1012 so clients reconnect to the new version.
   const close = () => {
     clearInterval(heartbeat);
+    for (const code of [...ended.keys()]) forgetEnded(code);
     for (const room of rooms.values()) {
       clearTimeout(room.closeTimer);
       for (const side of HAND_SIDES) letGo(room.hands[side]);
