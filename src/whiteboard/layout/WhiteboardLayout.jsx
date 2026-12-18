@@ -245,7 +245,8 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
   const sheetFor = (shares) =>
     panels.length > 0 && (
       <PanelSheet
-        panels={panels}
+        // An upright tablet gets the same six teaching categories in its sheet (the tutor only).
+        panels={teacher && arrangement === 'stacked' ? panels.map((panel) => ({ ...panel, content: <TeachingDock.Provider value='sheet'>{panel.content}</TeachingDock.Provider> })) : panels}
         active={current}
         state={sheet}
         shares={shares}
