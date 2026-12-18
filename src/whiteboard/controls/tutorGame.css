@@ -158,6 +158,7 @@ button.tb-replay:hover, .tb-replay[data-playing=true], .tb-controls [aria-presse
   .tb-video .video-launcher {gap:0}
   .tb-video .video-launcher > span {display:none}
   .tb-video .video-launcher > button:first-of-type {flex:1;padding-inline:.25rem}
+  .tb-video .video-launcher > button:last-of-type {margin-inline:0}
   .tb-video [data-video-state="compact"] {padding:.3rem}
 }
 @container tutor-game (orientation: portrait) or ((width < 43rem) and (height > 33rem)) {
