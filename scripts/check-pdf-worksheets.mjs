@@ -104,9 +104,52 @@ try {
   await tutor.screenshot({ path: join(out, 'tutor.png') });
   await student.bringToFront();
   await student.screenshot({ path: join(out, 'student.png') });
+  // Opening a page puts it beside the board for the tutor only: the board shrinks rather than
+  // being covered, the video stays visible, and no window blocks the lesson.
+  await tutor.bringToFront();
+  const pane = tutor.locator('[data-worksheet-pane]');
+  if (await pane.isVisible()) {
+    await pane.getByRole('button', { name: 'Close worksheet' }).click();
+    await pane.waitFor({ state: 'detached' });
+  }
+  const boardBefore = await tutor.locator('main.wb-board').boundingBox();
+  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await pane.waitFor();
+  await pane.getByRole('button', { name: /^Choose a part of worksheet/ }).first().click();
+  assert.equal(await tutor.locator('#tutor-picture-library[role=dialog]').isVisible(), false, 'the worksheet window should not open on a wide screen');
+  assert.match(await pane.locator('[data-worksheet-privacy]').innerText(), /Only you/);
+  const boardAfter = await tutor.locator('main.wb-board').boundingBox();
+  assert(boardAfter.width < boardBefore.width, 'the board should make room for the worksheet');
+  const paneBox = await pane.boundingBox();
+  assert(paneBox.width >= 360, `the worksheet should be wide, got ${paneBox.width}`);
+  assert(await tutor.getByRole('button', { name: 'Start video' }).isVisible(), 'video stays visible');
+  assert.equal(await student.locator('[data-worksheet-pane]').count(), 0, 'the student does not get the pane');
+  await tutor.waitForTimeout(500);
+  await tutor.screenshot({ path: join(out, 'tutor-worksheet-pane.png') });
+  // Magic Select: tap the heading on the page and pull it to the board; the pane stays open.
+  await pane.getByRole('button', { name: 'Magic select' }).click();
+  const preview = pane.locator('img').first();
+  const box = await preview.boundingBox();
+  await tutor.waitForTimeout(800);
+  await tutor.mouse.click(box.x + box.width * 0.3, box.y + box.height * 0.09);
+  await tutor.waitForTimeout(300);
+  await tutor.screenshot({ path: join(out, 'tutor-magic-select.png') });
+  const before = await tutor.evaluate(() => window.smokeSent.filter(m => m.t === 'piece:add').length);
+  await pane.getByRole('button', { name: /board/i }).last().click();
+  await tutor.waitForFunction(n => window.smokeSent.filter(m => m.t === 'piece:add').length > n, before);
+  assert(await pane.isVisible(), 'the pane stays open after adding a part');
+  assert(await pane.getByRole('button', { name: 'Magic select' }).isVisible(), 'the page stays open for the next part');
+  await tutor.screenshot({ path: join(out, 'tutor-part-added.png') });
+  await pane.getByRole('button', { name: 'Close worksheet' }).click();
+  await pane.waitFor({ state: 'detached' });
+  const boardClosed = await tutor.locator('main.wb-board').boundingBox();
+  assert(Math.abs(boardClosed.width - boardBefore.width) < 2, 'closing gives the board its room back');
   assert.deepEqual(errors, [], 'page errors');
   console.log(JSON.stringify({ ok: true, out, pieces: pieces.map(p => ({ w: Math.round(p.w), h: Math.round(p.h), x: Math.round(p.x), y: Math.round(p.y) })) }));
   await context.close();
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
 } finally {
   await browser.close();
   await new Promise(done => server.close(done));

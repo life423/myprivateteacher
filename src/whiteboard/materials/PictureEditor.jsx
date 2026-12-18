@@ -79,7 +79,7 @@ function Badge({ offer, pic, children }) {
 
 export function PictureEditor({
   source, sharing, placement, activity, worksheet, student, layout, view,
-  mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog,
+  mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked = false,
 }) {
   const { pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode } = source;
   const { guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw } = sharing;
@@ -233,7 +233,8 @@ export function PictureEditor({
       setNote(student && isFacePiece({ crop }, picture)
         ? 'Added to the board. Drag to move it. Your tutor controls its size.'
         : 'Added to the board. Drag to move it; drag the corner or use Size to resize.');
-      if (preparedPicture) setSelection(null);
+      // Beside the board the page stays open, so the tutor can pull out part after part.
+      if (preparedPicture || docked) setSelection(null);
       else backToCatalog();
       onPlaced?.({ keepOpen: Boolean(preparedPicture || options.keepOpen), id: picture.id });
       if (student) setSelection(null);
