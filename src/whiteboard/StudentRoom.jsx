@@ -429,7 +429,7 @@ export default function StudentRoom({ code }) {
 
     />
     <MaterialDialog
-      popupVideo={call.remoteStream && <PopupVideo stream={call.remoteStream} peer="tutor" onExpand={() => layout.current?.expandVideo()} />}
+      popupVideo={call.remoteStream && <PopupVideo stream={call.remoteStream} peer="tutor" />}
       dismissOnEmptyBackground
       open={browsing}
       onClose={() => {

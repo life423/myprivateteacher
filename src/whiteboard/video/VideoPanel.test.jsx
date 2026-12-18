@@ -88,9 +88,11 @@ describe('compact video panel', () => {
   });
 
   it('fits expanded media and call controls inside a short landscape board', () => {
-    const host = { clientHeight: 181, querySelector: () => null };
+    const host = { clientHeight: 181, querySelector: () => null, getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }) };
     const onExpand = vi.fn();
-    const panel = mount({ floating: true, call: activeCall(), onExpand }, { closest: () => host });
+    const element = { closest: () => host, addEventListener() {}, removeEventListener() {} };
+    vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+    const panel = mount({ floating: true, teacher: true, call: activeCall(), onExpand }, element);
     expect(panel.tree.props.style.maxHeight).toBe(host.clientHeight);
     const expand = button(panel, 'Expand video');
     const header = nodes(panel.tree).find(node => node.props?.children?.[0] === expand);
@@ -142,7 +144,7 @@ describe('compact video panel', () => {
 
   it('keeps remote playback and call controls available after minimizing an active call', () => {
     const reference = { current: null };
-    const panel = mount({ call: activeCall(), player: reference });
+    const panel = mount({ teacher: true, call: activeCall(), player: reference });
     expect(state(panel)).toBe('expanded');
     const frame = nodes(panel.tree).find(node => node.props?.['data-video-media']);
     const player = frame.props.children;
@@ -163,7 +165,7 @@ describe('compact video panel', () => {
   });
 
   it('respects explicit minimize through status and stream refreshes', () => {
-    const panel = mount({ call: activeCall() });
+    const panel = mount({ teacher: true, call: activeCall() });
     button(panel, 'Minimize video (the call keeps going)').props.onClick();
     panel.update({ call: { ...panel.call, status: 'connecting' } });
     panel.update({ call: { ...panel.call, remoteStream: { id: 'new-remote' }, status: 'connected' } });
@@ -172,7 +174,7 @@ describe('compact video panel', () => {
   });
 
   it('opens a new desktop call once and returns to compact after the call ends', () => {
-    const panel = mount();
+    const panel = mount({ teacher: true });
     panel.update({ call: { ...panel.call, status: 'starting' } });
     expect(state(panel)).toBe('expanded');
     button(panel, 'Minimize video (the call keeps going)').props.onClick();
@@ -196,6 +198,19 @@ describe('compact video panel', () => {
     expect(nodes(media).filter(node => node.type?.name === 'CallPlayer')).toHaveLength(1);
   });
 
+  it('keeps the teacher picture at its normal size for a student', () => {
+    for (const floating of [false, true]) {
+      const panel = mount({ floating, call: activeCall(), onExpand: vi.fn() });
+      expect(state(panel)).toBe('expanded');
+      const labels = nodes(panel.tree).filter(node => node.type === 'button').map(node => node.props['aria-label']);
+      expect(labels.some(label => /expand|minimize|show video|hide video/i.test(label || ''))).toBe(false);
+      panel.update({ call: { ...panel.call, status: 'connecting' } });
+      expect(state(panel)).toBe('expanded');
+      const controls = nodes(panel.tree).filter(node => node.type?.name === 'RoundButton').map(node => node.props.label);
+      expect(controls).toEqual(['Mute microphone', 'Turn camera off', 'Leave video']);
+    }
+  });
+
   it('temporarily folds for focus mode and restores the previous expanded view', () => {
     const panel = mount({ call: activeCall() });
     panel.update({ collapse: true }); expect(state(panel)).toBe('compact');
@@ -204,7 +219,7 @@ describe('compact video panel', () => {
   });
 
   it('keeps a user-minimized view folded after leaving focus mode', () => {
-    const panel = mount({ call: activeCall() });
+    const panel = mount({ teacher: true, call: activeCall() });
     panel.update({ collapse: true });
     button(panel, 'Show video').props.onClick();
     button(panel, 'Minimize video (the call keeps going)').props.onClick();

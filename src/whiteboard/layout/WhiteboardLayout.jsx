@@ -137,7 +137,7 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
     <SelfPreview stream={call.localStream} left={previewLeft} onMove={teacher ? () => setPreviewLeft(left => !left) : undefined} />
   );
   const enlarged = showVideo && (
-    <FaceToFace call={call} preview={preview} peerName={peerName} following={following}
+    <FaceToFace call={call} preview={preview} peerName={peerName} following={following} sizable={teacher}
       onReturn={teacher ? () => call.leadView(false) : () => setLocalVideo(false)} />
   );
   // A board with its own focus toggle keeps the exit in the same place, clear of the paper.

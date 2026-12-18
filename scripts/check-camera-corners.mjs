@@ -98,7 +98,8 @@ export async function checkCameraCorners({ tutor, student }, { out, materials, m
   await expect(student.getByRole('button', { name: /Join .* on video/ })).toBeVisible();
   await checkVideoRow(student, out, 'video-invitation');
   await student.getByRole('button', { name: /Start video|Join .* on video/ }).click();
-  await Promise.all(pages.map(p => expect(button(p, 'Expand video')).toBeVisible()));
+  await expect(button(tutor, 'Expand video')).toBeVisible();
+  await expect(student.locator('[data-video-media] video')).toBeVisible();
   if (media) await Promise.all(pages.map(checkPlayback));
   await Promise.all(pages.map(p => checkCorner(p, 'right')));
   await button(tutor, 'Move your video to the left').press('Enter');
