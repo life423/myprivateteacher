@@ -58,6 +58,10 @@ export default function PicturesPanel({
   onShow,
   material = 'picture',
   searchQuery,
+  dockFilter, // the teaching dock's tab picks its part of the library
+  dockEmptyText,
+  cardFilter, // a part of the library, wherever it shows
+  cardFilterNote,
   embedded = false,
   recent = null, // teacher sidebar, ordered by use on this device
   openPictureRequest,
@@ -364,7 +368,7 @@ export default function PicturesPanel({
         {...{ library, libraryState, catalogReady, loadLibraryImage, onRetryLibrary, viewCard,
           pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll, withheldIds, onTakeBack, access,
           searchQuery, catalogQuery, setCatalogQuery, view, updateView,
-          activity, libraryNote, setLibraryNote }}
+          activity, libraryNote, setLibraryNote, dockFilter, emptyText: dockEmptyText, cardFilter, filterNote: cardFilterNote }}
       />}
       {notice && (
         <div

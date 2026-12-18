@@ -45,6 +45,8 @@ export function LibraryCatalog({
   pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll, withheldIds = new Set(), onTakeBack, access,
   searchQuery, catalogQuery, setCatalogQuery, view, updateView,
   activity, libraryNote, setLibraryNote,
+  dockFilter, emptyText, // in the teaching dock: which cards this tab shows, and what to say when none do
+  cardFilter, filterNote, // anywhere: a part of the library, with a line saying where the rest is
 }) {
   const { busy, busyRef, working } = activity;
   const catalogCollection = view.collection;
@@ -67,9 +69,14 @@ export function LibraryCatalog({
   const filtersTrigger = useRef(null);
   const filtersId = useId();
   const filtersOpen = view.filtersOpen === true;
-  const collections = useMemo(() => catalogCollections(library), [library]);
+  // The dock's Sounds and Pictures tabs each show their own part of the library.
+  const scoped = useMemo(() => {
+    const own = cardFilter ? library.filter(cardFilter) : library;
+    return dock && dockFilter ? own.filter(dockFilter) : own;
+  }, [library, dock, dockFilter, cardFilter]);
+  const collections = useMemo(() => catalogCollections(scoped), [scoped]);
   const activeCollection = collections.includes(catalogCollection) ? catalogCollection : '';
-  const filteredLibrary = useMemo(() => filterLibraryCards(library, { collection: activeCollection, query: catalogQuery }), [library, activeCollection, catalogQuery]);
+  const filteredLibrary = useMemo(() => filterLibraryCards(scoped, { collection: activeCollection, query: catalogQuery }), [scoped, activeCollection, catalogQuery]);
   const filtersActive = Boolean(catalogQuery.trim() || activeCollection);
   const toggleFilters = () => {
     updateView({ filtersOpen: !filtersOpen });
@@ -170,7 +177,7 @@ export function LibraryCatalog({
             <span className='truncate'>{activeCollection ? collectionLabel(activeCollection) : 'Filter & share'}</span>
             <ChevronDown className={`h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 ${filtersOpen ? 'rotate-180' : ''}`} aria-hidden='true' />
           </button>
-          {catalogReady && <p role='status' aria-label={`${filteredLibrary.length} of ${library.length} cards`} className='ml-auto shrink-0 text-xs text-slate-600 max-sm:sr-only'>{filtersActive ? `${filteredLibrary.length}/${library.length}` : library.length} cards</p>}
+          {catalogReady && <p role='status' aria-label={`${filteredLibrary.length} of ${scoped.length} cards`} className='ml-auto shrink-0 text-xs text-slate-600 max-sm:sr-only'>{filtersActive ? `${filteredLibrary.length}/${scoped.length}` : scoped.length} cards</p>}
           {filtersActive && <button type='button' onClick={clearFilters} aria-label='Clear filters' title='Clear filters' className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'><X className='h-4 w-4' aria-hidden='true' /></button>}
         </div>
         <div id={filtersId} aria-hidden={!filtersOpen} inert={filtersOpen ? undefined : ''} className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${filtersOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
@@ -213,6 +220,7 @@ export function LibraryCatalog({
           </div>
         </div>
       </div>}
+      {filterNote && scoped.length < library.length && <p data-library-filter-note className='text-xs text-slate-600'>{filterNote}</p>}
       {libraryNote && (
         <p role='status' className='text-xs font-semibold text-slate-600'>
           {libraryNote}
@@ -237,7 +245,7 @@ export function LibraryCatalog({
       <ul aria-label='Library cards' className={dock ? 'grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4'}>
         {filteredLibrary.map((item) => card(item, false))}
       </ul>
-      {catalogReady && !filteredLibrary.length && <p className='rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600'>{library.length ? 'No cards match. Try another sound or keyword, or clear the filters.' : 'No library cards are available yet.'}</p>}
+      {catalogReady && !filteredLibrary.length && <p className='rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600'>{scoped.length ? 'No cards match. Try another sound or keyword, or clear the filters.' : emptyText || 'No library cards are available yet.'}</p>}
     </section>
   );
 }

@@ -10,6 +10,10 @@ import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid,
 import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
+import SoundShelf from './materials/SoundShelf.jsx';
+import { isSoundCard } from './materials/soundShelf.js';
+import { chooseArrangement } from './layout/arrangement.js';
+const notSoundCard = (card) => !isSoundCard(card);
 import WorksheetView from './materials/WorksheetView.jsx';
 import { useSheetInk } from './materials/useSheetInk.js';
 import { documentPages } from './materials/worksheetPages.js';
@@ -628,6 +632,7 @@ export default function TutorRoom() {
       count={wb.pictures.length} onClear={wb.clearPictures} label={material === 'worksheet' ? 'Worksheet options' : 'Picture options'}
       disabled={!pictureProps.uploadsReady} />,
     content: () => <PicturesPanel {...pictureProps} embedded material={material} recent={recent}
+      dockFilter={material === 'picture' ? notSoundCard : undefined} dockEmptyText='Mouth cards are in Sounds. Upload your own pictures here.'
       browseOnly={Boolean(browsing) || gamesOpen || lessonOpen} onViewPicture={openPicture}
       onShow={() => layout.current?.show('materials')}
       onPlaced={({ id }) => { rememberMaterial(id); layout.current?.closeSheet(); }} />,
@@ -670,8 +675,12 @@ export default function TutorRoom() {
   // window over it: the board shrinks, the video stays visible, and parts can be pulled out
   // one after another. Smaller screens keep the window.
   const worksheetDocked = worksheets && !marksOpen && Boolean(dockable);
+  // Where the tutor has the Sounds tab (every layout but a phone's), mouth cards live there, not in the picture library.
+  const soundsTab = typeof window !== 'undefined' && chooseArrangement(window.innerWidth, window.innerHeight) !== 'floating';
   const libraryPanel = <PicturesPanel
         {...pictureProps}
+        cardFilter={soundsTab && browsing === 'picture' && !preparedMaterial ? notSoundCard : undefined}
+        cardFilterNote='Mouth cards are in the Sounds tab.'
         openPictureRequest={pictureOpenRequest}
         preparedPicture={preparedMaterial}
         onAddPreparedSource={addPreparedSource}
@@ -888,9 +897,12 @@ export default function TutorRoom() {
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
         content: <MaterialsWorkspace shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
           { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} onBrowseMarks={() => browse('marks')} marksDisabled={marksDisabled} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!gameOn ? () => stageApi.current?.showSoundBoxes() : null} /> },
-          { id: 'sounds', label: 'Sounds', dockOnly: true, placeholder: 'Search a sound, like sh',
-            content: (query) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery={query} onViewPicture={openPicture}
-              onPlaced={({ id }) => rememberMaterial(id)} /> },
+          { id: 'sounds', label: 'Sounds', dockOnly: true, placeholder: 'Find a sound, like sh',
+            content: (query) => <SoundShelf query={query}
+              renderCards={(match, empty) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery='' dockFilter={match} dockEmptyText={empty}
+                onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />}
+              renderSearch={(text) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery={text} dockFilter={isSoundCard}
+                onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />} /> },
           libraryTab('picture', 'Pictures'),
           { id: 'marks', label: 'Marks', dockOnly: true, search: false, heading: 'Teaching marks',
             content: () => <TeachingMarks disabled={marksDisabled} onAdd={addTeachingMark} /> },
