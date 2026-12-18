@@ -223,8 +223,19 @@ try {
   await student.locator('[data-worksheet-following]').waitFor();
   await student.waitForFunction(() => { const el = document.querySelector('[data-worksheet-scroll]'); return Math.abs(el.scrollTop / (el.scrollHeight - el.clientHeight) - 0.6) < 0.05; });
   // Full view: the worksheet replaces the whiteboard on both screens.
-  await tutorView.getByRole('button', { name: /Full view/ }).click();
+  const toggle = tutorView.locator('[data-full-view-toggle]');
+  assert.equal(await toggle.innerText(), 'Full view');
+  await toggle.click();
   await student.locator('[data-sheet-area=full]').waitFor();
+  // The same button, in the same place, now leads back out.
+  assert.equal(await toggle.innerText(), 'Exit full view');
+  for (const size of [{ width: 1076, height: 1180 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
+    await tutor.setViewportSize(size);
+    await tutor.waitForTimeout(300);
+    const at = await toggle.boundingBox();
+    assert(at && at.y >= 0 && at.y + at.height <= size.height && at.x + at.width <= size.width, `Exit full view is on screen without scrolling at ${size.width}x${size.height}`);
+    await tutor.screenshot({ path: join(out, `full-tutor-${size.width}x${size.height}.png`) });
+  }
   const cover = await student.locator('[data-sheet-pane]').boundingBox();
   const under = await student.locator('[data-sheet-board]').boundingBox();
   assert(cover.width >= under.width - 2 && cover.height >= under.height - 2, 'full view covers the whole board area');
@@ -237,14 +248,14 @@ try {
   // iPad and phone students: the same shared worksheet, laid out for the screen.
   for (const [name, size] of [['ipad', { width: 820, height: 1180 }], ['phone', { width: 393, height: 852 }]]) {
     await student.setViewportSize(size);
-    await tutorView.getByRole('button', { name: /Side by side/ }).click();
+    if ((await toggle.innerText()) === 'Exit full view') await toggle.click();
     await student.locator('[data-sheet-area=side] [data-worksheet-view=student]').waitFor();
     await student.waitForTimeout(400);
     const board = await student.locator('main').first().boundingBox();
     const sheetBox = await student.locator('[data-worksheet-view=student]').boundingBox();
     assert(sheetBox.y >= board.y + board.height - 4, `${name}: the worksheet stacks under the board`);
     await student.screenshot({ path: join(out, `${name}-side-student.png`) });
-    await tutorView.getByRole('button', { name: /Full view/ }).click();
+    await toggle.click();
     await student.locator('[data-worksheet-view=student]').waitFor();
     await student.waitForTimeout(400);
     await student.screenshot({ path: join(out, `${name}-full-student.png`) });

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Columns, Crosshair, Hand, Maximize2, Wand2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crosshair, Hand, Maximize2, Minimize2, Wand2, X } from 'lucide-react';
 
 // The worksheet page both people read together. The tutor leads: where the page is scrolled to
 // travels as a fraction of the page (screens differ in size, pixels would not line up), and the
@@ -83,11 +83,13 @@ export default function WorksheetView({ tutor = false, sheet, src, title, pages 
           <Wand2 className='h-4 w-4' aria-hidden='true' /><span className='hidden lg:inline'>Magic select</span>
         </button>}
         <span className='mx-0.5 h-6 w-px shrink-0 bg-slate-200' aria-hidden='true' />
-        <button type='button' aria-pressed={sheet.mode === 'side'} title='Worksheet beside the board' className={sheet.mode === 'side' ? pressed : plain} onClick={() => onChange?.({ mode: 'side' })}>
-          <Columns className='h-4 w-4' aria-hidden='true' /><span className='hidden lg:inline'>Side by side</span>
-        </button>
-        <button type='button' aria-pressed={sheet.mode === 'full'} title='Worksheet instead of the board, on both screens' className={sheet.mode === 'full' ? pressed : plain} onClick={() => onChange?.({ mode: 'full' })}>
-          <Maximize2 className='h-4 w-4' aria-hidden='true' /><span className='hidden lg:inline'>Full view</span>
+        {/* One toggle, always labelled: Full view takes the board away on both screens, and
+            the same button, in the same place, brings it back. */}
+        <button type='button' data-full-view-toggle aria-pressed={sheet.mode === 'full'}
+          title={sheet.mode === 'full' ? 'Bring the whiteboard back, with the worksheet beside it' : 'Worksheet instead of the board, on both screens'}
+          className={sheet.mode === 'full' ? pressed : plain} onClick={() => onChange?.({ mode: sheet.mode === 'full' ? 'side' : 'full' })}>
+          {sheet.mode === 'full' ? <Minimize2 className='h-4 w-4' aria-hidden='true' /> : <Maximize2 className='h-4 w-4' aria-hidden='true' />}
+          <span>{sheet.mode === 'full' ? 'Exit full view' : 'Full view'}</span>
         </button>
         <button type='button' aria-label='Stop sharing the worksheet' title='Stop sharing (back to only you)' className={plain} onClick={onClose}><X className='h-5 w-5' aria-hidden='true' /></button>
       </> : following
