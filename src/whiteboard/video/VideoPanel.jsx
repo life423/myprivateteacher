@@ -322,16 +322,19 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
   const compactFloating = floating && !open;
   const launcher = !floating && !on;
   const startLabel = call.status === 'starting' ? 'Starting…' : call.peerOnVideo ? 'Join video' : 'Start video';
+  // A narrow sidebar shows the short word, then just the camera icon (videoPanel.css).
+  const shortLabel = call.status === 'starting' ? 'Starting…' : call.peerOnVideo ? 'Join' : 'Start';
   const startButton = !on && (
     <button
       type='button'
       onClick={start}
       disabled={call.status === 'starting'}
-      aria-label={call.peerOnVideo ? `Join ${peerName} on video` : undefined}
+      aria-label={call.peerOnVideo ? `Join ${peerName} on video` : launcher ? startLabel : undefined}
+      title={launcher ? startLabel : undefined}
       className='inline-flex min-h-11 min-w-0 max-w-full items-center justify-center gap-2 rounded-full bg-emerald-700 px-3 text-sm font-bold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 disabled:opacity-50'
     >
-      {!launcher && <Video className='h-4 w-4 shrink-0' aria-hidden='true' />}
-      <span className='min-w-0 whitespace-normal text-center leading-snug'>{startLabel}</span>
+      <Video className='h-4 w-4 shrink-0' aria-hidden='true' />
+      <span data-short={shortLabel} className='min-w-0 whitespace-normal text-center leading-snug'>{startLabel}</span>
     </button>
   );
   const size = floating || detached ? 'p-2 shadow-xl ring-1 ring-slate-200' : 'p-3 shadow';
