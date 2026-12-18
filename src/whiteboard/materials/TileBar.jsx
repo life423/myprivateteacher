@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import '@fontsource-variable/lexend';
 import { Maximize2 } from 'lucide-react';
 import { matchingLetters } from './materialsView.js';
-import { BOX_COUNTS, MAX_TILES } from '../../../shared/tiles.js';
+import { BOX_COUNTS, MAX_TILES, tileKind } from '../../../shared/tiles.js';
+import { TILE_COLORS } from '../../../shared/tileColors.js';
 import TeachingMarks from './TeachingMarks.jsx';
 import { TEACHING_MARKS } from '../../../shared/teachingMarks.js';
 
@@ -50,7 +52,7 @@ export default function TileBar({ count, selected, onAdd, onEdit, onCancelEdit, 
   if (!canAdd) return <section aria-label='Letter tiles' className='flex flex-col gap-3'>
     {boxes > 0 && onShowSoundBoxes && <button type='button' onClick={onShowSoundBoxes} className='min-h-11 rounded-lg border border-violet-200 px-2 text-xs font-semibold text-violet-700 hover:bg-violet-50'>Show sound boxes in view</button>}
     <p className='text-xs leading-relaxed text-slate-600'>{toolsOn ? 'Move your tutor’s tiles on the board.' : 'Your tutor controls when you can move the letter tiles.'}</p>
-    <ul aria-label='Available letter tiles' className='flex flex-wrap gap-2'>{tiles.filter((tile) => tile.text.toLowerCase().includes(query.trim().toLowerCase())).map((tile) => <li key={tile.id} className='rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-lg font-bold text-slate-800'>{tile.text}</li>)}</ul>
+    <ul aria-label='Available letter tiles' className='flex flex-wrap gap-2'>{tiles.filter((tile) => tile.text.toLowerCase().includes(query.trim().toLowerCase())).map((tile) => <li key={tile.id} style={{ background: (TILE_COLORS[tile.kind] || TILE_COLORS.consonant).fill, borderColor: (TILE_COLORS[tile.kind] || TILE_COLORS.consonant).edge }} className='min-w-11 rounded-[10px] border border-b-[3px] px-3 py-1.5 text-center font-head text-lg font-semibold text-slate-900'>{tile.text}</li>)}</ul>
     {!tiles.length && <p className='text-sm text-slate-500'>Your tutor hasn’t added letter tiles yet.</p>}
   </section>;
   return (
@@ -127,7 +129,7 @@ export default function TileBar({ count, selected, onAdd, onEdit, onCancelEdit, 
           <span>{count}/{MAX_TILES}</span>
         </div>
         <div aria-label='Letter choices' className='grid grid-cols-[repeat(auto-fit,minmax(44px,1fr))] gap-1.5'>
-          {choices.map((letter) => <button key={letter} type='button' disabled={count >= MAX_TILES} aria-label={`Add ${letter} tile`} onClick={() => onAdd(letter)} className='min-h-11 rounded-lg border border-slate-200 bg-slate-50 px-1 font-mono text-lg font-bold text-slate-800 hover:border-violet-400 hover:bg-violet-50 disabled:opacity-40'>{letter}</button>)}
+          {choices.map((letter) => <button key={letter} type='button' disabled={count >= MAX_TILES} aria-label={`Add ${letter} tile`} onClick={() => onAdd(letter)} style={{ background: TILE_COLORS[tileKind(letter)].fill, borderColor: TILE_COLORS[tileKind(letter)].edge }} className='min-h-11 rounded-[10px] border border-b-[3px] px-1 font-head text-lg font-semibold text-slate-900 transition-transform hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-40 motion-reduce:transition-none'>{letter}</button>)}
         </div>
         {!choices.length && <p className='text-xs text-slate-500'>No letter choices match. You can still type tiles above.</p>}
       </div>

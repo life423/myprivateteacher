@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react';
 import { Check, MoveHorizontal, Volume2, X } from 'lucide-react';
 import { useLadderSpace } from './useLadderSpace.js';
 import './ladder.css';
+import '@fontsource-variable/lexend';
 import { tileKind } from '../../shared/tiles.js';
 import { useTileDrag } from '../useTileDrag.js';
 
@@ -114,7 +115,7 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio, pl
                   aria-label={label}
                   className={`rounded-2xl border-4 transition-colors motion-reduce:transition-none ${mark ? BOX[mark] : selected ? 'border-violet-400 bg-violet-50 hover:bg-violet-100' : 'border-slate-300 bg-white'} ${!tile && !mark ? 'border-dashed' : ''} disabled:cursor-default disabled:opacity-100`}
                 >
-                  {tile && <span {...drag({ box, tile })} className={`ladder-letter rounded-xl border-2 font-bold shadow-sm ${TILE[tileKind(tile)]}`}>{tile}</span>}
+                  {tile && <span {...drag({ box, tile })} className={`ladder-letter rounded-xl border-2 border-b-[5px] font-head font-semibold ${TILE[tileKind(tile)]}`}>{tile}</span>}
                   {Icon && <Icon aria-hidden="true" className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-slate-900 p-0.5 text-white" />}
                 </button>
               );
@@ -135,7 +136,7 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio, pl
                   disabled={solved}
                   {...drag({ tile })}
                   onClick={() => onSelect(picked ? null : tile)}
-                  className={`flex items-center justify-center rounded-xl border-2 font-bold shadow-sm transition motion-reduce:transition-none disabled:opacity-40 ${TILE[tileKind(tile)]} ${picked ? 'scale-110 ring-4 ring-violet-400' : 'hover:-translate-y-0.5'}`}
+                  className={`flex items-center justify-center rounded-xl border-2 border-b-[5px] font-head font-semibold transition motion-reduce:transition-none disabled:opacity-40 ${TILE[tileKind(tile)]} ${picked ? 'scale-110 ring-4 ring-violet-400' : 'hover:-translate-y-0.5'}`}
                 >
                   {tile}
                 </button>
