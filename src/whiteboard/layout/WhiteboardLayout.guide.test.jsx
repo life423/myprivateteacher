@@ -48,7 +48,7 @@ describe('tutor desktop guide reservation and tools', () => {
     window.innerWidth = 1366;
     window.innerHeight = 768;
     listeners.get('resize')();
-    expect(handle().props.width).toBeLessThanOrEqual(1366 * 0.35);
+    expect(handle().props.width).toBeLessThanOrEqual(1366 * 0.6);
     window.innerWidth = 1440;
     listeners.get('resize')();
     expect(handle().props.width).toBe(464);

@@ -30,7 +30,7 @@ describe('private tutor guide overlay', () => {
     expect(opened.props.className).toContain('translate-x-0'); expect(opened.props['aria-hidden']).toBeUndefined(); expect(opened.props.inert).toBeUndefined();
     expect(elements(closed, item => item === child)).toHaveLength(1); expect(elements(opened, item => item === child)).toHaveLength(1);
     // No scrim, body lock, board callback, or second mounted child belongs here.
-    expect(opened.props.onPointerDown).toBeUndefined(); expect(opened.props.style).toEqual({ '--tutor-guide-width': 'clamp(520px,40vw,560px)', top: 8 }); expect(closeButton(opened).props.className).toContain('h-11');
+    expect(opened.props.onPointerDown).toBeUndefined(); expect(opened.props.style).toEqual({ '--tutor-guide-width': 'var(--teacher-sidebar-width, clamp(520px,40vw,560px))', top: 8 }); expect(closeButton(opened).props.className).toContain('h-11');
   });
   it('closes with Escape and returns focus without trapping focus away from the board', () => {
     const listeners = new Map(), onClose = vi.fn(), focus = vi.fn(), target = { isConnected: true, focus };
