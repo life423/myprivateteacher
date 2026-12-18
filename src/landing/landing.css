@@ -290,7 +290,7 @@
 /* The big button: a violet letter tile, as wide as the word above it, with a tile's deep bottom
    edge. It presses down like a tile. On hover it lifts with a deeper shadow while a copy of it
    grows out and fades behind (a pulse, after Jonas Schmedtmann's Natours buttons). */
-.close-go {
+.tile-go {
   position: relative; isolation: isolate;
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   width: 100%; max-width: 380px; min-height: 76px; padding: 0 28px;
@@ -299,23 +299,38 @@
   box-shadow: 0 18px 30px -16px rgba(76, 29, 149, 0.8);
   touch-action: manipulation;
 }
-.close-go::after {
+.tile-go::after {
   content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #7c3aed;
 }
-.close-go:hover, .close-go:hover::after { background: #6d28d9; }
-.close-go:active { border-bottom-width: 3px; box-shadow: 0 8px 16px -10px rgba(76, 29, 149, 0.8); }
+.tile-go:hover, .tile-go:hover::after { background: #6d28d9; }
+.tile-go:active { border-bottom-width: 3px; box-shadow: 0 8px 16px -10px rgba(76, 29, 149, 0.8); }
 @media (prefers-reduced-motion: no-preference) {
-  .close-go { transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s, border-bottom-width 0.08s; }
-  .close-go::after { transition: transform 0.45s ease-out, opacity 0.45s ease-out; }
-  .close-go:hover { transform: translateY(-3px); box-shadow: 0 28px 40px -16px rgba(76, 29, 149, 0.9); }
-  .close-go:hover::after { transform: scaleX(1.16) scaleY(1.5); opacity: 0; }
-  .close-go:active { transform: translateY(4px); }
-  .close-go .close-arrow { transition: transform 0.2s ease; }
-  .close-go:hover .close-arrow { transform: translateX(3px); }
+  .tile-go { transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s, border-bottom-width 0.08s; }
+  .tile-go::after { transition: transform 0.45s ease-out, opacity 0.45s ease-out; }
+  .tile-go:hover { transform: translateY(-3px); box-shadow: 0 28px 40px -16px rgba(76, 29, 149, 0.9); }
+  .tile-go:hover::after { transform: scaleX(1.16) scaleY(1.5); opacity: 0; }
+  .tile-go:active { transform: translateY(4px); }
+  .tile-go .tile-arrow { transition: transform 0.2s ease; }
+  .tile-go:hover .tile-arrow { transform: translateX(3px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .close-word:not(.is-landed) .close-tile { opacity: 0; animation: none; }
   .close-word.is-landed .close-tile { animation: wb-drop 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
   .close-word.is-landed .wb-box:nth-child(2) .close-tile { animation-delay: 160ms; }
   .close-word.is-landed .wb-box:nth-child(3) .close-tile { animation-delay: 320ms; }
+}
+/* The hero's pair: the same violet tile, a size smaller, beside a quiet white tile. */
+.tile-go.tile-go-md { width: auto; max-width: none; min-height: 60px; padding: 0 30px; border-radius: 18px; border-bottom-width: 6px; font-size: 19px; }
+.tile-quiet {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 60px; padding: 0 26px; border: 1.5px solid #cbd5e1; border-bottom: 6px solid #cbd5e1; border-radius: 18px;
+  background: #fff; color: #0f172a; font: 600 17px/1 'Lexend Variable', ui-sans-serif, system-ui, sans-serif;
+  touch-action: manipulation;
+}
+.tile-quiet:hover { border-color: #94a3b8; }
+.tile-quiet:active { border-bottom-width: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .tile-quiet { transition: transform 0.2s ease, border-color 0.2s, border-bottom-width 0.08s; }
+  .tile-quiet:hover { transform: translateY(-2px); }
+  .tile-quiet:active { transform: translateY(3px); }
 }
