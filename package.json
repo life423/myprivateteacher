@@ -24,6 +24,7 @@
   "dependencies": {
     "@azure/identity": "^4.13.3",
     "@azure/storage-blob": "^12.34.0",
+    "@fontsource-variable/lexend": "^5.3.1",
     "compression": "^1.8.2",
     "express": "^5.2.1",
     "google-auth-library": "^11.1.0",

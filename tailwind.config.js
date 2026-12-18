@@ -3,6 +3,30 @@ export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
+      // The public site's design tokens (home page, header, footer). Each color has one job:
+      // action is only for the main thing to do next; mark highlights what matters in the
+      // content; good means free or included; tint and deep are section backgrounds.
+      colors: {
+        action: { DEFAULT: '#7c3aed', hover: '#6d28d9' },
+        ink: '#0f172a',
+        tint: '#f5f3ff',
+        deep: { DEFAULT: '#1e1240', text: '#d9d2f3', muted: '#b9aee6' },
+        mark: { DEFAULT: '#fde68a', ink: '#78350f' },
+        good: { DEFAULT: '#0f766e', soft: '#ccfbf1', light: '#a7f3d0' },
+      },
+      fontFamily: {
+        head: ['"Lexend Variable"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+      },
+      // One type scale: fluid at the top so headings grow with the screen, not per device.
+      fontSize: {
+        display: ['clamp(2.25rem, 2.4vw + 1.375rem, 3.5rem)', { lineHeight: '1.05', letterSpacing: '-0.02em' }],
+        title: ['clamp(1.75rem, 2vw + 1.125rem, 2.5rem)', { lineHeight: '1.1', letterSpacing: '-0.02em' }],
+        card: ['clamp(1.375rem, 1vw + 1rem, 1.625rem)', { lineHeight: '1.2', letterSpacing: '-0.01em' }],
+      },
+      // Every section shares one top and bottom padding.
+      spacing: {
+        section: 'clamp(4rem, 5vw + 2.5rem, 7rem)',
+      },
       keyframes: {
         pop: {
           '0%': { transform: 'scale(0.6)', opacity: '0' },
