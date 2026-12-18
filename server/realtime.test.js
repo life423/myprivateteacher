@@ -1231,6 +1231,25 @@ describe('upload allowances', () => {
   });
 });
 
+describe('deleting an upload', () => {
+  it('removes the picture, its pieces and the shared view, for the tutor only', async () => {
+    const { tutor, code, key } = await openRoom();
+    const { student } = await joinRoom(code);
+    const pic = 'c'.repeat(32);
+    realtime.pictures.add({ code, key, id: pic, w: 850, h: 1100, type: 'image/jpeg', bytes: Buffer.alloc(10), material: 'worksheet', title: 'P (Page 1)' });
+    await student.take('pic:add');
+    tutor.send({ t: 'sheet', sheet: { pic, mode: 'full' } });
+    await student.take('sheet');
+    student.send({ t: 'pic:remove', id: pic });
+    await nothing(student, 'pic:remove');
+    expect(realtime.rooms.get(code).pictures.has(pic)).toBe(true);
+    tutor.send({ t: 'pic:remove', id: pic });
+    expect((await student.take('pic:remove')).id).toBe(pic);
+    expect((await student.take('sheet')).sheet).toBeNull();
+    expect(realtime.rooms.get(code).pictures.has(pic)).toBe(false);
+  });
+});
+
 describe('a shared worksheet', () => {
   it('lets only the tutor share a page, cleans what it says, and gives it to a student who joins late', async () => {
     const { tutor, code, key } = await openRoom();

@@ -144,9 +144,16 @@ export default function TutorRoom() {
   const [incomingFile, setIncomingFile] = useState(null);
   const [dropping, setDropping] = useState(false);
   const isPdf = file => file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
-  const takeFile = (file) => {
+  // A worksheet dropped on the lesson, or chosen with the header's Worksheet button, goes
+  // straight to Side by side for both of you as soon as page 1 is in. Uploading from inside
+  // the library keeps it private (Only me) until the tutor shares it.
+  const [backgroundImport, setBackgroundImport] = useState(null);
+  const worksheetInput = useRef(null);
+  const takeFile = (file, share = true, asWorksheet = false) => {
     if (!file || !(isPdf(file) || file.type.startsWith('image/'))) return false;
-    const material = isPdf(file) || browsing === 'worksheet' ? 'worksheet' : 'picture';
+    const material = asWorksheet || isPdf(file) || browsing === 'worksheet' ? 'worksheet' : 'picture';
+    // Shared straight away: a hidden library uploads it, and the lesson shows page 1.
+    if (share && material === 'worksheet') { setBackgroundImport({ file, n: Date.now() }); return true; }
     if (browsing !== material) browse(material);
     setIncomingFile({ file, n: Date.now() });
     return true;
@@ -549,9 +556,31 @@ export default function TutorRoom() {
     return id;
   };
   const popupVideo = call.remoteStream && <PopupVideo stream={call.remoteStream} peer="student" onExpand={() => layout.current?.expandVideo()} />;
+  // Deleting an upload waits a few seconds behind Undo, then the server removes it and
+  // everything made from it. Until then it is only hidden here.
+  const [removing, setRemoving] = useState(null); // { ids, title, timer }
+  const removingRef = useRef(null);
+  removingRef.current = removing;
+  const finishRemoving = (pending = removingRef.current) => {
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    for (const id of pending.ids) wb.removePicture(id);
+    setRemoving(current => current === pending ? null : current);
+  };
+  const removeUpload = (picture) => {
+    finishRemoving();
+    if (sheetRef.current?.pic === picture.id) pushSheet(null);
+    if (pictureOpenRequest?.id === picture.id || paneOpenPic === picture.id) setPictureOpenRequest(null);
+    const pending = { ids: [picture.id], title: picture.title || 'Picture' };
+    pending.timer = setTimeout(() => finishRemoving(pending), 6000);
+    setRemoving(pending);
+  };
+  useEffect(() => () => finishRemoving(), []);
+  const shownPictures = removing ? wb.pictures.filter(p => !removing.ids.includes(p.id)) : wb.pictures;
   const pictureProps = {
     popupVideo,
-    pictures: wb.pictures,
+    pictures: shownPictures,
+    onRemove: removeUpload,
     srcFor: (id) => pictureUrl(room.code, id),
     canAdd: true,
     uploadsReady: status === 'open' && Boolean(confirmedRoom),
@@ -622,6 +651,16 @@ export default function TutorRoom() {
     </button>
   );
 
+  const worksheetShortcut = (compact = false) => <>
+    <button type='button' data-share-worksheet title='Open a PDF or picture and read it together' onClick={() => worksheetInput.current?.click()}
+      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-sm font-bold text-violet-800 hover:border-violet-400 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${compact ? 'gap-1.5 px-2' : 'gap-2 px-3'}`}>
+      <FileText className='h-5 w-5' aria-hidden='true' />
+      <span className={compact ? lessonRunner.lesson ? 'hidden xl:inline' : 'hidden md:inline' : ''}>Worksheet</span>
+    </button>
+    <input ref={worksheetInput} type='file' aria-label='Choose a worksheet to share' accept='application/pdf,.pdf,image/*' className='hidden'
+      onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) takeFile(file, true, true); }} />
+  </>;
+
   const guideShortcut = () => lessonRunner.lesson && <button ref={guideTrigger} type='button' aria-label='Tutor guide' aria-expanded={lessonOpen} aria-controls='tutor-guide' onClick={() => setLessonOpen(open => !open)} className='inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-2 text-sm font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'><BookOpen className='hidden h-4 w-4 xl:block' aria-hidden='true' /><span className='xl:hidden'>Guide</span><span className='hidden xl:inline'>Tutor guide</span></button>;
 
   // On wide screens a worksheet opens beside the board, for the tutor only, instead of in a
@@ -670,10 +709,10 @@ export default function TutorRoom() {
     if (wait <= 0) flush(); else state.timer = setTimeout(flush, wait);
   };
   const changeSheet = (partial) => { if (sheetRef.current) pushSheet({ ...sheetRef.current, ...partial }); };
-  const shareSheet = (pic, mode) => {
+  const shareSheet = (pic, mode, { keepLibrary = false } = {}) => {
     const was = sheetRef.current;
     pushSheet({ pic, mode, share: was?.share ?? 0.4, y: was?.pic === pic ? was.y : 0, free: was?.free ?? false, n: (was?.n || 0) + 1 });
-    closePictureLibrary();
+    if (!keepLibrary) closePictureLibrary();
   };
   const sharePic = worksheets && paneOpenPic && wb.pictures.find(p => p.id === paneOpenPic)?.material === 'worksheet' ? paneOpenPic : null;
   const shareBar = sharePic && <div data-worksheet-share className='mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-2'>
@@ -713,7 +752,7 @@ export default function TutorRoom() {
       guideOpen={lessonOpen}
       sidebarTakeover={worksheetPane || null}
       worksheet={sharedWorksheet}
-      persistentControls={<>{pictureLibraryShortcut()}{guideShortcut()}</>}
+      persistentControls={<>{worksheetShortcut()}{pictureLibraryShortcut()}{guideShortcut()}</>}
       header={
         <div data-tutor-header>
         <TopBar
@@ -743,6 +782,7 @@ export default function TutorRoom() {
             {room.code && <span className={lessonRunner.lesson ? 'max-[359px]:hidden' : ''}><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span>}
           </div>
           <span className={lessonRunner.lesson ? 'max-md:sr-only' : 'contents'}>{pill}</span>
+          {worksheetShortcut(true)}
           {(!activePanel || gamesOpen || lessonOpen) && pictureLibraryShortcut(true)}
           {guideShortcut()}
         </TopBar>
@@ -871,6 +911,20 @@ export default function TutorRoom() {
       </> : <>{shareBar}{libraryPanel}</>}
     </MaterialDialog>
     {gameUndo && !gameOn && undoToast}
+    {/* No size: only its progress bar (fixed) and, for a long PDF, its page picker show. */}
+    {backgroundImport && <div data-background-import className='h-0 w-0 overflow-hidden'>
+      <PicturesPanel {...pictureProps} material='worksheet' embedded layout='drawer' incomingFile={backgroundImport}
+        onWorksheetReady={id => shareSheet(id, sheetRef.current?.mode || 'side', { keepLibrary: true })}
+        onImportDone={() => setBackgroundImport(null)} />
+    </div>}
+    {removing && <div role='status' data-remove-undo className='fixed inset-x-0 bottom-4 z-[60] flex justify-center px-3 pointer-events-none'>
+      <div className='pointer-events-auto flex max-w-full items-center gap-1 rounded-2xl bg-slate-900 py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-xl'>
+        <span className='min-w-0 truncate'>Deleted {removing.title}</span>
+        <button type='button' onClick={() => { clearTimeout(removing.timer); setRemoving(null); }} className='inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-bold text-violet-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300'>
+          <Undo2 className='h-4 w-4' aria-hidden='true' />Undo
+        </button>
+      </div>
+    </div>}
     {dropping && <div data-drop-hint aria-hidden='true' className='pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-4 border-dashed border-violet-500 bg-violet-50/80'>
       <p className='rounded-2xl bg-white px-6 py-4 text-lg font-extrabold text-violet-800 shadow-lg'>Drop a PDF or picture to open it</p>
     </div>}

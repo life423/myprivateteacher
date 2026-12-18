@@ -116,6 +116,32 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
       delete offer.piece;
       broadcast(ws.room, { t: 'offer', offer });
     },
+    // Tutor only: delete an uploaded picture or worksheet page from the lesson. Everything made
+    // from it goes too: its pieces on every board page, parts offered from it, and the shared view.
+    'pic:remove'(ws, msg) {
+      const room = ws.room;
+      if (!isTutor(ws) || room.restoring || !allow(ws, 'withhold', 10)) return;
+      const picture = room.pictures.get(msg.id);
+      if (!picture || picture.library) return;
+      for (const page of room.pages.values()) {
+        for (const [offerId, offer] of page.offers) {
+          if (offer.pic !== msg.id) continue;
+          page.offers.delete(offerId);
+          if (page === room.board) broadcast(room, { t: 'offer:remove', id: offerId });
+        }
+        for (const piece of [...page.pieces.values()]) if (piece.pic === msg.id) removePiece(room, page, piece.id);
+        page.pictureIds.delete(msg.id);
+      }
+      releasePicture(picture);
+      room.pictures.delete(msg.id);
+      room.withheld.delete(msg.id);
+      room.ink?.delete(msg.id);
+      broadcast(room, { t: 'pic:remove', id: msg.id });
+      if (room.sheet?.pic === msg.id) {
+        room.sheet = null;
+        broadcast(room, { t: 'sheet', sheet: null });
+      }
+    },
     // Tutor only: take pictures back from the student, or give them back. A picture that is
     // taken back leaves the student's Pictures and Worksheets, and every part of it the tutor
     // offered goes too. Pieces already on the board stay: they are board content, and the
