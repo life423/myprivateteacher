@@ -128,7 +128,7 @@ export default function GamesSpotlight() {
                 </Link>
               </div>
               <p className='mt-3 text-[13px] text-slate-600'>
-                {game.solo ? 'Free to play. No sign-up needed.' : 'Included in the tutor plan. Solo play is coming soon.'}
+                {game.solo ? 'Free to play. No sign-up needed.' : 'Free for tutors in live lessons. Solo play is coming soon.'}
               </p>
             </div>
           </div>

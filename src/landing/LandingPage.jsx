@@ -11,9 +11,9 @@ import SiteFooter from './SiteFooter.jsx';
 import GamesSpotlight from './GamesSpotlight.jsx';
 import { buttonClass, sectionLabel } from './ui.js';
 
-// The public home page: what My Private Teacher is, for the tutors who subscribe to it, with a
+// The public home page: what My Private Teacher is, for the tutors who teach with it, with a
 // quick way in for students who already have a lesson code.
-const START = '/trial'; // a tutor starts the free trial: sign in, then Stripe Checkout
+const START = '/whiteboard/teach'; // free during early access: sign in with Google, then teach
 
 // A tick list. Teal checks mean "included", so they never compete with the main button.
 function Ticks({ items, className = '' }) {
@@ -49,7 +49,7 @@ export default function LandingPage() {
       <SiteHeader current='home' onJoin={openJoin} />
 
       <main>
-        {/* Hero: one main action (the trial), one neutral one (the demo), and the live preview. */}
+        {/* Hero: one main action (start teaching), one neutral one (the demo), and the live preview. */}
         <section className='bg-gradient-to-b from-white from-60% to-tint pb-section pt-10 sm:pt-14 lg:pt-20'>
           <div className='mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16'>
             <div className='min-w-0 max-sm:text-left sm:max-lg:mx-auto sm:max-lg:max-w-2xl sm:max-lg:text-center'>
@@ -67,13 +67,13 @@ export default function LandingPage() {
               />
               <div className='mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:max-lg:justify-center'>
                 <Link to={START} className={buttonClass('primary')}>
-                  Start free trial <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
+                  Start teaching free <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
                 </Link>
                 <button ref={demoTriggerRef} type='button' onClick={() => setDemoOpen(true)} className={buttonClass('neutral')}>
                   <PlayCircle className='h-5 w-5 shrink-0' aria-hidden='true' /> Watch the 30-second demo
                 </button>
               </div>
-              <p className='mt-3 text-[13px] leading-5 text-slate-600'>14 days free · No credit card required</p>
+              <p className='mt-3 text-[13px] leading-5 text-slate-600'>Free for tutors and students during early access · Sign in with Google</p>
             </div>
             <div className='min-w-0 sm:max-lg:mx-auto sm:max-lg:w-full sm:max-lg:max-w-2xl'>
               <LessonPreview />
@@ -86,34 +86,26 @@ export default function LandingPage() {
 
           <GamesSpotlight />
 
-          {/* Pricing: a deep band so the plan reads as its own chapter, with the plan as a white card. */}
-          <section id='pricing' aria-labelledby='pricing-title' data-landing-chapter className='scroll-mt-20 bg-deep py-section text-deep-text'>
+          {/* Closing band: what it costs (nothing, for now) and the one thing to do next. */}
+          <section id='free' aria-labelledby='free-title' data-landing-chapter className='scroll-mt-20 bg-deep py-section text-deep-text'>
             <div className='mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16'>
               <div className='min-w-0'>
-                <p className='text-sm font-semibold text-deep-muted'>Simple pricing</p>
-                <h2 id='pricing-title' className='mt-3 font-head text-title font-bold text-white'>One plan for every lesson</h2>
-                <p className='mt-4 max-w-md text-lg leading-relaxed'>All your teaching tools, with room for your own materials.</p>
-                <p className='mt-6 flex items-center gap-2 text-sm font-semibold text-good-light'>
-                  <Check className='h-4 w-4 shrink-0' strokeWidth={3} aria-hidden='true' /> Your students always join free
+                <p className='text-sm font-semibold text-deep-muted'>Early access</p>
+                <h2 id='free-title' className='mt-3 font-head text-title font-bold text-white'>Free while we build it with tutors</h2>
+                <p className='mt-4 max-w-md text-lg leading-relaxed'>
+                  My Private Teacher is free for tutors and students during early access. Sign in with Google and teach your first lesson today.
                 </p>
               </div>
               <div className='min-w-0 rounded-[28px] bg-white p-6 text-ink shadow-[0_30px_60px_-20px_rgba(0,0,0,0.5)] sm:p-8 lg:p-10'>
-                <div className='flex flex-wrap items-center gap-3'>
-                  <h3 className='font-head text-xl font-semibold'>Tutor plan</h3>
-                  <span className='rounded-full bg-mark px-3 py-1 text-[13px] font-semibold text-mark-ink'>14-day free trial</span>
-                </div>
-                <p className='mt-4 flex items-baseline gap-2'>
-                  <span className='font-head text-[clamp(3rem,4vw+1.5rem,4rem)] font-bold leading-none tracking-tight'>$19</span>
-                  <span className='text-base text-slate-600'>/ month</span>
-                </p>
+                <h3 className='font-head text-xl font-semibold'>Everything is included</h3>
                 <Ticks
                   className='mt-6 text-base text-slate-700'
-                  items={['Unlimited lessons', 'All whiteboard tools', 'Every reading game, including Word Ladder', 'Use your own materials', 'Students join with a code, no accounts']}
+                  items={['Unlimited lessons', 'All whiteboard tools', 'Every reading game', 'Use your own worksheets and pictures', 'Students join with a code, no accounts']}
                 />
                 <Link to={START} className={`${buttonClass('primary')} mt-8 w-full`}>
-                  Start your 14-day free trial <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
+                  Start teaching free <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
                 </Link>
-                <p className='mt-3 text-center text-[13px] text-slate-600'>No credit card required</p>
+                <p className='mt-3 text-center text-[13px] text-slate-600'>Tutors sign in with Google. Students join free with a lesson code.</p>
               </div>
             </div>
           </section>

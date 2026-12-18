@@ -13,7 +13,6 @@ const LINKS = [
   { href: '#features', label: 'Features' },
   { href: '#how-it-works', label: 'How it works' },
   { to: '/games', label: 'Games', id: 'games' },
-  { href: '#pricing', label: 'Pricing' },
 ];
 
 const modified = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
@@ -116,8 +115,8 @@ export default function SiteHeader({ current = 'home', onJoin }) {
               Start teaching <ArrowRight className='h-4 w-4' aria-hidden='true' />
             </Link>
           ) : (
-            <Link to='/trial' className={buttonClass('primary', 'sm')}>
-              Start free trial
+            <Link to='/whiteboard/teach' className={buttonClass('primary', 'sm')}>
+              Start teaching free
             </Link>
           )}
         </div>
@@ -173,8 +172,8 @@ export default function SiteHeader({ current = 'home', onJoin }) {
                   Start teaching <ArrowRight className='h-4 w-4' aria-hidden='true' />
                 </Link>
               ) : (
-                <Link to='/trial' className={buttonClass('primary')}>
-                  Start free trial <ArrowRight className='h-4 w-4' aria-hidden='true' />
+                <Link to='/whiteboard/teach' className={buttonClass('primary')}>
+                  Start teaching free <ArrowRight className='h-4 w-4' aria-hidden='true' />
                 </Link>
               )}
             </div>

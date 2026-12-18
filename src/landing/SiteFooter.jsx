@@ -13,14 +13,13 @@ const GROUPS = [
       ['Features', '/#features'],
       ['How it works', '/#how-it-works'],
       ['Games', '/games'],
-      ['Pricing', '/#pricing'],
     ],
   },
   {
     title: 'Lessons',
     links: [
       ['Join a lesson', '/whiteboard'],
-      ['Start free trial', '/trial'],
+      ['Start teaching', '/whiteboard/teach'],
       ['Sign in', '/login'],
     ],
   },

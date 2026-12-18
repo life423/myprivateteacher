@@ -6,7 +6,7 @@ export const focusRing =
 
 const base = `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border font-semibold transition-colors ${focusRing}`;
 const sizes = {
-  md: 'min-h-12 px-6 text-base',
+  md: 'min-h-12 px-5 text-base',
   sm: 'min-h-10 px-4 text-sm',
 };
 
