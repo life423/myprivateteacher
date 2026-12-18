@@ -1,4 +1,4 @@
-import { ArrowRight, PlayCircle, Presentation } from 'lucide-react';
+import { ArrowRight, PlayCircle } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { hasAccess, useAccount } from '../account/account.js';
 import SiteHeader from '../landing/SiteHeader.jsx';
@@ -32,25 +32,14 @@ function GameCard({ game, lesson }) {
           </div>
           <p className='mt-2 text-base leading-relaxed text-slate-600'>{game.line}</p>
           <div className='mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-5'>
-            {game.solo ? (
-              <Link to={game.solo} className={primary}>
-                <PlayCircle className='h-5 w-5 shrink-0' aria-hidden='true' />
-                Play free<span className='sr-only'>: {game.name}</span>
-              </Link>
-            ) : (
-              <Link to={lesson} className={primary}>
-                <Presentation className='h-5 w-5 shrink-0' aria-hidden='true' />
-                Use in a lesson<span className='sr-only'>: {game.name}</span>
-              </Link>
-            )}
-            {game.solo ? (
-              <Link to={lesson} className={quiet}>
-                Use in a lesson<span className='sr-only'>: {game.name}</span>
-                <ArrowRight className='h-4 w-4 shrink-0' aria-hidden='true' />
-              </Link>
-            ) : (
-              <p className='text-sm text-slate-500'>Solo play coming soon</p>
-            )}
+            <Link to={game.solo} className={primary}>
+              <PlayCircle className='h-5 w-5 shrink-0' aria-hidden='true' />
+              Play free<span className='sr-only'>: {game.name}</span>
+            </Link>
+            <Link to={lesson} className={quiet}>
+              Use in a lesson<span className='sr-only'>: {game.name}</span>
+              <ArrowRight className='h-4 w-4 shrink-0' aria-hidden='true' />
+            </Link>
           </div>
         </div>
       </article>
