@@ -68,8 +68,11 @@ export function reducer(state, action) {
 
     case 'next': {
       const { level, solved, word } = action.next;
+      // Changing a setting mid-word re-deals that word; a wrong try or help already given still counts.
+      const same = action.keep && word?.word === state.word?.word;
       return { ...state, level, solved, word, options: action.options ?? state.options, round: (state.round ?? 0) + 1,
-        checked: false, assisted: false, retried: false, phase: 'word', tiles: [], selected: [], feedback: null };
+        checked: false, assisted: same ? state.assisted : false, retried: same ? state.retried : false,
+        phase: 'word', tiles: [], selected: [], feedback: null };
     }
 
     default:

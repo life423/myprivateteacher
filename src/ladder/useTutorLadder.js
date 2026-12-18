@@ -32,6 +32,13 @@ export function useTutorLadder(send, { context, isCurrentContext, blocked } = {}
     setGame(null);
     send({ t: 'game', game: null }, context);
   };
+  // Undo after End game or a switch: the same ladder, without saying the word again
+  const resume = (saved) => {
+    if (blocked) return;
+    setChain(saved.chain);
+    setSelected(null);
+    commit(saved);
+  };
   const act = (action, origin = context) => {
     const next = applyLadder(gameRef.current, action);
     if (!gameRef.current || next === gameRef.current) return;
@@ -54,5 +61,5 @@ export function useTutorLadder(send, { context, isCurrentContext, blocked } = {}
     }
   };
 
-  return { game, board: game && studentLadder(game), blocked, chain: chainById(chain), chooseChain: setChain, selected, setSelected, start, stop, act, handle };
+  return { game, board: game && studentLadder(game), blocked, chain: chainById(chain), chooseChain: setChain, selected, setSelected, start, stop, resume, act, handle };
 }

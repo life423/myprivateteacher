@@ -177,7 +177,7 @@ async function sheet(room,index){
     else if(kind==='boxes'){await until(()=>live.board.boxes===3,'Sound boxes should be shared');}
     else await bothCount(room,'[data-picture-piece]',++pieceCount);
     if(kind==='boxes'){
-      // The student's automatic Fill can zoom out to keep all boxes visible.
+      // On a phone the student's board fits all the boxes automatically (kept on purpose).
       // Explicit tutor framing and the board's outer bounds must stay put.
       for (const [page, prior] of [[room.tutor, baseline], [room.student, studentBefore]]) {
         const current = await boardGeometry(page);
@@ -194,6 +194,17 @@ async function sheet(room,index){
             });
           });
           assert(inside, 'The student must see all three sound boxes');
+          // The fit only lasts until the student zooms by hand: after that, their own
+          // zoom wins, even when the screen size changes. The tutor's board never moves.
+          const tutorBefore = await boardGeometry(room.tutor);
+          await activate(room, page.getByRole('button', { name: 'Zoom to 100%', exact: true }));
+          await until(async () => (await boardGeometry(page)).zoom?.includes('100%'), 'The student can zoom by hand');
+          const viewport = page.viewportSize();
+          await page.setViewportSize({ width: viewport.width, height: viewport.height - 60 });
+          await page.waitForTimeout(300);
+          assert.match((await boardGeometry(page)).zoom, /100%/, 'A hand zoom must not be refitted');
+          await page.setViewportSize(viewport);
+          assert.deepEqual(await boardGeometry(room.tutor), tutorBefore, 'The student zooming must not move the tutor board');
         } else {
           assert.equal(current.zoom, prior.zoom);
           assert.deepEqual(current.viewBoxes.map(value => value.split(' ').slice(1)), prior.viewBoxes.map(value => value.split(' ').slice(1)));

@@ -37,3 +37,17 @@ describe('page publication context', () => {
     expect(publicationReducer(next, { type: 'unknown', publicationContext: previous.context })).toBe(next);
   });
 });
+
+describe('re-dealing the same word', () => {
+  const word = { word: 'sun', sounds: ['s', 'u', 'n'] };
+  const tried = { phase: 'tiles', level: 1, solved: new Set(), word, tiles: [tile], selected: [tile], retried: true, assisted: true, checked: true, round: 3 };
+  it('keeps a wrong try and teacher help when a setting changes mid-word', () => {
+    const next = reducer(tried, { type: 'next', keep: true, next: { level: 1, solved: tried.solved, word } });
+    expect(next).toMatchObject({ retried: true, assisted: true, checked: false, phase: 'word', selected: [], round: 4 });
+  });
+  it('starts clean on a new word, or without keep', () => {
+    const other = { word: 'sat', sounds: ['s', 'a', 't'] };
+    expect(reducer(tried, { type: 'next', keep: true, next: { level: 1, solved: tried.solved, word: other } })).toMatchObject({ retried: false, assisted: false });
+    expect(reducer(tried, { type: 'next', next: { level: 1, solved: tried.solved, word } })).toMatchObject({ retried: false, assisted: false });
+  });
+});

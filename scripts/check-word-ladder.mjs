@@ -143,12 +143,20 @@ export async function checkWordLadder({ tutor, student }, out) {
   };
   await tap(tutor, 'Games');
   await tap(tutor, 'Start the bridge');
+  await expect(tutor.locator('[data-tutor-game="bridge"] [data-game-undo]')).toContainText('Switched to Alphabet Bridge');
+  await tap(tutor, 'Dismiss');
   await verifyLayout('bridge');
   await expect(board(student)).toHaveCount(0);
   await tap(tutor, 'Show me the next gap');
   await expect(student.getByRole('list', { name: 'The bridge' }).getByRole('button')).toHaveCount(1);
+  // Switching games offers an undo that brings the bridge back as it was.
   await tap(tutor, 'Games');
   await tap(tutor, 'Start Phoneme Pop');
+  await tap(tutor, 'Undo: bring back Alphabet Bridge');
+  await expect(student.getByRole('list', { name: 'The bridge' }).getByRole('button')).toHaveCount(1);
+  await tap(tutor, 'Games');
+  await tap(tutor, 'Start Phoneme Pop');
+  await tap(tutor, 'Dismiss');
   await tap(tutor, 'Split word');
   await verifyLayout('phoneme');
   await tap(tutor, 'Show me the next sound');

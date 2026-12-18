@@ -22,6 +22,12 @@ export function useTutorBingo(send, { context, isCurrentContext, blocked }) {
     const next = newBingo(options);
     if (next) publish(next);
   };
+  // Undo after End game or a switch: the same card and turn, without calling the sound again
+  const resume = saved => {
+    if (blocked || !isCurrentContext(context)) return;
+    adopt(saved);
+    send({ t: 'game', game: saved, announce: false }, context);
+  };
   const act = (action, origin) => publish(applyBingo(current.current, action), origin);
   const handle = msg => {
     if (msg.t === 'board') adopt(cleanBingo(msg.game));
@@ -31,5 +37,5 @@ export function useTutorBingo(send, { context, isCurrentContext, blocked }) {
     }
   };
   const mark = cell => act(game.partner ? { a: 'tutorMark', cell } : { a: 'mark', cell, turn: game.turn, round: game.round });
-  return { game, board, blocked, audio, start, act, mark, handle, stop: () => publish(null) };
+  return { game, board, blocked, audio, start, resume, act, mark, handle, stop: () => publish(null) };
 }

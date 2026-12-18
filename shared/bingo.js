@@ -103,7 +103,9 @@ export function applyBingo(game, action) {
   const advance = { ...game, ...fresh, turn: game.turn + 1 };
   if (action.a === 'undo') {
     if (hit || game.tutorHit || pending !== null) return advance;
-    return step > 0 ? { ...advance, step: step - 1 } : game;
+    // Next needs the sound found (by both players in a two-card game), so undoing it returns
+    // to that moment: the previous square stays marked, and a second undo clears it.
+    return step > 0 ? { ...advance, step: step - 1, hit: true, tutorHit: Boolean(partner) } : game;
   }
   if (results(game).winner) return game;
   const sound = target(game);

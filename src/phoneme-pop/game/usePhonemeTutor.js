@@ -42,6 +42,15 @@ export function usePhonemeTutor(send, { context, isCurrentContext } = {}) {
     sendRef.current({ t: 'game', game: null }, context);
   };
 
+  // Undo after End game or a switch: the same word, score and chosen sounds
+  const resume = (saved) => {
+    if (isCurrentContext && !isCurrentContext(context)) return;
+    activeRef.current = true;
+    setActive(true);
+    game.restore(saved, context);
+    publish(saved, context);
+  };
+
   // Messages from the server about Phoneme Pop. Returns nothing: other parts of the whiteboard
   // handle the same 'board' message.
   const handle = (msg) => {
@@ -57,5 +66,5 @@ export function usePhonemeTutor(send, { context, isCurrentContext } = {}) {
   };
 
   return { active, lastReport, state: game.state, bank: game.bank, total: game.total, configure: game.configure,
-    start, stop, act: intent => game.act(intent, context, true), handle };
+    start, stop, resume, act: intent => game.act(intent, context, true), handle };
 }

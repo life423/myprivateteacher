@@ -42,6 +42,11 @@
   grid-template-areas: "field video" "field controls";
   padding: 0 var(--pad) var(--space);
 }
+.tb-notice {
+  grid-area: field; align-self: start; justify-self: center; z-index: 3;
+  margin-top: .35rem; max-width: calc(100% - .7rem); display: flex; pointer-events: none;
+}
+.tb-notice > * { pointer-events: auto; }
 .tb-field {
   grid-area: field; min-height: 0; min-width: 0;
   display: grid; place-items: safe center; overflow: auto; container: game-field / size;
