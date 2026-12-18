@@ -33,10 +33,11 @@ function Ticks({ items, className = '' }) {
   );
 }
 
-// Your camera in a lesson: a simple drawing, not a photo, so it reads as "you".
+// Your camera in a lesson: a simple drawing, not a photo, so it reads as "you". It sits on the
+// board's right edge beside the sound boxes, and is left out on phones where there is no room.
 function TutorTile() {
   return (
-    <div className='lp-video absolute right-2 top-0 z-10 aspect-[4/3] w-[96px] overflow-hidden rounded-[18px] border-[3px] border-white bg-gradient-to-br from-violet-300 to-violet-600 shadow-[0_18px_36px_-14px_rgba(15,23,42,0.45)] sm:right-4 sm:w-[152px]' aria-hidden='true'>
+    <div className='lp-video absolute -right-3 top-[24%] z-10 hidden aspect-[4/3] w-[112px] overflow-hidden rounded-[18px] border-[3px] border-white bg-gradient-to-br from-violet-300 to-violet-600 shadow-[0_18px_36px_-14px_rgba(15,23,42,0.45)] sm:block lg:-right-4 lg:w-[104px] xl:-right-11 xl:w-[136px]' aria-hidden='true'>
       <svg viewBox='0 0 160 120' className='h-full w-full'>
         <circle cx='80' cy='54' r='22' fill='#fde68a' />
         <path d='M58 48c2-16 42-18 44 0-6-6-14-10-22-10s-16 4-22 10z' fill='#3b2a1a' />
@@ -94,8 +95,8 @@ export default function LandingPage() {
               </div>
               <p className='mt-3 text-[13px] leading-5 text-slate-600'>Free for tutors and students during early access · Sign in with Google</p>
             </div>
-            {/* The practice board, set on the desk with your video tile, as in a live lesson. */}
-            <div className='lp-desk relative min-w-0 pt-[60px] sm:pt-[102px] sm:max-lg:mx-auto sm:max-lg:w-full sm:max-lg:max-w-2xl'>
+            {/* The practice board, with your video tile on its right edge, as in a live lesson. */}
+            <div className='lp-desk relative min-w-0 sm:max-lg:mx-auto sm:max-lg:w-full sm:max-lg:max-w-2xl'>
               <TutorTile />
               <span className='pointer-events-none absolute -left-4 top-[48%] z-10 hidden items-center gap-2 rounded-full border border-slate-200 bg-white py-2 pl-2.5 pr-3.5 text-[13px] font-semibold shadow-[0_10px_24px_-12px_rgba(15,23,42,0.3)] xl:flex' aria-hidden='true'>
                 <LetterTile className='text-[13px]'>b</LetterTile> Letter tiles
