@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, Eye, FileText, X } from 'lucide-react';
-import { MAX_PICTURES } from '../../../shared/pieces.js';
+import { MAX_WORKSHEET_PAGES } from '../../../shared/pieces.js';
 import { newPictureId } from './pictures.js';
 import { loadPdfWorksheet } from './pdfWorksheets.js';
 import './pdfWorksheetImport.css';
@@ -64,7 +64,9 @@ function PagePreview({ document, page }) {
 // selected, rasterized pages through the existing worksheet-image upload path.
 // A PDF that fits in the lesson's free slots imports straight away, every page, and the window
 // closes itself (onFinished gets the pages in order). Only a longer PDF stops to ask which pages.
-export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext = null, onImportPage, onClose, onFinished, returnFocusRef, popupVideo }) {
+// Page 1 opens as soon as it is in (onFirstPage) and the window shrinks to a small progress
+// bar, so the tutor can start teaching while the other pages arrive.
+export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext = null, onImportPage, onClose, onFinished, onFirstPage, returnFocusRef, popupVideo }) {
   const dialog = useRef(null);
   const headingId = useId(), slotsId = useId();
   const closeRef = useRef(onClose);
@@ -89,7 +91,7 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
   const [importing, setImporting] = useState(false);
   const [progress, setProgress] = useState(null);
   const [notice, setNotice] = useState(null);
-  const remaining = Math.max(0, MAX_PICTURES - uploadCount);
+  const remaining = Math.max(0, MAX_WORKSHEET_PAGES - uploadCount);
   const remainingRef = useRef(remaining);
   remainingRef.current = remaining;
   const selectedRef = useRef(selected);
@@ -100,6 +102,10 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
   const finishedRef = useRef(onFinished);
   finishedRef.current = onFinished;
   const auto = useRef(null);
+  const firstRef = useRef(onFirstPage);
+  firstRef.current = onFirstPage;
+  const [minimized, setMinimized] = useState(false);
+  const savedOverflow = useRef('');
   const finished = completed.size > 0 && selectedCount === 0;
 
   useEffect(() => {
@@ -107,6 +113,7 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
     const element = dialog.current;
     const previous = window.document.activeElement;
     const overflow = window.document.body.style.overflow;
+    savedOverflow.current = overflow;
     window.document.body.style.overflow = 'hidden';
     element.showModal();
     return () => {
@@ -194,6 +201,7 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
           setCompleted(new Map(completedRef.current));
           setSelected((current) => { const next = new Set(current); next.delete(page); return next; });
           imported++;
+          if (auto.current && imported === 1 && chosen.length > 1 && alive.current) { setMinimized(true); firstRef.current?.(result); }
         } catch (error) {
           if (controller.signal.aborted || aborted(error)) break;
           setFailures((current) => new Map(current).set(page, error.message || 'This page could not be imported.'));
@@ -225,12 +233,23 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
     else if (!fits) setNotice(`This PDF has ${document.numPages} pages and ${remainingRef.current} upload ${remainingRef.current === 1 ? 'slot is' : 'slots are'} free. The first ${pages.length} are chosen; change them if you like.`);
   }, [document]);
 
+  useEffect(() => {
+    if (!minimized) return;
+    if (dialog.current?.open) dialog.current.close();
+    window.document.body.style.overflow = savedOverflow.current;
+  }, [minimized]);
+
   const checkbox = (page) => <label className='flex min-h-11 min-w-0 cursor-pointer items-center gap-2 px-2 text-sm font-semibold text-slate-800'>
     <input type='checkbox' aria-label={`Select page ${page}`} aria-describedby={slotsId} checked={selected.has(page)} disabled={importing || completed.has(page) || (!selected.has(page) && selectedCount >= remaining)} onChange={(event) => choose(page, event.target.checked)} className='h-5 w-5 shrink-0 accent-violet-600' />
     <span>Page {page}</span>
   </label>;
 
-  return <dialog ref={dialog} data-pdf-import aria-labelledby={headingId} onCancel={(event) => { event.preventDefault(); onClose(); }} onKeyDown={(event) => {
+  const bar = minimized && <div role='status' data-pdf-import-progress className='fixed bottom-4 left-1/2 z-[65] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2 rounded-2xl bg-slate-900 py-1 pl-4 pr-1 text-sm font-semibold text-white shadow-xl'>
+    <FileText className='h-4 w-4 shrink-0 text-violet-300' aria-hidden='true' />
+    <span className='min-w-0 truncate'>{importing && progress ? `Adding page ${progress.index} of ${progress.total}…` : notice || 'Adding pages…'}</span>
+    <button type='button' onClick={importing ? cancelBatch : onClose} className='inline-flex min-h-11 items-center rounded-xl px-3 font-bold text-violet-200 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-300'>{importing ? 'Stop' : 'Close'}</button>
+  </div>;
+  return <>{bar}<dialog ref={dialog} data-pdf-import aria-labelledby={headingId} onCancel={(event) => { event.preventDefault(); onClose(); }} onKeyDown={(event) => {
     if (event.key !== 'Tab') return;
     const controls = [...event.currentTarget.querySelectorAll('button,input,select,[tabindex="0"]')].filter((control) => !control.disabled && control.getClientRects().length);
     const first = controls[0], last = controls.at(-1);
@@ -265,7 +284,7 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
         </>}
       </div>
       <footer data-pdf-import-footer className='pdf-import-footer'>
-        <div id={slotsId} className='mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-600'><span>{selectedCount} selected{completed.size ? ` · ${completed.size} imported` : ''}</span><span>{remaining} of {MAX_PICTURES} upload slots remaining</span></div>
+        <div id={slotsId} className='mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-600'><span>{selectedCount} selected{completed.size ? ` · ${completed.size} imported` : ''}</span><span>{remaining} of {MAX_WORKSHEET_PAGES} worksheet pages remaining</span></div>
         <p role='status' aria-live='polite' className='mb-2 text-xs leading-relaxed text-slate-700'>{progress ? `Importing page ${progress.page} (${progress.index} of ${progress.total})…` : notice || (auto.current ? 'Adding every page to your lesson…' : 'Only selected pages will be added to this lesson.')}</p>
         <div className='grid grid-cols-[1fr_2fr] gap-2'>
           <button type='button' onClick={importing ? cancelBatch : onClose} className={secondary}>{importing ? 'Stop import' : 'Cancel'}</button>
@@ -273,5 +292,5 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
         </div>
       </footer>
     </div>
-  </dialog>;
+  </dialog></>;
 }

@@ -7,7 +7,12 @@
 import { WORK } from './tiles.js';
 import { getTeachingMark } from './teachingMarks.js';
 
-export const MAX_PICTURES = 8; // per room
+export const MAX_PICTURES = 8; // pictures the tutor uploads, per room
+// Worksheet pages have their own, larger allowance: a whole packet fits, and it never uses up
+// the room's picture uploads. Library cards have a third (see server/realtime.js).
+export const MAX_WORKSHEET_PAGES = 24;
+export const uploadKind = (picture) => picture?.library ? 'library' : picture?.material === 'worksheet' ? 'worksheet' : 'picture';
+export const uploadLimit = (worksheet) => worksheet ? MAX_WORKSHEET_PAGES : MAX_PICTURES;
 export const MAX_PIECES = 40; // per room
 export const MAX_OFFERS = 20; // parts the tutor has given the student, per room
 export const MAX_PICTURE_BYTES = 1_500_000; // after the browser shrinks it, usually far less

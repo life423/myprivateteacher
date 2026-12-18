@@ -4,7 +4,8 @@ import { card, primary, secondary } from './pictureStyles.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Eye, LayoutGrid, Plus } from 'lucide-react';
 import PdfWorksheetImport from './PdfWorksheetImport.jsx';
-import { MAX_PICTURES, cleanCrop } from '../../../shared/pieces.js';
+import { documentPages } from './worksheetPages.js';
+import { cleanCrop, uploadKind, uploadLimit } from '../../../shared/pieces.js';
 import { defaultPictureCrop, picturePlacement, worksheetPageWidth } from '../objects/picturePlacement.js';
 import { matchingMaterials } from './materialsView.js';
 import { cleanPictureLibraryView, emptyPictureLibraryView, libraryFaceCrop } from './libraryCatalog.js';
@@ -130,7 +131,9 @@ export default function PicturesPanel({
     }).catch(() => { if (live) setPreview({ status: 'error', src: null }); });
     return () => { live = false; };
   }, [previewCard?.id, loadLibraryImage, previewAttempt]);
-  const uploads = pictures.filter((p) => !p.library).length; // library cards have their own limit
+  // Worksheet pages, pictures and library cards each have their own allowance.
+  const uploads = pictures.filter((p) => uploadKind(p) === (worksheet ? 'worksheet' : 'picture')).length;
+  const uploadMax = uploadLimit(worksheet);
   const working = (value) => {
     busyCount.current = Math.max(0, busyCount.current + (value ? 1 : -1));
     busyRef.current = busyCount.current > 0;
@@ -185,6 +188,7 @@ export default function PicturesPanel({
     if (!uploadsReady) { setNote('Reconnect to your lesson before uploading.'); return; }
     if (worksheet && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''))) {
       if (!onAddPreparedPicture || pdfWriteContext === null) { setNote('Reconnect to your lesson before importing a PDF.'); return; }
+      firstOpened.current = false;
       setPdfFile(file);
       return;
     }
@@ -251,19 +255,35 @@ export default function PicturesPanel({
     return () => window.removeEventListener('paste', onPaste);
   });
 
+  // Outside the views below, so the import keeps going while page 1 is open in the editor.
+  const firstOpened = useRef(false);
+  const openFirst = (page) => { if (!page?.id || firstOpened.current) return; firstOpened.current = true; onPlaced?.({ keepOpen: true, id: page.id }); setOpenId(page.id); };
+  const importer = pdfFile && worksheet && canAdd && !browseOnly && <PdfWorksheetImport popupVideo={popupVideo} file={pdfFile} uploadCount={uploads} writeContext={pdfWriteContext} returnFocusRef={uploadTrigger} onClose={() => setPdfFile(null)}
+    onImportPage={(prepared, options) => onAddPreparedPicture(prepared, options)}
+    onFirstPage={openFirst}
+    // The first page opens right here, ready for Magic select or to read together.
+    onFinished={(pages) => { setPdfFile(null); openFirst(pages.find(page => page?.id)); }} />;
   const activity = { busy, busyRef, working };
-  if (pic) return <PictureEditor
+  // Turning pages of an open PDF without going back to the list.
+  const docPages = worksheet && pic && !preparedPicture ? documentPages(pictures, pic.id) : [];
+  const pageAt = docPages.findIndex(p => p.id === pic?.id);
+  const pageNav = docPages.length > 1 && pageAt >= 0 ? {
+    label: `Page ${pageAt + 1} of ${docPages.length}`,
+    prev: pageAt > 0 ? () => { setNote(null); setOpenId(docPages[pageAt - 1].id); } : null,
+    next: pageAt < docPages.length - 1 ? () => { setNote(null); setOpenId(docPages[pageAt + 1].id); } : null,
+  } : null;
+  if (pic) return <>{importer}<PictureEditor
     source={{ pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode }}
     sharing={{ guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw, access: !student && sessionPic && !preparedPicture ? access(sessionPic, sessionPic.title || 'this picture', 'button') : null }}
     placement={{ stageApi, onAddPreparedBoxes, onAddPreparedLetter, onCropPiece, onPlace, onPlaced, ensureSessionPicture }}
     activity={activity}
-    {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked }}
-  />;
+    {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked, pageNav }}
+  /></>;
 
   if (recent) {
     const order = id => recent.includes(id) ? recent.indexOf(id) : recent.length;
     const items = [...scopedPictures].reverse().sort((a, b) => order(a.id) - order(b.id)).slice(0, 8);
-    return <>
+    return <>{importer}
       {note && <p role="status" className="mb-2 text-sm text-amber-800">{note}</p>}
       {placedNote && <p role="status" className="sr-only">{placedNote.text}</p>}
       {items.length ? <ul aria-label={`Recent ${panelTitle.toLowerCase()}`} className="grid grid-cols-[repeat(auto-fill,minmax(min(6rem,100%),1fr))] gap-2">
@@ -288,19 +308,15 @@ export default function PicturesPanel({
     </>;
   }
 
-  return (
+  return (<>{importer}
     <section aria-label={panelTitle} data-library-view='catalog' aria-busy={busy || (catalogVisible && libraryState.status === 'loading')} className={embedded ? 'flex flex-col gap-3' : card}>
-      {pdfFile && worksheet && canAdd && !browseOnly && <PdfWorksheetImport popupVideo={popupVideo} file={pdfFile} uploadCount={uploads} writeContext={pdfWriteContext} returnFocusRef={uploadTrigger} onClose={() => setPdfFile(null)}
-        onImportPage={(prepared, options) => onAddPreparedPicture(prepared, options)}
-        // The first page opens right here, ready for Magic select or to read together.
-        onFinished={(pages) => { setPdfFile(null); const first = pages.find(page => page?.id); if (first) { onPlaced?.({ keepOpen: true, id: first.id }); setOpenId(first.id); } }} />}
 
       {canAdd && !browseOnly && <>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {worksheet && <input type="search" aria-label="Search worksheets" placeholder="Search worksheets" autoComplete="off"
             value={catalogQuery} onChange={event => setCatalogQuery(event.target.value)}
             className="min-h-11 min-w-0 flex-1 basis-44 rounded-xl border border-slate-300 px-3 text-sm focus-visible:outline-violet-600" />}
-          <button ref={uploadTrigger} type="button" aria-label={worksheet ? 'Upload worksheet' : 'Upload picture'} disabled={busy || !uploadsReady || uploads >= MAX_PICTURES}
+          <button ref={uploadTrigger} type="button" aria-label={worksheet ? 'Upload worksheet' : 'Upload picture'} disabled={busy || !uploadsReady || uploads >= uploadMax}
             onClick={() => fileRef.current?.click()} className={primary}>
             <Plus size={16} aria-hidden="true" />
             {busy ? 'Adding…' : <span>Upload<span className="max-[399px]:sr-only">{worksheet ? ' worksheet' : ' picture'}</span></span>}
@@ -311,7 +327,7 @@ export default function PicturesPanel({
               event.target.value = '';
               addFile(file);
             }} />
-          {uploads > 0 && <span className="text-xs font-semibold text-slate-600">{uploads}/{MAX_PICTURES}<span className="max-sm:sr-only"> uploads</span></span>}
+          {uploads > 0 && <span className="text-xs font-semibold text-slate-600">{uploads}/{uploadMax}<span className="max-sm:sr-only"> uploads</span></span>}
           <label className="ml-auto inline-flex min-h-11 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
             <input type="checkbox" checked={view.keepOpen} onChange={event => updateView({ keepOpen: event.target.checked })} className="h-4 w-4 accent-violet-600" />
             <span>Keep<span className="max-sm:sr-only"> library</span> open</span>
@@ -452,6 +468,6 @@ export default function PicturesPanel({
           ))}
         </ul>
       )}
-    </section>
+    </section></>
   );
 }

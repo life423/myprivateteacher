@@ -13,7 +13,7 @@ import { randomBytes, randomInt } from 'node:crypto';
 import { DEFAULT_LINES, isLineSize } from '../shared/lines.js';
 import { DEFAULT_HAND_SIZE } from '../shared/handSizes.js';
 import { cleanSoundBoxState, nextBoxEpoch } from '../shared/soundBoxes.js';
-import { MAX_PICTURES, MAX_PICTURE_SIDE, isPictureId } from '../shared/pieces.js';
+import { MAX_PICTURE_SIDE, isPictureId, uploadKind, uploadLimit } from '../shared/pieces.js';
 import { BINGO_VERSION, LADDER_VERSION } from '../shared/games.js';
 import { cleanGame, cleanStudentAct, gameForStudent } from './realtime/games.js';
 
@@ -685,11 +685,13 @@ export function attachRealtime(server, options = {}) {
       if (room.pictures.has(id)) { rememberPicture(room, id); return { status: 200 }; } // retry, restore, or another page
       // Uploads and library cards have separate limits (library cards are first-party).
       const card = typeof library === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(library) ? library : null;
-      const alike = [...room.pictures.values()].filter((p) => Boolean(p.library) === Boolean(card)).length;
-      if (alike >= (card ? MAX_LIBRARY_PICTURES : MAX_PICTURES)) return { status: 409 };
+      // Library cards, worksheet pages and other uploads each have their own allowance.
+      const metadata = cleanPictureMetadata({ title, material: card ? undefined : material });
+      const kind = uploadKind({ library: card, material: metadata.material });
+      const alike = [...room.pictures.values()].filter((p) => uploadKind(p) === kind).length;
+      if (alike >= (card ? MAX_LIBRARY_PICTURES : uploadLimit(kind === 'worksheet'))) return { status: 409 };
       if (pictureBytes + bytes.length > maxPictureBytes) return { status: 503 };
       const known = cleanRegions(regions, w, h);
-      const metadata = cleanPictureMetadata({ title, material: card ? undefined : material });
       const picture = { id, w, h, type, bytes, regions: known, library: card, ...metadata };
       room.pictures.set(id, picture);
       pictureBytes += bytes.length;
