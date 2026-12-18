@@ -367,7 +367,7 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
       style={windowState?.style || (expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined)}
       className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
       {needsRetry && <p role="status" className={tiny ? 'sr-only' : 'text-center text-sm font-semibold text-slate-700'}>{call.problem}</p>}
-      {!free && !(locked && slim) && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? `col-start-2 row-start-1 flex items-center ${compactGame ? 'flex-col justify-start' : ''}` : `flex min-h-11 items-center justify-between gap-1`}>
+      {!free && !(locked && slim) && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? `col-start-2 row-start-1 flex items-center ${compactGame ? 'flex-col justify-start' : ''}` : compactFloating && !on ? 'video-start-row' : `flex min-h-11 items-center justify-between gap-1`}>
         {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming && !locked ? expand : compactFloating && !on ? startButton : !folded && (
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-700">
             <Video className='h-4 w-4 shrink-0' aria-hidden='true' />
