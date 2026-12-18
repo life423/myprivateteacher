@@ -69,7 +69,7 @@ export default function LandingPage() {
 
       <main>
         {/* Hero: one main action (start teaching), one neutral one (the demo), and the live preview. */}
-        <section className='desk-dots bg-paper pb-12 pt-10 sm:pt-14 lg:pt-20'>
+        <section className='desk-dots bg-paper pb-section pt-10 sm:pt-14 lg:pt-20'>
           <div className='mx-auto grid max-w-6xl grid-cols-1 items-center gap-6 px-4 sm:gap-12 sm:px-6 lg:grid-cols-2 lg:gap-16'>
             <div className='min-w-0 max-sm:text-left sm:max-lg:mx-auto sm:max-lg:max-w-2xl sm:max-lg:text-center'>
               <p className={sectionLabel}>Built for dyslexia tutors</p>
@@ -103,7 +103,6 @@ export default function LandingPage() {
               <LessonPreview />
             </div>
           </div>
-          <div className='sound-box-break mt-section' aria-hidden='true'><span /><span /><span /></div>
         </section>
 
         <div data-landing-chapters>
