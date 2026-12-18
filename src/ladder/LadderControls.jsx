@@ -67,7 +67,7 @@ export function ladderActivity(ladder, audio) {
   const feedback = finished ? 'Ladder climbed!' : solved ? `Ready for “${next.word}”.`
     : wrong.length ? `Check ${game.tries}: retry ${wrong.join(' & ')}.` : 'Waiting for student';
   const plan = (
-    <ol aria-label='Chain' className='flex flex-wrap gap-1'>
+    <ol aria-label='Chain' data-slot='chain' className='flex flex-wrap gap-1'>
       {chain.words.map((w, i) => {
         const tone = i < game.step || (i === game.step && solved) ? 'bg-emerald-100 text-emerald-800' : i === game.step ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-500';
         return <li key={w.word} aria-current={i === game.step ? 'step' : undefined} className={`rounded-md px-1 py-1.5 text-center text-sm font-bold ${tone}`}>{w.word}</li>;

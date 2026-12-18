@@ -17,12 +17,10 @@ export const placementKey = mobile => mobile ? 'mpt.teacher.video.compact' : 'mp
 
 // The saved size is the long edge. A rotated phone takes up the same
 // amount of space without cropping the feed or adding empty side panels.
-export function windowGeometry(area, placement, ratio = 4 / 3, ladderActive = false) {
+export function windowGeometry(area, placement, ratio = 4 / 3) {
   const scaleX = Math.min(1, ratio);
   const scaleY = Math.min(1, 1 / ratio);
-  // Leave room for the game without changing the saved camera preference.
-  const limit = ladderActive ? Math.max(128, Math.max(area.width, area.height) * 0.4) : 640;
-  const max = Math.max(1, Math.floor(Math.min(640, limit, area.width / scaleX, area.height / scaleY)));
+  const max = Math.max(1, Math.floor(Math.min(640, area.width / scaleX, area.height / scaleY)));
   const min = Math.min(max, 128);
   const size = clamp(placement.width, min, max);
   const width = size * scaleX;

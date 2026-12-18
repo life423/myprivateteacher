@@ -57,32 +57,32 @@
   grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: stretch;
 }
 .tb-field .ladder-space, .tb-field [data-pop-board] {background: white; border-radius:1rem; overflow:hidden}
-.tb-field [aria-label="Chain"] {justify-content:center; gap:clamp(.23rem,1.4cqi,.75rem)}
-.tb-field [aria-label="Chain"] li {font-size:clamp(.85rem,3.8cqi,1.2rem); padding-inline:clamp(.25rem,1.4cqi,.75rem)}
-.tb-game[data-tutor-game="bridge"] .tb-field > div {
+.tb-field [data-slot="chain"] {justify-content:center; gap:clamp(.23rem,1.4cqi,.75rem)}
+.tb-field [data-slot="chain"] li {font-size:clamp(.85rem,3.8cqi,1.2rem); padding-inline:clamp(.25rem,1.4cqi,.75rem)}
+.tb-field [data-slot="bridge-board"] {
   width:min(100cqi,46rem); gap:clamp(.6rem,4cqb,2rem); padding:.35rem;
 }
-.tb-game[data-tutor-game="bridge"] .tb-field > div > div:first-child {
+.tb-field [data-slot="bridge-sky"] {
   padding:clamp(.6rem,7cqb,3rem) .35rem;
 }
-.tb-field [aria-label="The bridge"], .tb-field [aria-label="Letters to choose from"] {gap:clamp(.3rem,1.4cqi,.75rem)}
-.tb-field [aria-label="The bridge"] li, .tb-field [aria-label="The bridge"] button, .tb-field [aria-label="Letters to choose from"] button {
+.tb-field [data-slot="bridge"], .tb-field [data-slot="bridge-tray"] {gap:clamp(.3rem,1.4cqi,.75rem)}
+.tb-field [data-slot="bridge"] li, .tb-field [data-slot="bridge"] button, .tb-field [data-slot="bridge-tray"] button {
   width:clamp(2.75rem,10.5cqi,4.5rem); height:clamp(2.75rem,16cqb,5rem); font-size:clamp(1.45rem,6cqmin,2.25rem)
 }
 @container game-field (height < 21rem) {
   .tb-field [data-pop-board] main {padding:.35rem}
-  .tb-field [data-pop-board] main > div {gap:.35rem}
-  .tb-field .pop-choice > span:first-child {font-size:1.15rem; height:1.4rem; line-height:1.2}
+  .tb-field [data-slot="pop-bubbles"] {gap:.35rem}
+  .tb-field .pop-symbol {font-size:1.15rem; height:1.4rem; line-height:1.2}
   .tb-field .pop-hint, .tb-field .pop-answer [role="status"] {display:none}
-  .tb-field [aria-label="Hear selected sound"] {padding:.25rem; gap:.45rem; font-size:.8rem; line-height:1.22}
-  .tb-field [aria-label="Hear selected sound"] img {width:3rem; height:3rem}
+  .tb-field [data-slot="pop-mouth"] {padding:.25rem; gap:.45rem; font-size:.8rem; line-height:1.22}
+  .tb-field [data-slot="pop-mouth"] img {width:3rem; height:3rem}
   .tb-field .pop-tray + p {min-height:2.75rem}
-  .tb-field .pop-answer > div {font-size:1.1rem; gap:.25rem}
-  .tb-field .pop-answer > div span {margin-inline:0}
-  .tb-field [data-pop-board] main > button > span:last-of-type {font-size:1.7rem; padding:1rem 1.5rem}
+  .tb-field [data-slot="pop-picked"] {font-size:1.1rem; gap:.25rem}
+  .tb-field [data-slot="pop-picked"] span {margin-inline:0}
+  .tb-field [data-slot="pop-word"] {font-size:1.7rem; padding:1rem 1.5rem}
   .tb-field [data-pop-board] .pop-answer {min-height:2.75rem;padding:.4rem}
-  .tb-game[data-tutor-game="bridge"] .tb-field > div {gap:.35rem}
-  .tb-game[data-tutor-game="bridge"] .tb-field > div > div:first-child {padding-block:.75rem}
+  .tb-field [data-slot="bridge-board"] {gap:.35rem}
+  .tb-field [data-slot="bridge-sky"] {padding-block:.75rem}
   .tb-game[data-tutor-game="bridge"] .tb-field p {font-size:.86rem;line-height:1.2;min-height:0}
 }
 .tb-field .bingo-card {
