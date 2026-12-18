@@ -8,11 +8,13 @@ import { LEGAL } from '../legal/facts.js';
 // Desktop: the brand beside the three groups.
 const GROUPS = [
   {
-    title: 'Product',
+    title: 'Tools',
     links: [
-      ['Features', '/#features'],
-      ['How it works', '/#how-it-works'],
-      ['Games', '/games'],
+      ['Sound boxes', '/sound-boxes'],
+      ['Letter tiles', '/letter-tiles'],
+      ['Mouth pictures', '/mouth-pictures'],
+      ['Phonics whiteboard', '/phonics-whiteboard'],
+      ['Reading games', '/games'],
     ],
   },
   {
@@ -26,6 +28,8 @@ const GROUPS = [
   {
     title: 'Company',
     links: [
+      ['How it works', '/how-it-works'],
+      ['About', '/about'],
       ['Terms of Service', '/terms'],
       ['Privacy Policy', '/privacy'],
       ['Contact', `mailto:${LEGAL.email}`],

@@ -10,6 +10,13 @@ const SITE = 'My Private Teacher';
 // Every page but the landing page downloads the first time it is opened, so a first visit
 // only loads what it shows.
 const GamesPage = lazyPage(() => import('./games/GamesPage.jsx'));
+const ToolsPage = lazyPage(() => import('./site/ToolsPage.jsx'));
+const SoundBoxesPage = lazyPage(() => import('./site/SoundBoxesPage.jsx'));
+const LetterTilesPage = lazyPage(() => import('./site/LetterTilesPage.jsx'));
+const MouthPicturesPage = lazyPage(() => import('./site/MouthPicturesPage.jsx'));
+const PhonicsWhiteboardPage = lazyPage(() => import('./site/PhonicsWhiteboardPage.jsx'));
+const HowItWorksPage = lazyPage(() => import('./site/HowItWorksPage.jsx'));
+const AboutPage = lazyPage(() => import('./site/AboutPage.jsx'));
 const LoginPage = lazyPage(() => import('./account/LoginPage.jsx'));
 const PreparationPage = lazyPage(() => import('./lessons/PreparationPage.jsx'));
 const CalendarPage = lazyPage(() => import('./scheduling/CalendarPage.jsx'));
@@ -73,6 +80,13 @@ function page(path) {
   // asks a signed-out tutor to sign in with Google first) or to the account page.
   if (path === '/trial') return { title: 'Lesson', needs: [TeachGate], element: <MovedTo to='/whiteboard/teach' /> };
   if (path === '/billing/done') return { title: 'Your account', needs: [LoginPage], element: <MovedTo to='/account' /> };
+  if (path === '/tools') return one('Tools', ToolsPage);
+  if (path === '/sound-boxes') return one('Sound boxes', SoundBoxesPage);
+  if (path === '/letter-tiles') return one('Letter tiles', LetterTilesPage);
+  if (path === '/mouth-pictures') return one('Mouth pictures', MouthPicturesPage);
+  if (path === '/phonics-whiteboard') return one('Phonics whiteboard', PhonicsWhiteboardPage);
+  if (path === '/how-it-works') return one('How it works', HowItWorksPage);
+  if (path === '/about') return one('About', AboutPage);
   if (path === '/games') return one('Reading games', GamesPage);
   // The old activities page moved to /games; keep its links and bookmarks working.
   if (path === '/activities') return { title: 'Reading games', needs: [GamesPage], element: <MovedTo to='/games' /> };
