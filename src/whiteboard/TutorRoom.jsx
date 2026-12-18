@@ -49,6 +49,7 @@ import { PopupVideo } from './video/VideoPanel.jsx';
 import { CopyButton, MessageScreen, StatusPill, TopBar } from './ui.jsx';
 import { clearStudentJoinHistory, StudentJoinHint, StudentJoinInstructions, useStudentJoinHelp } from './controls/StudentJoinHelp.jsx';
 import { loadTeachingSession, saveTeachingSession, TEACHING_SESSION_KEY } from './teachingSession.js';
+import { lessonStartedAt, lessonStudent, saveLessonSummary, clearLessonSummary, LESSON_START_KEY } from './lessonSummary.js';
 
 const SAVED = TEACHING_SESSION_KEY;
 const round4 = (n) => Math.round(n * 10000) / 10000;
@@ -216,6 +217,12 @@ export default function TutorRoom() {
   const undoToast = gameUndo && <GameUndoToast key={gameUndo.at} text={gameUndo.text} name={gameUndo.name} inline={Boolean(activeView)} onUndo={undoGame} onDismiss={() => setGameUndo(null)} />;
   const gameOn = Boolean(gameView);
   const gameName = GAMES.find(game => game.id === gameView?.id)?.name;
+  // For the wrap-up after End lesson: which games this lesson played.
+  const gamesPlayed = useRef([]);
+  useEffect(() => {
+    if (gameName && !gamesPlayed.current.includes(gameName)) gamesPlayed.current = [...gamesPlayed.current, gameName];
+  }, [gameName]);
+  const startedAt = useRef(null);
 
   const { status, send } = useRealtime({
     // Asking for the saved code again lets a refresh or a deploy keep the same room.
@@ -266,6 +273,7 @@ export default function TutorRoom() {
         roomRef.current = saved;
         setRoom(saved);
         setConfirmedRoom(saved);
+        startedAt.current = lessonStartedAt(sessionStorage, saved.code);
         // The server restarted and forgot this room: hand it our copy of the board.
         if (isNew) pendingLines.current = rememberedLines();
         if (msg.fresh) {
@@ -403,10 +411,25 @@ export default function TutorRoom() {
   }
 
   const endSession = () => {
+    const lesson = lessonRunner.lesson;
+    saveLessonSummary(sessionStorage, {
+      code: room.code,
+      key: room.key,
+      startedAt: startedAt.current,
+      endedAt: Date.now(),
+      student: lessonStudent(sessionStorage),
+      lesson: lesson ? { title: lesson.title, reached: Math.max(0, lessonRunner.index + 1), total: lesson.activities?.length || 0 } : null,
+      games: gamesPlayed.current,
+      pictures: wb.pictures.length,
+    });
     // Ask the dirty-note guard first. Cancelling must leave the live room open.
-    if (!navigate('/whiteboard')) return;
+    if (!navigate('/whiteboard/done')) {
+      clearLessonSummary(sessionStorage);
+      return;
+    }
     send({ t: 'end' });
     sessionStorage.removeItem(SAVED);
+    sessionStorage.removeItem(LESSON_START_KEY);
     clearStudentJoinHistory();
   };
 
@@ -593,7 +616,7 @@ export default function TutorRoom() {
         <div data-tutor-header>
         <TopBar
           popupVideo={popupVideo}
-          title='Alphabet Whiteboard'
+          title='Lesson'
           menuSummary={<span className={`rounded-md px-2 py-1 text-xs font-semibold ${studentTools ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-600'}`}>Student tools {studentTools ? 'on' : 'off'}</span>}
           menu={<TutorLessonControls
             studentTools={studentTools}
@@ -609,15 +632,7 @@ export default function TutorRoom() {
             onFocus={() => layout.current?.setFocus(true)}
             joinHelp={joinHelp.helpVisible && <StudentJoinInstructions code={room.code} site={window.location.host} />}
           />}
-          end={
-            <button
-              type='button'
-              onClick={endSession}
-              className='shrink-0 rounded-full bg-slate-800 px-3 py-2 text-sm font-bold text-white hover:bg-slate-900 sm:px-4'
-            >
-              End session
-            </button>
-          }
+          end={<EndLesson studentHere={studentHere} onEnd={endSession} />}
         >
           <div className='flex shrink-0 items-center gap-2'>
             <span title='Room code' className='rounded-lg bg-violet-600 px-2 py-1 font-mono text-xl font-bold tracking-wider text-white sm:px-3 sm:text-2xl sm:tracking-widest'>
@@ -775,5 +790,37 @@ function GameUndoToast({ text, name, inline, onUndo, onDismiss }) {
         </button>
       </div>
     </div>
+  );
+}
+
+
+// End lesson asks first, so a stray tap can't end the lesson for both screens.
+function EndLesson({ studentHere, onEnd }) {
+  const dialog = useRef(null);
+  const close = () => dialog.current?.close();
+  return (
+    <>
+      <button type='button' aria-haspopup='dialog' onClick={() => dialog.current.showModal()}
+        className='shrink-0 rounded-full bg-slate-800 px-3 py-2 text-sm font-bold text-white hover:bg-slate-900 sm:px-4'>
+        End lesson
+      </button>
+      <dialog ref={dialog} aria-labelledby='end-lesson-title' aria-describedby='end-lesson-description'
+        onKeyDown={event => event.stopPropagation()}
+        onClick={event => { if (event.target === event.currentTarget) close(); }}
+        className='m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/40'>
+        <div className='p-5 sm:p-6'>
+          <h2 id='end-lesson-title' className='text-lg font-bold'>End this lesson?</h2>
+          <p id='end-lesson-description' className='mt-2 text-sm leading-6 text-slate-600'>
+            {studentHere ? 'Your student sees a “Lesson finished” screen.' : 'The board closes.'} You can start again with the same code from the next screen.
+          </p>
+          <div className='mt-5 grid grid-cols-2 gap-3 text-sm font-semibold'>
+            <button type='button' onClick={close}
+              className='min-h-11 rounded-xl border border-slate-300 px-2 text-slate-700 hover:bg-slate-50 focus-visible:outline-violet-600'>Keep teaching</button>
+            <button type='button' onClick={() => { close(); onEnd(); }}
+              className='min-h-11 rounded-xl bg-slate-800 px-2 text-white hover:bg-slate-900 focus-visible:outline-offset-2 focus-visible:outline-violet-600'>End lesson</button>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }
