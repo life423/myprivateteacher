@@ -157,7 +157,7 @@ export default function PicturesPanel({
     const preferredWidth = page ? worksheetPageWidth(cleanCrop(crop || defaultPictureCrop(picture), picture), bounds) : undefined;
     const placement = picturePlacement(picture, centre, { bounds, crop, preferredWidth });
     if (!placement || !onPlace) return false;
-    const pieceId = onPlace({ ...placement, automatic: true, centre, bounds, ...(preferredWidth ? { preferredWidth } : {}) });
+    const pieceId = onPlace({ ...placement, automatic: true, centre, bounds, ...(preferredWidth ? { preferredWidth, shrink: true } : {}) });
     const status = stageApi?.current?.placementStatus?.();
     if (!pieceId) {
       setNote(status?.error || 'This picture could not be added to the board. Please try again.');

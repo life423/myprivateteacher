@@ -91,14 +91,24 @@ export function worksheetPageWidth(crop, bounds) {
   return Math.min(area.w, area.h * crop.w / crop.h) * WORKSHEET_FILL;
 }
 
-export function picturePlacement(picture, centre, { pieces = [], bounds, crop: chosenCrop, preferredWidth, content } = {}) {
+// `shrink` lets a large piece (a worksheet page) step down in size until it finds clear
+// space, so a second or third page sits beside the first instead of covering it. It never
+// goes below the normal card size; if nothing is clear even then, it takes that size.
+const SHRINK_STEPS = [1, 0.8, 0.64, 0.5, 0.4, 0.32];
+export function picturePlacement(picture, centre, { pieces = [], bounds, crop: chosenCrop, preferredWidth, content, shrink = false } = {}) {
   const crop = cleanCrop(chosenCrop || defaultPictureCrop(picture), picture);
   if (!picture?.id || !crop) return null;
   const area = picturePlacementBounds(bounds);
   const metrics = nativePieceMetrics(content) || crop;
   const width = Math.min(Number.isFinite(preferredWidth) && preferredWidth > 0 ? preferredWidth : nativePieceMetrics(content)?.w || startingWidth(crop), area.w, area.h * metrics.w / metrics.h);
-  const size = pieceSize(crop, width, content);
-  const placed = findPicturePlacement(size, centre, { pieces, bounds: area });
+  const smallest = Math.min(width, startingWidth(crop));
+  const widths = shrink && !content ? [...new Set(SHRINK_STEPS.map((step) => Math.max(smallest, width * step)))] : [width];
+  let size, placed;
+  for (const candidate of widths) {
+    size = pieceSize(crop, candidate, content);
+    placed = findPicturePlacement(size, centre, { pieces, bounds: area });
+    if (placed && !placed.crowded) break;
+  }
   if (!placed) return null;
   const { x, y, overlaps, crowded, visible } = placed;
   return { pic: picture.id, crop, x, y, w: size.w, placement: { overlaps, crowded, visible } };
