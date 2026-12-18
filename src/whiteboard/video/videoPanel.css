@@ -76,7 +76,7 @@
     bottom: calc(var(--footer) + 4.5rem);
   }
   [data-floating-tools]:has([data-floating-tool-panel]) + .video-lane {
-    bottom: calc(var(--footer) + 14.5rem);
+    bottom: calc(var(--footer) + 18rem);
   }
   [data-floating-tools]:has([data-floating-tool-panel]):has(+ .video-lane [data-video-state="expanded"]) {
     max-height: calc(100% - var(--board-footer-height, 0px) - 6rem);
