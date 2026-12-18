@@ -464,6 +464,7 @@ export default function TutorRoom() {
   const endSession = () => {
     const lesson = lessonRunner.lesson;
     saveLessonSummary(sessionStorage, {
+      id: crypto.randomUUID(),
       code: room.code,
       key: room.key,
       startedAt: startedAt.current,

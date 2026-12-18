@@ -4,13 +4,64 @@ import { Link, navigate } from '../router.jsx';
 import SiteHeader from '../landing/SiteHeader.jsx';
 import { buttonClass, focusRing } from '../landing/ui.js';
 import { saveTeachingSession } from './teachingSession.js';
-import { clearLessonSummary, forgetLessonStudent, lessonLength, loadLessonSummary } from './lessonSummary.js';
+import { clearLessonSummary, forgetLessonStudent, lessonLength, loadLessonSummary, saveLessonSummary } from './lessonSummary.js';
+import { saveLessonNote } from './lessonNotesApi.js';
+import { useAccount } from '../account/account.js';
 
 const clock = (time) => new Date(time).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const listOf = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 const dots = { backgroundImage: 'radial-gradient(#e9e4d8 1px, transparent 1.2px)', backgroundSize: '22px 22px' };
 const card = 'rounded-[20px] border border-paper-edge bg-white';
 const nextLink = `flex min-h-[52px] items-center justify-between gap-3 rounded-[14px] border border-paper-edge bg-white px-4 font-semibold text-ink hover:border-slate-400 ${focusRing}`;
+
+const NOTE_MAX = 2000;
+
+// A private note about the lesson, saved to the tutor's account as they type.
+function NoteCard({ summary }) {
+  const { loading, tutor } = useAccount();
+  const [text, setText] = useState(summary.note || '');
+  const [state, setState] = useState(summary.note ? 'saved' : 'idle'); // idle | saving | saved | error
+  const latest = useRef(text), sent = useRef(summary.note || ''), timer = useRef(null);
+  const payload = (note) => ({ note, student: summary.student, lessonTitle: summary.lesson?.title || null, startedAt: summary.startedAt, endedAt: summary.endedAt, games: summary.games });
+  const flush = async (options) => {
+    clearTimeout(timer.current); timer.current = null;
+    const note = latest.current;
+    if (!summary.id || note === sent.current) return;
+    setState('saving');
+    try {
+      await saveLessonNote(summary.id, payload(note), options);
+      sent.current = note;
+      if (latest.current === note) setState(note.trim() ? 'saved' : 'idle');
+    } catch { setState('error'); }
+  };
+  // Leaving the page before the pause still saves what was typed.
+  useEffect(() => () => { if (timer.current) flush({ keepalive: true }); }, []);
+  const change = (value) => {
+    latest.current = value; setText(value);
+    saveLessonSummary(sessionStorage, { ...summary, note: value });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 800);
+  };
+  if (loading) return null;
+  return (
+    <section className={`${card} flex min-w-0 flex-col gap-2.5 px-6 py-5`} aria-labelledby='note-title'>
+      <h2 id='note-title' className='font-head text-lg font-semibold'>Private note <span className='font-sans text-sm font-medium text-slate-500'>Only you see this</span></h2>
+      {tutor && summary.id ? (
+        <>
+          <label htmlFor='lesson-note' className='sr-only'>Private note about this lesson</label>
+          <textarea id='lesson-note' rows={4} maxLength={NOTE_MAX} value={text} onChange={(event) => change(event.target.value)} onBlur={() => flush()}
+            placeholder='What went well, what to try next time…'
+            className='w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-base leading-relaxed text-ink placeholder:text-slate-400 focus:border-violet-500 focus:outline focus:outline-2 focus:outline-violet-200' />
+          <p aria-live='polite' className={`text-sm ${state === 'error' ? 'font-semibold text-rose-700' : state === 'saved' ? 'text-good' : 'text-slate-500'}`}>
+            {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved. Your recent notes are on your start page.' : state === 'error' ? <>Couldn’t save the note. <button type='button' onClick={() => { sent.current = null; flush(); }} className='underline underline-offset-2'>Try again</button></> : 'Saved to your account as you type.'}
+          </p>
+        </>
+      ) : (
+        <p className='text-slate-600'><Link to='/login' className='font-semibold text-ink underline decoration-slate-300 underline-offset-4 hover:decoration-ink'>Sign in</Link> to keep private notes from your lessons.</p>
+      )}
+    </section>
+  );
+}
 
 // The tutor's screen after End lesson: how it went, and what to do next.
 export default function LessonWrapUp() {
@@ -53,7 +104,8 @@ export default function LessonWrapUp() {
                   {[length, summary.startedAt && `${clock(summary.startedAt)} to ${clock(summary.endedAt)}`].filter(Boolean).join(' · ') || `Ended at ${clock(summary.endedAt)}`}
                 </p>
             </div>
-            <section className={`${card} order-1 min-w-0 self-start px-6 py-5 lg:order-none`} aria-labelledby='used-title'>
+            <div className='order-1 flex min-w-0 flex-col gap-5 lg:order-none'>
+            <section className={`${card} px-6 py-5`} aria-labelledby='used-title'>
                 <h2 id='used-title' className='font-head text-lg font-semibold'>What you used</h2>
                 <dl className='mt-2'>
                   {rows.map(([label, value]) => (
@@ -64,6 +116,8 @@ export default function LessonWrapUp() {
                   ))}
                 </dl>
             </section>
+            <NoteCard summary={summary} />
+            </div>
             <aside className='flex min-w-0 flex-col gap-4' aria-label='What next'>
               <div className='flex flex-col gap-3.5 rounded-[20px] bg-deep p-6 text-white'>
                 <h2 className='font-head text-xl font-semibold'>Teach again</h2>

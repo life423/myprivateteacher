@@ -16,8 +16,8 @@ describe('lesson summary', () => {
 
   it('saves and cleans the wrap-up', () => {
     const s = memory();
-    saveLessonSummary(s, { code: '4821', key: 'a'.repeat(32), startedAt: 0, endedAt: 42 * 60_000, student: ' Maya ', lesson: { title: 'Short a', reached: 4, total: 5 }, games: ['Word Ladder', 7, ''], pictures: 6 });
-    expect(loadLessonSummary(s)).toEqual({ code: '4821', key: 'a'.repeat(32), startedAt: 0, endedAt: 42 * 60_000, student: 'Maya', lesson: { title: 'Short a', reached: 4, total: 5 }, games: ['Word Ladder'], pictures: 6 });
+    saveLessonSummary(s, { id: 'lesson-1', note: 'Good', code: '4821', key: 'a'.repeat(32), startedAt: 0, endedAt: 42 * 60_000, student: ' Maya ', lesson: { title: 'Short a', reached: 4, total: 5 }, games: ['Word Ladder', 7, ''], pictures: 6 });
+    expect(loadLessonSummary(s)).toEqual({ id: 'lesson-1', note: 'Good', code: '4821', key: 'a'.repeat(32), startedAt: 0, endedAt: 42 * 60_000, student: 'Maya', lesson: { title: 'Short a', reached: 4, total: 5 }, games: ['Word Ladder'], pictures: 6 });
     clearLessonSummary(s);
     expect(loadLessonSummary(s)).toBeNull();
   });
@@ -25,7 +25,7 @@ describe('lesson summary', () => {
   it('leaves out what is malformed', () => {
     const s = memory();
     s.setItem('mpt.lessonSummary', JSON.stringify({ code: '12', key: 'nope', startedAt: 10, endedAt: 5, lesson: { title: '' } }));
-    expect(loadLessonSummary(s)).toMatchObject({ code: null, key: null, startedAt: null, lesson: null, games: [], pictures: 0 });
+    expect(loadLessonSummary(s)).toMatchObject({ id: null, note: '', code: null, key: null, startedAt: null, lesson: null, games: [], pictures: 0 });
     s.setItem('mpt.lessonSummary', '{broken');
     expect(loadLessonSummary(s)).toBeNull();
   });
