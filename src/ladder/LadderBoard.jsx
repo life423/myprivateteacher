@@ -3,11 +3,13 @@ import { Check, MoveHorizontal, Volume2, X } from 'lucide-react';
 import { useLadderSpace } from './useLadderSpace.js';
 import './ladder.css';
 import { tileKind } from '../../shared/tiles.js';
+import { useTileDrag } from '../useTileDrag.js';
 
 // The tutor supplies a private plan and a separate Check action. Otherwise
 // only show words already climbed, the boxes and the tiles.
-// Everything is a tap, as in the Alphabet Bridge: pick a tile, then tap the box it goes in.
-// Tapping a filled box with no tile picked empties it.
+// A tile can be dragged into a box, a placed tile dragged to another box (swapping with what's
+// there) or off the boxes to empty its box. Tapping works too: pick a tile, then tap its box;
+// tapping a filled box with no tile picked empties it.
 
 const TILE = {
   vowel: 'border-amber-600 bg-amber-200 text-slate-900',
@@ -48,6 +50,18 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio, pl
     host.current.firstElementChild.scrollTop = 0;
   }, [game.step, checked, host]);
   const full = game.boxes.every((tile) => tile !== null);
+  const drag = useTileDrag((from, target) => {
+    const box = target === null ? null : Number(target);
+    if (from.box === undefined) {
+      if (box !== null) onAct({ a: 'put', box, tile: from.tile });
+    } else if (box === null) onAct({ a: 'clear', box: from.box });
+    else if (box !== from.box) {
+      const there = game.boxes[box];
+      onAct({ a: 'put', box, tile: from.tile });
+      onAct(there ? { a: 'put', box: from.box, tile: there } : { a: 'clear', box: from.box });
+    }
+    onSelect(null);
+  }, { enabled: !solved });
   const tapBox = (box) => {
     if (solved) return;
     if (selected) onAct({ a: 'put', box, tile: selected });
@@ -59,7 +73,7 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio, pl
   else if (solved) status = <span className='text-emerald-700'>{game.check.shown ? 'Read it aloud.' : 'You built it!'} Listen for the next word.</span>;
   else if (marks) status = <span className='text-slate-800'>Keep ✓, move ↔, and try a new sound for ×.</span>;
   else if (selected) status = <span className='text-slate-700'>Now tap the box for <strong>{selected}</strong>.</span>;
-  else if (game.step === 0) status = <span className='text-slate-600'>Listen. Tap a tile, then a box.</span>;
+  else if (game.step === 0) status = <span className='text-slate-600'>Listen. Drag a tile to a box, or tap the tile, then the box.</span>;
   else status = <span className='text-slate-600'>Change <strong>one</strong> sound.</span>;
 
   return (
@@ -93,13 +107,14 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio, pl
                   key={box}
                   type='button'
                   data-ladder-box={box}
+                  data-drop-target={box}
                   data-mark={mark || undefined}
                   onClick={() => tapBox(box)}
                   disabled={solved}
                   aria-label={label}
                   className={`rounded-2xl border-4 transition-colors motion-reduce:transition-none ${mark ? BOX[mark] : selected ? 'border-violet-400 bg-violet-50 hover:bg-violet-100' : 'border-slate-300 bg-white'} ${!tile && !mark ? 'border-dashed' : ''} disabled:cursor-default disabled:opacity-100`}
                 >
-                  {tile && <span className={`ladder-letter rounded-xl border-2 font-bold shadow-sm ${TILE[tileKind(tile)]}`}>{tile}</span>}
+                  {tile && <span {...drag({ box, tile })} className={`ladder-letter rounded-xl border-2 font-bold shadow-sm ${TILE[tileKind(tile)]}`}>{tile}</span>}
                   {Icon && <Icon aria-hidden="true" className="absolute -right-1 -top-1 h-5 w-5 rounded-full bg-slate-900 p-0.5 text-white" />}
                 </button>
               );
@@ -117,6 +132,7 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio, pl
                   type='button'
                   aria-pressed={picked}
                   disabled={solved}
+                  {...drag({ tile })}
                   onClick={() => onSelect(picked ? null : tile)}
                   className={`flex items-center justify-center rounded-xl border-2 font-bold shadow-sm transition motion-reduce:transition-none disabled:opacity-40 ${TILE[tileKind(tile)]} ${picked ? 'scale-110 ring-4 ring-violet-400' : 'hover:-translate-y-0.5'}`}
                 >

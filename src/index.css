@@ -125,3 +125,9 @@ html {
 @media (prefers-reduced-motion: reduce) {
   .lesson-controls-enter, .lesson-controls-exit { animation: none; }
 }
+
+/* Dragging a game tile (useTileDrag.js). The tap-then-tap way keeps working alongside it. */
+[data-drag-source] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+[data-dragging] { opacity: .35; }
+[data-drag-ghost] { cursor: grabbing; box-shadow: 0 12px 24px rgb(15 23 42 / .25); opacity: .95; }
+[data-drop-over] { outline: 4px solid #7c3aed; outline-offset: 2px; }
