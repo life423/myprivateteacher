@@ -1,6 +1,6 @@
 import { PanelSheet, shortLandscapePanelWidth, TABLET_SHARE } from './PanelSheet.jsx';
 import { FloatingTools, FloatingVideo } from './FloatingTools.jsx';
-import SidebarResize, { useSidebarWidth, WORKSHEET_SIDEBAR } from './SidebarResize.jsx';
+import SidebarResize, { useSidebarWidth } from './SidebarResize.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
 import { BOARD_SHAPE } from '../../../shared/whiteboard.js';
@@ -141,10 +141,16 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
   const teacher = guideOpen !== undefined;
   const sidebar = useSidebarWidth(teacher, viewportWidth);
   const resizable = teacher && sidebar.maximum > 280;
-  // A tutor-only worksheet can take over the side column (below the video) on wide screens.
-  // The board shrinks to make room instead of being covered, and the video stays put.
-  const worksheetSidebar = useSidebarWidth(teacher, viewportWidth, WORKSHEET_SIDEBAR);
+  // A tutor-only worksheet can take over the side column (below the video) on wide screens,
+  // at the same width as everything else the column shows.
   const dockable = resizable && arrangement === 'side';
+  // The lesson plans open over the side column at the same width (see guideLayout.js).
+  const guideWidth = teacher && resizable && view.dock !== 'bottom' ? `${sidebar.width}px` : null;
+  useLayoutEffect(() => {
+    if (!guideWidth || typeof document === 'undefined') return undefined;
+    document.documentElement.style.setProperty('--teacher-sidebar-width', guideWidth);
+    return () => document.documentElement.style.removeProperty('--teacher-sidebar-width');
+  }, [guideWidth]);
   const guideDocked = tutorDesktop && guideOpen;
   const [railOpen, setRailOpen] = useState(() => !guideOpen);
   const railBeforeGuide = useRef(guideOpen ? true : null);
@@ -350,10 +356,8 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
           </div>
           {guideDocked && <div data-tutor-guide-reservation aria-hidden='true' style={{ width: TUTOR_GUIDE_WIDTH }} className='h-full shrink-0' />}
           <aside data-workspace-sidebar id="lesson-sidebar" aria-label='Lesson tools'
-            data-sidebar-takeover={takeover ? '' : undefined} data-dock-video={bottomDock ? '' : undefined} style={bottomDock ? { width: DOCK.video } : resizable ? { width: (takeover ? worksheetSidebar : sidebar).width } : undefined} hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`flex h-full min-h-0 shrink-0 flex-col gap-2 ${resizable ? 'teacher-sidebar relative' : '-m-1 w-64 overflow-hidden p-1 xl:w-72'} ${focus || guideDocked ? 'hidden' : ''}`}>
-            {resizable && !guideDocked && !focus && !bottomDock && (takeover
-              ? <SidebarResize key='worksheet' {...worksheetSidebar} label='Resize worksheet' />
-              : <SidebarResize key='lesson' {...sidebar} />)}
+            data-sidebar-takeover={takeover ? '' : undefined} data-dock-video={bottomDock ? '' : undefined} style={bottomDock ? { width: DOCK.video } : resizable ? { width: sidebar.width } : undefined} hidden={guideDocked || focus} inert={guideDocked || focus ? '' : undefined} className={`flex h-full min-h-0 shrink-0 flex-col gap-2 ${resizable ? 'teacher-sidebar relative' : '-m-1 w-64 overflow-hidden p-1 xl:w-72'} ${focus || guideDocked ? 'hidden' : ''}`}>
+            {resizable && !guideDocked && !focus && !bottomDock && <SidebarResize {...sidebar} label={takeover ? 'Resize worksheet' : undefined} />}
             <VideoPanel ladderActive={ladderActive} teacher={teacher} preview={showVideo ? null : preview} player={callPlayer} call={call} peerName={peerName} onExpand={expandVideo} />
             {takeover && <div data-sidebar-worksheet className='flex min-h-0 flex-1 flex-col'>{takeover}</div>}
             {!takeover && !bottomDock && panels.length > 1 && (

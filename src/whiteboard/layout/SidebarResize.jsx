@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { GripVertical } from 'lucide-react';
 
-const LESSON = { key: 'mpt.teacher.sidebarWidth', minimum: 256, initial: 280, limit: () => 480, share: 0.35, board: 736 };
-// A worksheet open beside the board (tutor only) gets its own, wider remembered width,
-// so reading a page never changes the teacher's usual sidebar.
-export const WORKSHEET_SIDEBAR = { key: 'mpt.teacher.worksheetSidebarWidth', minimum: 360, initial: viewport => Math.round(viewport * 0.42), limit: () => 960, share: 0.6, board: 560 };
+// One remembered width for the tutor's side column, whatever it shows (letters, sounds,
+// pictures, marks, games, a worksheet or the lesson plans), so the mouse never has to chase
+// a column that moves. Only dragging the divider changes it.
+const LESSON = { key: 'mpt.teacher.sidebarWidth', minimum: 256, initial: 280, limit: () => 960, share: 0.6, board: 560 };
 const minimum = LESSON.minimum;
 const initial = LESSON.initial;
 
