@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORK } from '../../../shared/tiles.js';
-import { defaultPictureCrop, findPicturePlacement, picturePlacement, picturePlacementObstacles, PICTURE_RESERVATION_MS } from './picturePlacement.js';
+import { defaultPictureCrop, findPicturePlacement, picturePlacement, picturePlacementObstacles, PICTURE_RESERVATION_MS, worksheetPageWidth } from './picturePlacement.js';
 import { rectangleIntersection } from './pictureGeometry.js';
 
 describe('direct picture placement', () => {
@@ -119,5 +119,60 @@ describe('pending picture placement reservations', () => {
     const next = findPicturePlacement({ w: 220, h: 220 }, { x: 210, y: 310 });
     expect(next.x).toBe(100);
     expect(next.y).toBe(200);
+  });
+});
+
+describe('worksheet page placement', () => {
+  const page = { id: 'p1', w: 1700, h: 2200 };
+  const bounds = { x: WORK.left, y: WORK.top, w: WORK.right - WORK.left, h: WORK.bottom - WORK.top };
+
+  it('starts a portrait page nearly as tall as the visible board, not card-sized', () => {
+    const crop = defaultPictureCrop(page);
+    const width = worksheetPageWidth(crop, bounds);
+    const placed = picturePlacement(page, undefined, { bounds, preferredWidth: width });
+    const height = placed.w * page.h / page.w;
+    expect(height).toBeGreaterThan(bounds.h * 0.9);
+    expect(height).toBeLessThanOrEqual(bounds.h);
+    expect(placed.w).toBeGreaterThan(220);
+  });
+
+  it('fits a landscape page to the board width', () => {
+    const wide = { id: 'p2', w: 4000, h: 1000 };
+    const width = worksheetPageWidth(defaultPictureCrop(wide), bounds);
+    expect(width).toBeCloseTo(bounds.w * 0.92, 1);
+  });
+
+  it('follows a zoomed-in view instead of the whole board', () => {
+    const view = { x: WORK.left, y: WORK.top, w: 600, h: 400 };
+    const placed = picturePlacement(page, undefined, { bounds: view, preferredWidth: worksheetPageWidth(defaultPictureCrop(page), view) });
+    expect(placed.w * page.h / page.w).toBeLessThanOrEqual(400);
+    expect(placed.placement.visible).toBe(true);
+  });
+
+  it('lays out three pages side by side without covering earlier ones', () => {
+    const placedPages = [];
+    for (let i = 0; i < 3; i += 1) {
+      const pic = { id: `p${i}`, w: 1700, h: 2200 };
+      const crop = defaultPictureCrop(pic);
+      const placed = picturePlacement(pic, undefined, { bounds, pieces: placedPages, preferredWidth: worksheetPageWidth(crop, bounds), shrink: true });
+      placedPages.push({ x: placed.x, y: placed.y, w: placed.w, h: placed.w * pic.h / pic.w });
+    }
+    for (let a = 0; a < placedPages.length; a += 1) for (let b = a + 1; b < placedPages.length; b += 1) {
+      expect(rectangleIntersection(placedPages[a], placedPages[b])).toBeFalsy();
+    }
+    expect(placedPages[0].h).toBeGreaterThan(bounds.h * 0.9);
+  });
+
+  it('only shrinks when asked', () => {
+    const pic = { id: 'q', w: 1700, h: 2200 };
+    const width = worksheetPageWidth(defaultPictureCrop(pic), bounds);
+    const first = picturePlacement(pic, undefined, { bounds, preferredWidth: width });
+    const blocker = [{ x: first.x, y: first.y, w: first.w, h: first.w * 22 / 17 }];
+    const crowded = picturePlacement({ ...pic, id: 'r' }, undefined, { bounds, pieces: [...blocker, { x: bounds.x, y: bounds.y, w: bounds.w, h: 10 }], preferredWidth: width });
+    expect(crowded.w).toBeCloseTo(first.w, 0);
+  });
+
+  it('ignores a missing crop', () => {
+    expect(worksheetPageWidth(null, bounds)).toBeUndefined();
   });
 });

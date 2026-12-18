@@ -4,8 +4,8 @@ import { card, primary, secondary } from './pictureStyles.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Eye, LayoutGrid, Plus } from 'lucide-react';
 import PdfWorksheetImport from './PdfWorksheetImport.jsx';
-import { MAX_PICTURES } from '../../../shared/pieces.js';
-import { defaultPictureCrop, picturePlacement } from '../objects/picturePlacement.js';
+import { MAX_PICTURES, cleanCrop } from '../../../shared/pieces.js';
+import { defaultPictureCrop, picturePlacement, worksheetPageWidth } from '../objects/picturePlacement.js';
 import { matchingMaterials } from './materialsView.js';
 import { cleanPictureLibraryView, emptyPictureLibraryView, libraryFaceCrop } from './libraryCatalog.js';
 import './pictureLibrary.css';
@@ -153,9 +153,11 @@ export default function PicturesPanel({
   const placePicture = (picture, title = 'Picture', { crop, keepOpen = false } = {}) => {
     const centre = stageApi?.current?.centre?.();
     const bounds = stageApi?.current?.bounds?.();
-    const placement = picturePlacement(picture, centre, { bounds, crop });
+    const page = worksheet || picture?.material === 'worksheet';
+    const preferredWidth = page ? worksheetPageWidth(cleanCrop(crop || defaultPictureCrop(picture), picture), bounds) : undefined;
+    const placement = picturePlacement(picture, centre, { bounds, crop, preferredWidth });
     if (!placement || !onPlace) return false;
-    const pieceId = onPlace({ ...placement, automatic: true, centre, bounds });
+    const pieceId = onPlace({ ...placement, automatic: true, centre, bounds, ...(preferredWidth ? { preferredWidth, shrink: true } : {}) });
     const status = stageApi?.current?.placementStatus?.();
     if (!pieceId) {
       setNote(status?.error || 'This picture could not be added to the board. Please try again.');

@@ -62,7 +62,7 @@ export function useBoardObjects({
     () => {
       const allowed = () => pageSession.current.ready && pageSession.current.current(actionScope);
       const sendBound = message => sendPageMessage(message, actionScope);
-      const add = ({ offer, region, pic, crop, content: suppliedContent, x, y, w, automatic = false, centre, bounds, preferredWidth }) => {
+      const add = ({ offer, region, pic, crop, content: suppliedContent, x, y, w, automatic = false, centre, bounds, preferredWidth, shrink = false }) => {
         if (!allowed()) return null;
         const obstacles = picturePlacementObstacles([...pieces.current.values()], pendingPieces.current);
         if (obstacles.length >= MAX_PIECES) {
@@ -85,7 +85,7 @@ export function useBoardObjects({
         else if (standalone) {
           const at = findPicturePlacement(size, centre, { pieces: obstacles, bounds });
           placed = at && { ...at, w: size.w, placement: at };
-        } else placed = picturePlacement(picture, centre, { pieces: obstacles, bounds, crop: chosen, preferredWidth, content });
+        } else placed = picturePlacement(picture, centre, { pieces: obstacles, bounds, crop: chosen, preferredWidth, content, shrink });
         if (!placed) return null;
         const id = makeId('piece');
         const piece = { id, offer, region, pic: standalone ? null : pic, crop: chosen, ...(content && { content }), x: placed.x, y: placed.y, w: automatic ? placed.w : size.w };
