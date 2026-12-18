@@ -93,7 +93,7 @@ async function start() {
     if (/^\/(?:api|auth)(?:\/|$)|^\/healthz(?:\?|$)/.test(request.url || '')) app(request, response);
     else vite.middlewares(request, response, () => { response.statusCode = 404; response.end('Not found'); });
   } : app);
-  realtime = attachRealtime(server, { allowedOrigins, canStartLesson: async () => ({ ok: true }) });
+  realtime = attachRealtime(server, { allowedOrigins, maxRoomsPerIp: 100, canStartLesson: async () => ({ ok: true }) });
   await new Promise((done, fail) => { server.once('error', fail); server.listen(0, '127.0.0.1', done); });
   const base = `http://127.0.0.1:${server.address().port}`;
   allowedOrigins.add(base);
