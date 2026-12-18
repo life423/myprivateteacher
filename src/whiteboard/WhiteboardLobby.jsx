@@ -22,7 +22,7 @@ function StudentCard() {
     <section aria-labelledby='student-title' className={`${card} border-amber-300 shadow-[0_24px_48px_-32px_rgba(120,53,15,0.35)]`}>
       <Tile letter='s' tone='student' />
       <h2 id='student-title' className='font-head text-card font-bold'>I’m a student</h2>
-      <LessonJoinForm inDialog />
+      <LessonJoinForm />
     </section>
   );
 }
@@ -53,7 +53,7 @@ function TutorStart() {
       <Link to='/lessons' className={nextLink}><span className='flex items-center gap-2'><BookOpen className='h-5 w-5 text-slate-500' aria-hidden='true' />Prepare a lesson</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
       <Link to='/calendar' className={nextLink}><span className='flex items-center gap-2'><CalendarDays className='h-5 w-5 text-slate-500' aria-hidden='true' />Calendar</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
       {joining ? (
-        <div className={`${card} border-amber-300`}><LessonJoinForm inDialog /></div>
+        <div className={`${card} border-amber-300`}><LessonJoinForm /></div>
       ) : (
         <button type='button' onClick={() => setJoining(true)} className={`self-center rounded-lg px-2 py-2 text-sm font-semibold text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-ink ${focusRing}`}>
           Trying the student view? Enter a code
