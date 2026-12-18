@@ -62,6 +62,11 @@ export default function PrivacyPage() {
         changes and cancellations. These records stay under the tutor’s account and are not shown on the student’s board.
       </P>
       <P>
+        <strong>Lesson notes.</strong> When a tutor writes a private note after a lesson, we store it with the lesson’s
+        student name (if the lesson came from the calendar), lesson plan title, games played and start and end times.
+        Only that tutor can see these notes, and they are deleted with the tutor’s account.
+      </P>
+      <P>
         <strong>Lesson invoices.</strong> We store the sender and recipient details a tutor enters, optional contact and
         address information, student name, lesson descriptions, amounts, currency, dates and notes. We also keep invoice
         status and payment records, including manual entries and corrections, online payment references, credits, refunds

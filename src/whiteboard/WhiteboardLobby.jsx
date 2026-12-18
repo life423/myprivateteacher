@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, CalendarDays } from 'lucide-react';
 import { Link } from '../router.jsx';
 import SiteHeader from '../landing/SiteHeader.jsx';
@@ -6,6 +6,8 @@ import LessonJoinForm from '../landing/LessonJoinForm.jsx';
 import { buttonClass, focusRing } from '../landing/ui.js';
 import { useAccount } from '../account/account.js';
 import '../landing/landing.css';
+import { deleteLessonNote, listLessonNotes } from './lessonNotesApi.js';
+import { lessonLength } from './lessonSummary.js';
 
 const dots = { backgroundImage: 'radial-gradient(#e9e4d8 1px, transparent 1.2px)', backgroundSize: '22px 22px' };
 const card = 'flex min-w-0 flex-col gap-3.5 rounded-3xl border bg-white p-6 sm:p-7';
@@ -39,6 +41,52 @@ function TutorCard() {
   );
 }
 
+const day = (time) => new Date(time).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+
+function LessonNote({ note, onDeleted }) {
+  const [asking, setAsking] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const remove = async () => {
+    try { await deleteLessonNote(note.id); onDeleted(note.id); } catch { setFailed(true); }
+  };
+  const details = [day(note.endedAt), note.student, lessonLength(note.startedAt, note.endedAt), note.lessonTitle].filter(Boolean).join(' · ');
+  return (
+    <li className='border-t border-[#f1ece2] py-3 first:border-t-0'>
+      <p className='text-sm text-slate-600'>{details}</p>
+      <p className='mt-1 whitespace-pre-line leading-relaxed'>{note.note}</p>
+      <div className='mt-1.5 flex flex-wrap items-center gap-2 text-sm'>
+        {asking ? (
+          <>
+            <span className='text-slate-700'>Delete this note?</span>
+            <button type='button' onClick={remove} className={`min-h-9 rounded-lg bg-slate-800 px-3 font-semibold text-white hover:bg-slate-900 ${focusRing}`}>Delete</button>
+            <button type='button' onClick={() => setAsking(false)} className={`min-h-9 rounded-lg px-3 font-semibold text-slate-700 hover:bg-slate-100 ${focusRing}`}>Keep</button>
+          </>
+        ) : (
+          <button type='button' onClick={() => setAsking(true)} aria-label={`Delete note from ${details}`} className={`min-h-9 rounded-lg px-1 font-semibold text-slate-500 underline decoration-slate-300 underline-offset-4 hover:text-ink ${focusRing}`}>Delete</button>
+        )}
+        {failed && <span role='alert' className='font-semibold text-rose-700'>Couldn’t delete. Try again.</span>}
+      </div>
+    </li>
+  );
+}
+
+// The tutor's notes from their last few lessons, newest first.
+function RecentNotes() {
+  const [notes, setNotes] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    listLessonNotes(controller.signal).then(setNotes).catch(() => { if (!controller.signal.aborted) setNotes([]); });
+    return () => controller.abort();
+  }, []);
+  if (!notes?.length) return null;
+  return (
+    <section aria-labelledby='notes-title' className={`${card} border-paper-edge`}>
+      <h2 id='notes-title' className='font-head text-lg font-semibold'>Your recent lesson notes <span className='font-sans text-sm font-medium text-slate-500'>Only you see these</span></h2>
+      <ul>{notes.map((note) => <LessonNote key={note.id} note={note} onDeleted={(id) => setNotes((all) => all.filter((n) => n.id !== id))} />)}</ul>
+    </section>
+  );
+}
+
 // A signed-in tutor's start: their own lesson, with no student join card in the way.
 function TutorStart() {
   const [joining, setJoining] = useState(false);
@@ -52,6 +100,7 @@ function TutorStart() {
       </section>
       <Link to='/lessons' className={nextLink}><span className='flex items-center gap-2'><BookOpen className='h-5 w-5 text-slate-500' aria-hidden='true' />Prepare a lesson</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
       <Link to='/calendar' className={nextLink}><span className='flex items-center gap-2'><CalendarDays className='h-5 w-5 text-slate-500' aria-hidden='true' />Calendar</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
+      <RecentNotes />
       {joining ? (
         <div className={`${card} border-amber-300`}><LessonJoinForm /></div>
       ) : (

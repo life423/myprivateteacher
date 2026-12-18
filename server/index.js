@@ -18,6 +18,8 @@ import { lessonRoutes } from './lessonRoutes.js';
 import { connectLessonTemplates, templateRoutes } from './lessonTemplates.js';
 import { connectScheduling } from './scheduling.js';
 import { schedulingRoutes } from './schedulingRoutes.js';
+import { connectLessonNotes } from './lessonNotes.js';
+import { lessonNoteRoutes } from './lessonNoteRoutes.js';
 import { connectInvoices } from './invoices.js';
 import { invoiceRoutes } from './invoiceRoutes.js';
 import { connectInvoicePayments } from './invoicePayments.js';
@@ -126,7 +128,7 @@ function sameSite(req) {
   return !origin || sameOrigin(origin, req.get('host'));
 }
 
-export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments } = {}) {
+export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes } = {}) {
   const gate = lessonGate({ accounts, billing, requirePlan });
   const app = express();
   app.disable('x-powered-by');
@@ -238,6 +240,7 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
   app.use('/api/lesson-templates', templateRoutes({ templates, currentTutor }));
   app.use('/api/lessons', lessonRoutes({ lessons, templates, currentTutor, sameSite, library, imageType }));
   app.use('/api/schedule', schedulingRoutes({ scheduling, currentTutor, sameSite }));
+  app.use('/api/lesson-notes', lessonNoteRoutes({ notes: lessonNotes, currentTutor, sameSite }));
   app.use('/api/invoices', invoiceRoutes({ invoices, currentTutor, sameSite }));
   installInvoicePaymentRoutes({ app, payments: invoicePayments, invoices, currentTutor, sameSite });
   // Phoneme Pop's words, by level. Anyone may read them; the game falls back to its own if this fails.
@@ -407,16 +410,18 @@ export function start(port = PORT) {
   warmDatabase(process.env.MONGODB_URI); // connect now, not on the first visitor's request
   const library = connectLibrary();
   const templates = connectLessonTemplates();
-  let lessons = null, scheduling = null, invoices = null;
+  let lessons = null, scheduling = null, invoices = null, lessonNotes = null;
   const accounts = connectAccounts({ beforeDelete: async id => {
     // Close payable links before removing the private records they belong to.
     await invoices?.deleteOwner(id);
     await scheduling?.deleteOwner(id);
+    await lessonNotes?.deleteOwner(id);
     await lessons?.deleteOwner(id);
     await invoicePayments?.scrubOwner(id);
   } });
   if (accounts) lessons = connectLessons({ templates, ownerExists: id => accounts.isActive(id) });
   if (accounts) scheduling = connectScheduling({ lessons, ownerExists: id => accounts.isActive(id) });
+  if (accounts) lessonNotes = connectLessonNotes({ ownerExists: id => accounts.isActive(id) });
   const invoicePayments = connectInvoicePayments({ accounts });
   if (accounts) invoices = connectInvoices({ scheduling, payments: invoicePayments, ownerExists: id => accounts.isActive(id) });
   if (accounts) console.log('Tutor sign-in connected');
@@ -431,7 +436,7 @@ export function start(port = PORT) {
   if (lessons) console.log('Saved lesson storage configured');
   // Lessons running now, for the admin panel (the realtime server starts just below).
   const liveLessons = () => (realtime ? { lessons: realtime.rooms.size, withStudent: [...realtime.rooms.values()].filter((r) => r.student).length } : null);
-  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments }));
+  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes }));
   realtime = attachRealtime(server, {
     allowOrigin: socketOrigins({ canonicalHost: CANONICAL_HOST, extra: process.env.EXTRA_ORIGINS }),
     turn: { host: process.env.TURN_HOST, secret: process.env.TURN_SECRET, tls: process.env.TURN_TLS === 'true' },

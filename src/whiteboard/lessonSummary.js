@@ -52,6 +52,8 @@ export function loadLessonSummary(storage) {
     }
     : null;
   return {
+    id: typeof saved.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(saved.id) ? saved.id : null,
+    note: typeof saved.note === 'string' ? saved.note.slice(0, 2000) : '',
     code: isRoomCode(saved.code) ? saved.code : null,
     key: typeof saved.key === 'string' && /^[0-9a-f]{32}$/.test(saved.key) ? saved.key : null,
     startedAt,
