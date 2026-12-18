@@ -2,7 +2,7 @@ import { STAGE } from '../../shared/whiteboard.js';
 
 import { DRAW_PER_SECOND, MAX_STROKES, totalStrokes, isStrokeId } from './limits.js';
 
-const TOOLS = new Set(['pen', 'eraser']);
+const TOOLS = new Set(['pen', 'highlighter', 'eraser']);
 
 const MAX_STROKE_NUMBERS = 8000; // 4,000 points
 const MAX_CHUNK_NUMBERS = 256;

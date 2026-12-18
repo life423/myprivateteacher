@@ -2,7 +2,7 @@ import { LETTERS } from '../../shared/whiteboard.js';
 import { isHandSize } from '../../shared/handSizes.js';
 import { POINTER_PER_SECOND } from './limits.js';
 
-const MODES = new Set(['pen', 'eraser', 'none']); // what a shared pointer shows
+const MODES = new Set(['pen', 'highlighter', 'eraser', 'none']); // what a shared pointer shows
 
 const clamp01 = (n) => Math.min(1, Math.max(0, n));
 

@@ -10,7 +10,7 @@ import PieceImage from '../objects/PieceImage.jsx';
 import PictureLayers from '../objects/PictureLayers.jsx';
 import { soundBoxAt, soundBoxButtonRect, soundTapCanFinish, SOUND_TAP_SLOP } from './soundBoxInteraction.js';
 import ObjectToolbar from '../objects/ObjectToolbar.jsx';
-import { STUDENT_LAYER, TUTOR_LAYER, insideBoard } from './board.js';
+import { HIGHLIGHT_OPACITY, STUDENT_HIGHLIGHTS, STUDENT_LAYER, TUTOR_HIGHLIGHTS, TUTOR_LAYER, insideBoard } from './board.js';
 import { BOARD, STAGE, boardRect, clamp, letterAt } from '../../../shared/whiteboard.js';
 import { TILE_HEIGHT, clampTile, snapTile, soundBoxTarget, soundBoxes, tileWidth } from '../../../shared/tiles.js';
 import { isFacePiece } from '../../../shared/pieces.js';
@@ -530,7 +530,7 @@ export default function Stage({
   const onPointerLeave = (event) => {
     if (event.pointerType !== 'mouse' || holding.current.size || tileDrag.current || pieceDrag.current) return;
     setGrip(null);
-    if (tool === 'pen' || tool === 'eraser') live.current.onLeave?.();
+    if (tool === 'pen' || tool === 'highlighter' || tool === 'eraser') live.current.onLeave?.();
   };
 
   let cursor = tool === 'none' ? '' : 'cursor-none';
@@ -591,6 +591,8 @@ export default function Stage({
           <PieceImage key={piece.id} piece={piece} pic={picById.get(piece.pic)} src={pictureSrc(piece.pic)} overlap={overlapState.get(piece.id)} />
         ))}
       </svg>
+      <InkCanvas board={board} layout={layout} include={TUTOR_HIGHLIGHTS} clip={clip} opacity={HIGHLIGHT_OPACITY} />
+      <InkCanvas board={board} layout={layout} include={STUDENT_HIGHLIGHTS} clip={clip} opacity={HIGHLIGHT_OPACITY} />
       <InkCanvas board={board} layout={layout} include={TUTOR_LAYER} clip={clip} />
       <InkCanvas board={board} layout={layout} include={STUDENT_LAYER} clip={clip} />
       <svg

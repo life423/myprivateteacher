@@ -1251,6 +1251,15 @@ describe('deleting an upload', () => {
 });
 
 describe('writing on a worksheet page', () => {
+  it('accepts the yellow highlighter on worksheet pages and on the board', async () => {
+    const { tutor, code } = await openRoom();
+    const { student } = await joinRoom(code);
+    tutor.send({ t: 's', id: 'hl1', tool: 'highlighter', x: 100, y: 200 });
+    expect(await student.take('s')).toMatchObject({ id: 'hl1', by: 'tutor', tool: 'highlighter' });
+    tutor.send({ t: 'p', x: 0.5, y: 0.5, m: 'highlighter' });
+    expect(await student.take('p')).toMatchObject({ m: 'highlighter' });
+  });
+
   it('shares ink both ways, lets the student write only with tools on, and keeps it for late joiners', async () => {
     const { tutor, code, key } = await openRoom();
     const pic = 'd'.repeat(32);

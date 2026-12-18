@@ -6,7 +6,7 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Columns, Eraser, FileText, Gamepad2, LayoutGrid, Maximize2, MousePointer2, Pencil, Trash2, Undo2, X } from 'lucide-react';
+import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid, Maximize2, MousePointer2, Pencil, Trash2, Undo2, X } from 'lucide-react';
 import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
@@ -33,7 +33,7 @@ import { useFrameState } from './useFrameState.js';
 import { useWhiteboard } from './useWhiteboard.js';
 import Stage from './stage/Stage.jsx';
 import BoardPages from './controls/BoardPages.jsx';
-import { INK } from './stage/board.js';
+import { HIGHLIGHT, INK } from './stage/board.js';
 import { STAGE } from '../../shared/whiteboard.js';
 import { useHands } from './stage/useHands.js';
 import WhiteboardLayout from './layout/WhiteboardLayout.jsx';
@@ -814,6 +814,13 @@ export default function TutorRoom() {
             swatch={INK.tutor}
             pressed={tool === 'pen'}
             onClick={() => chooseTool(tool === 'pen' ? 'none' : 'pen')}
+          />
+          <ToolButton
+            icon={Highlighter}
+            label='Highlight'
+            swatch={HIGHLIGHT}
+            pressed={tool === 'highlighter'}
+            onClick={() => chooseTool(tool === 'highlighter' ? 'none' : 'highlighter')}
           />
           <ToolButton
             icon={Eraser}
