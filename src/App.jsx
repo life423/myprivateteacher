@@ -33,6 +33,7 @@ const ArticulationCardPage = lazyPage(() =>
 const PhonemeSeparationGame = lazyPage(() => import('./phoneme-pop/components/PhonemeSeparationGame.jsx'));
 const BingoSolo = lazyPage(() => import('./bingo/BingoSolo.jsx'));
 const BridgeSolo = lazyPage(() => import('./bridge/BridgeSolo.jsx'));
+const LadderSolo = lazyPage(() => import('./ladder/LadderSolo.jsx'));
 const WhiteboardLobby = lazyPage(() => import('./whiteboard/WhiteboardLobby.jsx'));
 const TutorRoom = lazyPage(() => import('./whiteboard/TutorRoom.jsx'));
 const StudentRoom = lazyPage(() => import('./whiteboard/StudentRoom.jsx'));
@@ -75,6 +76,7 @@ function page(path) {
   if (path === '/activities') return { title: 'Reading games', needs: [GamesPage], element: <MovedTo to='/games' /> };
   if (path === '/sound-bingo') return one('Sound Bingo', BingoSolo);
   if (path === '/phoneme-pop') return one('Phoneme Pop', PhonemeSeparationGame);
+  if (path === '/word-ladder') return one('Word Ladder', LadderSolo);
   // Alphabet Bridge is run from the whiteboard; this is solo practice
   if (path === '/bridge') return one('Alphabet Bridge', BridgeSolo);
   // A student on the join page needs the lesson next: fetch it while they type the code.

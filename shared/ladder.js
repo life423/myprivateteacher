@@ -183,3 +183,24 @@ export function cleanLadderAct(act) {
   }
   return null;
 }
+
+// A gentle hint after a Check that missed, for solo play where no tutor is there to coach. It names
+// only the boxes to fix, never a sound, so it never gives the word away.
+export function ladderHint(state) {
+  if (!state?.check || isSolved(state)) return null;
+  const count = state.boxes.length;
+  const off = state.check.marks.map((mark, i) => (mark === 'right' ? -1 : i)).filter((i) => i >= 0);
+  if (!off.length) return null;
+  const names = off.map((i) => positionName(i, count));
+  const where = names.length === 1 ? `the ${names[0]} box` : `the ${names.slice(0, -1).join(', ')} and ${names.at(-1)} boxes`;
+  const moved = off.length > 1 && off.every((i) => state.check.marks[i] === 'moved');
+  return moved ? `Listen again. Those sounds are right but in the wrong boxes: swap ${where}.` : `Listen again, then try a new sound in ${where}.`;
+}
+
+// The ladder after this one in the same pattern, going round to the first again.
+export function nextChain(chainId) {
+  const chain = chainById(chainId);
+  if (!chain) return CHAINS[0].id;
+  const list = chainsFor(chain.pattern);
+  return list[(list.indexOf(chain) + 1) % list.length].id;
+}
