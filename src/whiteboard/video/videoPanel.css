@@ -1,29 +1,42 @@
 /* The sidebar resizes independently of the window. Keep the action and
    disclosure together when the label has extra space beside it. */
 [data-workspace-sidebar] [data-video-state] { container: video-panel / inline-size; }
+/* Spacing follows the app's 0.25rem scale and never grows with the sidebar, so
+   the row looks the same at the narrowest and widest sidebar widths. */
 .video-launcher {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
 }
 .video-launcher > span {
   flex: 1 0 auto;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .video-launcher > span,
 .video-launcher ~ p {
-  padding-inline-start: 4px;
+  padding-inline-start: 0.25rem;
 }
 .video-launcher > button:first-of-type {
-  padding-inline: clamp(16px, 5cqi, 24px);
+  padding-inline: 1rem;
 }
-/* The disclosure's 44px target is much wider than its 16px chevron. Let the
+/* The disclosure's 2.75rem target is much wider than its 1rem chevron. Let the
    target reach into the panel padding so the chevron sits as far from the
-   right edge as the label does from the left, without shrinking the target. */
+   right edge (1rem) as the label does from the left, without shrinking the target. */
 .video-launcher > button:last-of-type:not(:first-of-type) {
-  margin-inline: -10px;
+  margin-inline: -0.625rem;
 }
-@container video-panel (max-width: 15rem) {
+/* Phones and iPad portrait: the floating tile's Start video fills the row, so
+   the chevron has the same space on both sides at every tile width. */
+.video-start-row {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+.video-start-row > button:first-child {
+  flex: 1 1 auto;
+}
+@container video-panel (max-width: 13.75rem) {
   .video-launcher > span > svg { display: none; }
 }
 @container video-panel (max-width: 12.5rem) {
