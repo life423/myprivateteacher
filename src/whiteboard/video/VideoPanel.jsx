@@ -309,7 +309,9 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
   // In a single compact row only the padding surrounds the picture.
   // A second row needs another 44px for actions and an 8px gap.
   const padding = floating ? 16 : 24;
-  const previewHeight = Math.max(44, Math.min(compactGame ? budget / 6 : 96, budget - padding - (tiny ? 0 : 52)));
+  // On short game boards the student still needs to see their teacher's face:
+  // a large share of the space, never below 72px while the call buttons fit.
+  const previewHeight = Math.max(44, Math.min(compactGame ? Math.min(150, Math.max(72, budget * 0.42)) : 96, budget - padding - (tiny ? 0 : 52)));
   const compactFloating = floating && !open;
   const launcher = !floating && !on;
   const startLabel = call.status === 'starting' ? 'Starting…' : call.peerOnVideo ? 'Join video' : 'Start video';
@@ -335,13 +337,15 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
   );
 
   if (activityDock && active && !needsRetry) {
+    // The picture fills the whole card. Call buttons sit over its lower edge,
+    // as on the floating tile, instead of taking a row of their own.
     return <aside ref={panel} aria-label="Video call" data-video-state="expanded" data-video-window="activity">
       <div data-video-media className="camera-frame">
         {call.remoteStream ? <CallPlayer stream={call.remoteStream} player={player} preview={preview} onRatio={setRatio} />
-          : <div className="grid h-full place-items-center text-center text-xs font-semibold text-slate-600">{preview}{message}</div>}
+          : <div className="grid h-full place-items-center p-2 text-center text-xs font-semibold text-slate-600">{preview}{message}</div>}
       </div>
-      <div className="activity-call-buttons">
-        {call.remoteStream && expand}
+      {call.remoteStream && <div className="activity-expand">{expand}</div>}
+      <div className="activity-call-buttons" data-overlay={on ? '' : undefined}>
         {on ? <><DeviceToggles call={call} /><LeaveVideo call={call} /></> : startButton}
       </div>
     </aside>;
@@ -356,7 +360,7 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
       style={windowState?.style || (expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined)}
       className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
       {needsRetry && <p role="status" className={tiny ? 'sr-only' : 'text-center text-sm font-semibold text-slate-700'}>{call.problem}</p>}
-      {!free && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? 'col-start-2 row-start-1 flex items-center' : `flex min-h-11 items-center justify-between gap-1`}>
+      {!free && <div className={launcher ? 'video-launcher' : needsRetry ? 'flex justify-center' : slim ? `col-start-2 row-start-1 flex items-center ${compactGame ? 'flex-col justify-start' : ''}` : `flex min-h-11 items-center justify-between gap-1`}>
         {needsRetry ? <RetryVideo call={call} compact={tiny} /> : incoming ? expand : compactFloating && !on ? startButton : !folded && (
           <span className="flex min-w-0 items-center gap-1.5 text-sm font-bold text-slate-700">
             <Video className='h-4 w-4 shrink-0' aria-hidden='true' />

@@ -159,6 +159,7 @@ export async function checkSoundBingo({ tutor, student, context }, base, out) {
   for (const [width,height] of sizes) {
     await Promise.all(screens.map(p=>p.setViewportSize({width,height})));
     await visibleVideo(tutor);
+    await visibleVideo(student);
     await expect(student.getByRole('button', { name:'Show match' })).toHaveCount(0);
     for (const page of screens) {
       await reachable(page);
