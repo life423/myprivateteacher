@@ -8,6 +8,9 @@ import { BANNER, CARD, COLUMN, DIAGRAM, FONT, INSTRUCTION, MOUTH_REGION, PALETTE
 
 const DIAGRAMS = import.meta.glob('../assets/articulation/*.svg', { eager: true, query: '?url', import: 'default' });
 const PHOTOS = import.meta.glob('../assets/articulation/photos/*.{jpg,jpeg,png,webp}', { eager: true, query: '?url', import: 'default' });
+// 640px-wide copies for small pictures (the public mouth pictures page), so a phone doesn't
+// download the full card photo to show it at a quarter of the screen.
+const SMALL_PHOTOS = import.meta.glob('../assets/articulation/photos/small/*.webp', { eager: true, query: '?url', import: 'default' });
 
 const diagramFor = (id) => DIAGRAMS[`../assets/articulation/${id}.svg`] || null;
 // The photo file for a photo key: src/assets/articulation/photos/<key>.webp (or .jpg, .png).
@@ -19,6 +22,13 @@ function fileFor(key) {
 // The front-mouth photo for a card's frontPhotoKey: its own photo, or the closest group's photo
 // if it has a stand-in, or null (the card shows its placeholder). Several cards can share one.
 export const photoFor = (key) => fileFor(key) || fileFor(FRONT_PHOTO_STAND_INS[key]);
+
+// The small copy of the same photo as photoFor, or null if it has none.
+export function smallPhotoFor(key) {
+  const full = photoFor(key);
+  const name = full && Object.keys(PHOTOS).find((file) => PHOTOS[file] === full)?.split('/').pop().replace(/\.\w+$/, '');
+  return (name && SMALL_PHOTOS[`../assets/articulation/photos/small/${name}.webp`]) || null;
+}
 
 // 'photo' (its own), 'stand-in' (the closest group's) or 'missing'.
 export function photoStatus(key) {

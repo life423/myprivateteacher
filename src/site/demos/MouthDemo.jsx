@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { popSounds } from '../../../shared/popSounds.js';
-import { photoFor } from '../../articulation/ArticulationCard.jsx';
+import { photoFor, smallPhotoFor } from '../../articulation/ArticulationCard.jsx';
 import { phonemeDiagramUrl } from '../../articulation/phonemeDiagrams.js';
 import { phonemeArticulationById } from '../../data/phonemeArticulation.js';
 import { useCueAudio } from '../../landing/useCueAudio.js';
@@ -57,7 +57,7 @@ export default function MouthDemo() {
         <div className='order-first min-w-0 md:order-none' aria-live='polite'>
           <div className='grid grid-cols-2 gap-3'>
             <figure className='site-mouth'>
-              <img src={photoFor(card.photoKey)} alt={`Mouth from the front for the ${card.title.toLowerCase()}`} width='400' height='400' />
+              <img src={smallPhotoFor(card.photoKey) || photoFor(card.photoKey)} alt={`Mouth from the front for the ${card.title.toLowerCase()}`} width='400' height='400' />
               <figcaption>Front</figcaption>
             </figure>
             <figure className='site-mouth'>
