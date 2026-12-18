@@ -71,6 +71,8 @@ function clientIp(req) {
 export function attachRealtime(server, options = {}) {
   const {
     allowedOrigins = new Set(),
+    // (origin, host) => boolean. Defaults to exact matches against allowedOrigins.
+    allowOrigin = (origin) => allowedOrigins.has(origin),
     tutorGraceMs = 60_000,
     maxRooms = 500,
     maxRoomsPerIp = 10,
@@ -535,7 +537,7 @@ export function attachRealtime(server, options = {}) {
     } catch {
       // A malformed request target is rejected like any other invalid upgrade.
     }
-    if (pathname !== '/ws' || !allowedOrigins.has(req.headers.origin)) {
+    if (pathname !== '/ws' || !allowOrigin(req.headers.origin, req.headers.host)) {
       socket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
       socket.destroy();
       return;

@@ -21,17 +21,12 @@ import { connectInvoices } from './invoices.js';
 import { invoiceRoutes } from './invoiceRoutes.js';
 import { connectInvoicePayments } from './invoicePayments.js';
 import { installInvoicePaymentRoutes } from './invoicePaymentRoutes.js';
+import { sameOrigin, socketOrigins } from './origins.js';
 
 const PORT = Number(process.env.PORT) || 8080;
 const CANONICAL_HOST = process.env.CANONICAL_HOST || 'myprivateteacher.com';
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
-const ALLOWED_ORIGINS = new Set([
-  `https://${CANONICAL_HOST}`,
-  'http://localhost:3000',
-  'http://localhost:8080',
-  ...(process.env.EXTRA_ORIGINS ? process.env.EXTRA_ORIGINS.split(',') : []),
-]);
 
 const SECURITY_HEADERS = {
   'Strict-Transport-Security': 'max-age=31536000',
@@ -95,14 +90,11 @@ export function lessonGate({ accounts, billing } = {}) {
 }
 
 // A request made by this site's own pages (not a form or script on another website).
+// Cross-site requests from browsers always carry an Origin; requests without one are
+// same-site navigations or non-browser clients, which hold no visitor's cookies.
 function sameSite(req) {
   const origin = req.get('origin');
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === req.get('host');
-  } catch {
-    return false;
-  }
+  return !origin || sameOrigin(origin, req.get('host'));
 }
 
 export function createApp({ pictures, library, accounts, billing, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments } = {}) {
@@ -394,7 +386,7 @@ export function start(port = PORT) {
   const liveLessons = () => (realtime ? { lessons: realtime.rooms.size, withStudent: [...realtime.rooms.values()].filter((r) => r.student).length } : null);
   const server = http.createServer(createApp({ pictures, library, accounts, billing, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments }));
   realtime = attachRealtime(server, {
-    allowedOrigins: ALLOWED_ORIGINS,
+    allowOrigin: socketOrigins({ canonicalHost: CANONICAL_HOST, extra: process.env.EXTRA_ORIGINS }),
     turn: { host: process.env.TURN_HOST, secret: process.env.TURN_SECRET, tls: process.env.TURN_TLS === 'true' },
     canStartLesson: lessonGate({ accounts, billing }),
   });

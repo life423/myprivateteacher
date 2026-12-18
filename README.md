@@ -55,7 +55,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Vite forwards API, authentication, and WebSocket requests to the Node server on port `8080`. To try both roles, start a [local whiteboard](http://localhost:3000/whiteboard/teach) and open the lesson link in a second browser window.
+Open [localhost:3000](http://localhost:3000). Vite forwards API, authentication, and WebSocket requests to the Node server on port `8080`. Set `FRONTEND_PORT` to use another port; see [development](docs/development.md) for local Google sign-in. To try both roles, start a [local whiteboard](http://localhost:3000/whiteboard/teach) and open the lesson link in a second browser window.
 
 The basic whiteboard runs without cloud credentials. See the [development guide](docs/development.md) to configure Google sign-in, storage, payments, and video relay services.
 

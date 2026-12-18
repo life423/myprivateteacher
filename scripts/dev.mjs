@@ -107,7 +107,7 @@ async function waitForBackend(port, signal) {
 export async function runDev({
   cwd = ROOT,
   backendPort = 8080,
-  frontendPort = 3000,
+  frontendPort = Number(process.env.FRONTEND_PORT) || 3000,
   backendArgs,
   frontendArgs = ['node_modules/vite/bin/vite.js'],
   env = process.env,
@@ -175,8 +175,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.once('SIGINT', stop);
     process.once('SIGTERM', stop);
     try {
-      console.log('Starting backend :8080 and Vite :3000. Ctrl+C stops both.');
-      process.exitCode = await runDev({ signal: controller.signal });
+      const frontendPort = Number(process.env.FRONTEND_PORT) || 3000;
+      console.log(`Starting backend :8080 and Vite :${frontendPort}. Ctrl+C stops both.`);
+      process.exitCode = await runDev({ frontendPort, signal: controller.signal });
     } catch (error) {
       console.error(`Development startup stopped: ${error.message}`);
       process.exitCode = 1;

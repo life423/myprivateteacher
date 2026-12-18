@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The development script starts the API and WebSocket server on port 8080 before starting Vite. Vite proxies `/auth`, `/api`, and `/ws` to that server, preserving the browser host for session cookies and same-site checks. Both ports must be free. Ctrl+C stops both processes, including owned child processes on Windows. To use separate terminals, run `npm run server` and `npm run dev:client`.
+Open [localhost:3000](http://localhost:3000). The development script starts the API and WebSocket server on port 8080 before starting Vite. Vite proxies `/auth`, `/api`, and `/ws` to that server, preserving the browser host for session cookies and same-site checks. Both ports must be free. If something else holds 3000, run `FRONTEND_PORT=3001 npm run dev` (or `FRONTEND_PORT=3001 npm run dev:client`); sign-in cookies, same-site checks and the classroom socket all follow the page's own origin, so no other setting changes. Ctrl+C stops both processes, including owned child processes on Windows. To use separate terminals, run `npm run server` and `npm run dev:client`.
 
 On Windows and macOS the backend watches only `server/` and `shared/`. Restart the development server after changing the optional root `.env` file. Keep credentials out of Git and the client bundle.
 
@@ -21,13 +21,15 @@ On Windows and macOS the backend watches only `server/` and `shared/`. Restart t
 
 | Feature | Configuration |
 | --- | --- |
-| Tutor accounts | Set `MONGODB_URI` and `GOOGLE_CLIENT_ID`. Register `http://localhost` and `http://localhost:3000` as authorized JavaScript origins for the Google web client. |
+| Tutor accounts | Set `MONGODB_URI` and `GOOGLE_CLIENT_ID`. Register `http://localhost` and each dev origin you use (`http://localhost:3000`, plus e.g. `http://localhost:3001` with `FRONTEND_PORT`) as authorized JavaScript origins for the Google web client. |
 | Shared picture library | Set `MONGODB_URI` and `AZURE_STORAGE_ACCOUNT`. Run `az login` with an identity that has Blob data access. Allow the development IP in the Cosmos DB firewall. |
 | Saved preparation | The database holds plans and metadata. The server needs read, write, and delete access to the `private-lessons/` prefix of the private `library` Blob container for saved materials. |
 | Tutor subscriptions and invoices | Subscription checkout and teacher invoice payments have separate configuration. See [invoicing](invoicing.md) and [Stripe integration history](stripe-invoice-payments.md) before enabling online payments. |
 | Video relay | Set `TURN_HOST`, `TURN_SECRET`, and `TURN_TLS` for the relay. See [Video transport](#video-transport). |
 
-Google sign-in uses a popup. An `origin_mismatch` usually means the current browser origin is missing from the authorized origins. No localhost redirect callback is needed. The backend verifies the Google ID token before creating an account session. If verification succeeds but saving the session fails, check database connectivity and firewall rules. The server retries initial connections with bounded backoff and does not replay account writes.
+Google sign-in uses a popup. An `origin_mismatch` usually means the current browser origin is missing from the authorized origins; in development the sign-in page names the origin to register under the button. No localhost redirect callback is needed, and there is deliberately no development sign-in bypass: local sessions are real Google sign-ins checked by the same server code as production.
+
+The server accepts state-changing requests and the classroom WebSocket only from pages whose `Origin` matches the host they were sent to ([origins.js](../server/origins.js)). This one rule covers production, the built app on 8080 and Vite on any port. `EXTRA_ORIGINS` (comma-separated) adds cross-host origins for the socket only. The backend verifies the Google ID token before creating an account session. If verification succeeds but saving the session fails, check database connectivity and firewall rules. The server retries initial connections with bounded backoff and does not replay account writes.
 
 For an isolated local whiteboard preview without billing, use a fresh checkout without cloud credentials. If an existing local environment already enables billing, `STRIPE_SECRET_KEY= npm run dev` in a POSIX shell clears that setting for the launched process only. This does not sign in a tutor or enable account or admin features. Restart normally to restore the configured gate.
 

@@ -27,6 +27,9 @@ export default function GoogleButton({ clientId, onSignedIn, width = 300 }) {
   const onSignedInRef = useRef(onSignedIn);
   onSignedInRef.current = onSignedIn;
   const [error, setError] = useState(null);
+  // Development only: Google refuses the popup on any origin not registered for this
+  // client ID, and says so only in the console. Name the origin to register.
+  const devOrigin = import.meta.env.DEV ? globalThis.location?.origin : null;
 
   useEffect(() => {
     let live = true;
@@ -77,6 +80,12 @@ export default function GoogleButton({ clientId, onSignedIn, width = 300 }) {
       {error && (
         <p role='alert' className='text-sm font-semibold text-rose-700'>
           {error}
+        </p>
+      )}
+      {devOrigin && (
+        <p className='max-w-xs text-xs text-slate-400'>
+          Development: Google sign-in works here only if {devOrigin} is an authorized JavaScript origin of this Google
+          client.
         </p>
       )}
     </div>
