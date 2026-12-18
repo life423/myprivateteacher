@@ -2,7 +2,7 @@ import { PictureEditor } from './PictureEditor.jsx';
 import { LibraryCatalog } from './LibraryCatalog.jsx';
 import { card, primary, secondary } from './pictureStyles.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, Eye, LayoutGrid, Plus } from 'lucide-react';
+import { Check, Eye, LayoutGrid, Plus, X } from 'lucide-react';
 import PdfWorksheetImport from './PdfWorksheetImport.jsx';
 import { documentPages } from './worksheetPages.js';
 import { cleanCrop, uploadKind, uploadLimit } from '../../../shared/pieces.js';
@@ -63,6 +63,9 @@ export default function PicturesPanel({
   openPictureRequest,
   onViewPicture,
   incomingFile = null,
+  onRemove = null, // tutor: delete an upload (TutorRoom shows Undo before it goes)
+  onWorksheetReady, // a new worksheet's first page is in (its id)
+  onImportDone, // every page of a dropped or uploaded worksheet is in, or the import stopped
   onIncomingTaken,
   onCropPiece,
   onCancelCrop,
@@ -201,7 +204,7 @@ export default function PicturesPanel({
       else if (result?.id) {
         const picture = { ...pictures.find((p) => p.id === result.id), ...result };
         // A worksheet opens ready to use; a picture goes straight onto the board.
-        if (worksheet) { onPlaced?.({ keepOpen: true, id: result.id }); setOpenId(result.id); }
+        if (worksheet) { onPlaced?.({ keepOpen: true, id: result.id }); setOpenId(result.id); onWorksheetReady?.(result.id); }
         else if (!placePicture(picture, picture.title, { keepOpen: view.keepOpen })) {
           setOpenId(result.id);
           setNote('Picture uploaded. Add it to the board below, or choose a part.');
@@ -211,6 +214,7 @@ export default function PicturesPanel({
       setNote('The picture couldn’t be uploaded. Please try again.');
     } finally {
       working(false);
+      if (worksheet) onImportDone?.();
     }
   };
 
@@ -235,8 +239,10 @@ export default function PicturesPanel({
   };
 
   // A file dropped or pasted onto the lesson (TutorRoom) comes here once the panel is open.
+  const takenIncoming = useRef(null);
   useEffect(() => {
-    if (!incomingFile || !canAdd || !uploadsReady || browseOnly || busyRef.current) return;
+    if (!incomingFile || takenIncoming.current === incomingFile || !canAdd || !uploadsReady || browseOnly || busyRef.current) return;
+    takenIncoming.current = incomingFile;
     onIncomingTaken?.(incomingFile);
     addFile(incomingFile.file);
   }, [incomingFile, canAdd, uploadsReady, browseOnly]);
@@ -257,12 +263,12 @@ export default function PicturesPanel({
 
   // Outside the views below, so the import keeps going while page 1 is open in the editor.
   const firstOpened = useRef(false);
-  const openFirst = (page) => { if (!page?.id || firstOpened.current) return; firstOpened.current = true; onPlaced?.({ keepOpen: true, id: page.id }); setOpenId(page.id); };
-  const importer = pdfFile && worksheet && canAdd && !browseOnly && <PdfWorksheetImport popupVideo={popupVideo} file={pdfFile} uploadCount={uploads} writeContext={pdfWriteContext} returnFocusRef={uploadTrigger} onClose={() => setPdfFile(null)}
+  const openFirst = (page) => { if (!page?.id || firstOpened.current) return; firstOpened.current = true; onPlaced?.({ keepOpen: true, id: page.id }); setOpenId(page.id); onWorksheetReady?.(page.id); };
+  const importer = pdfFile && worksheet && canAdd && !browseOnly && <PdfWorksheetImport popupVideo={popupVideo} file={pdfFile} uploadCount={uploads} writeContext={pdfWriteContext} returnFocusRef={uploadTrigger} onClose={() => { setPdfFile(null); onImportDone?.(); }}
     onImportPage={(prepared, options) => onAddPreparedPicture(prepared, options)}
     onFirstPage={openFirst}
     // The first page opens right here, ready for Magic select or to read together.
-    onFinished={(pages) => { setPdfFile(null); openFirst(pages.find(page => page?.id)); }} />;
+    onFinished={(pages) => { setPdfFile(null); openFirst(pages.find(page => page?.id)); onImportDone?.(); }} />;
   const activity = { busy, busyRef, working };
   // Turning pages of an open PDF without going back to the list.
   const docPages = worksheet && pic && !preparedPicture ? documentPages(pictures, pic.id) : [];
@@ -404,6 +410,13 @@ export default function PicturesPanel({
                 <span aria-hidden='true' className='pointer-events-none absolute inset-0 z-10 rounded-[10px] ring-4 ring-inset ring-sky-300 motion-safe:animate-pulse' />
               )}
               {!student && withheldIds.has(p.id) && <TakenBackBadge />}
+              {!student && onRemove && !p.library && (
+                <button type='button' data-remove-picture aria-label={`Delete ${p.title || `picture ${i + 1}`}`} title='Delete from this lesson'
+                  onClick={() => onRemove(p)}
+                  className='absolute right-1 top-1 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'>
+                  <span className='inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow ring-1 ring-slate-200'><X size={16} aria-hidden='true' /></span>
+                </button>
+              )}
               {((student && p.id === guidePic) || (!student && p.id === peerPic)) && (
                 <span
                   className={`pointer-events-none absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-xs font-bold text-white shadow ${

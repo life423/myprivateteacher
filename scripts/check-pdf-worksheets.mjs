@@ -83,27 +83,41 @@ try {
     if (!document.querySelector('[data-drop-hint]')) throw new Error('no drop hint while dragging a file');
     target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
   }, pdfBase64);
+  // Dropped on the lesson, it goes straight to Side by side for both of you as soon as page 1
+  // is in: zero clicks. The rest keep arriving behind a small progress bar, not a window.
   const pane = tutor.locator('[data-worksheet-pane]');
-  await pane.getByRole('button', { name: 'Magic select' }).waitFor({ timeout: 30_000 });
-  // Page 1 is open while the rest arrive behind a small progress bar, not a window.
+  await student.locator('[data-sheet-area=side] [data-worksheet-view=student]').waitFor({ timeout: 30_000 });
+  await tutor.locator('[data-worksheet-view=tutor]').waitFor();
   assert.equal(await tutor.locator('dialog[data-pdf-import][open]').count(), 0, 'no import window over the lesson once page 1 is in');
   const pagesIn = () => tutor.evaluate(() => new Set(window.smokeReceived.filter(m => m.t === 'pic:add' && m.pic?.material === 'worksheet').map(m => m.pic.id)).size);
-  assert((await pagesIn()) < PDF_PAGES, 'page 1 opens before every page has arrived');
+  assert((await pagesIn()) < PDF_PAGES, 'page 1 is shared before every page has arrived');
   await tutor.locator('[data-pdf-import-progress]').waitFor();
+  assert.equal(await pane.count(), 0, 'no library opens along the way');
   await tutor.screenshot({ path: join(out, 'tutor-page1-while-importing.png') });
+  await student.screenshot({ path: join(out, 'student-page1-while-importing.png') });
   await tutor.waitForFunction(n => new Set(window.smokeReceived.filter(m => m.t === 'pic:add' && m.pic?.material === 'worksheet').map(m => m.pic.id)).size >= n, PDF_PAGES, { timeout: 60_000 });
-  await tutor.locator('dialog[data-pdf-import]').waitFor({ state: 'detached' });
   await tutor.locator('[data-pdf-import-progress]').waitFor({ state: 'detached' });
-  // Turn pages right in the pane, without going back to the list.
+  assert.equal(await pane.count(), 0, 'no library opens along the way');
+  await tutor.locator('[data-background-import]').waitFor({ state: 'detached' });
+  assert.equal(await tutor.locator('[data-drop-hint]').count(), 0, 'the drop hint goes away');
+  assert.equal(await tutor.evaluate(() => window.smokeSent.filter(m => m.t === 'piece:add').length), 0, 'nothing is dumped on the board');
+  // Page turns in the shared view go through the whole PDF.
+  const tutorShared = tutor.locator('[data-worksheet-view=tutor]');
+  await tutorShared.getByRole('button', { name: 'Next page' }).click();
+  await student.locator('[data-worksheet-view=student] h2', { hasText: 'Page 2' }).waitFor();
+  await tutor.screenshot({ path: join(out, 'tutor-after-drop.png') });
+  await tutorShared.getByRole('button', { name: 'Stop sharing the worksheet' }).click();
+  await student.locator('[data-worksheet-view]').waitFor({ state: 'detached' });
+  // Uploading from inside the library stays private, with page turns in the pane.
+  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await pane.waitFor();
+  await pane.getByRole('button', { name: /^Choose a part of worksheet \(Page 1\)/ }).click();
   await pane.locator('[data-page-nav]').getByText(`Page 1 of ${PDF_PAGES}`).waitFor();
   await pane.getByRole('button', { name: 'Next page' }).click();
   await pane.locator('[data-page-nav]').getByText(`Page 2 of ${PDF_PAGES}`).waitFor();
   await pane.getByRole('button', { name: 'Previous page' }).click();
   await pane.locator('[data-page-nav]').getByText(`Page 1 of ${PDF_PAGES}`).waitFor();
-  assert.equal(await tutor.locator('[data-drop-hint]').count(), 0, 'the drop hint goes away');
-  assert.equal(await tutor.evaluate(() => window.smokeSent.filter(m => m.t === 'piece:add').length), 0, 'nothing is dumped on the board');
   await pane.locator('[data-worksheet-share]').waitFor();
-  await tutor.screenshot({ path: join(out, 'tutor-after-drop.png') });
   // Whole pages still go on the board large and apart, one tap each, from the pane.
   await pane.getByRole('button', { name: 'Close worksheet' }).click();
   await pane.waitFor({ state: 'detached' });
@@ -266,6 +280,29 @@ try {
   await student.setViewportSize({ width: 1440, height: 900 });
   await tutorView.getByRole('button', { name: 'Stop sharing the worksheet' }).click();
   await student.locator('[data-worksheet-view]').waitFor({ state: 'detached' });
+  // Deleting an upload: an X on each page, Undo for a few seconds, then it is gone everywhere.
+  await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
+  await pane.waitFor();
+  const last = `worksheet (Page ${PDF_PAGES})`;
+  await pane.getByRole('button', { name: `Delete ${last}` }).click();
+  await tutor.locator('[data-remove-undo]').waitFor();
+  assert.equal(await pane.getByRole('button', { name: `Delete ${last}` }).count(), 0, 'the page disappears at once');
+  await tutor.screenshot({ path: join(out, 'tutor-delete-undo.png') });
+  await tutor.locator('[data-remove-undo]').getByRole('button', { name: 'Undo' }).click();
+  await pane.getByRole('button', { name: `Delete ${last}` }).waitFor();
+  await pane.getByRole('button', { name: `Delete ${last}` }).click();
+  await tutor.waitForFunction(() => window.smokeReceived.some(m => m.t === 'pic:remove'), null, { timeout: 10_000 });
+  await student.waitForFunction(() => window.smokeReceived.some(m => m.t === 'pic:remove'), null, { timeout: 5_000 });
+  await tutor.locator('[data-remove-undo]').waitFor({ state: 'detached' });
+  assert.equal(await pane.getByRole('button', { name: `Delete ${last}` }).count(), 0, 'the page stays deleted');
+  // The header's Worksheet button: choose a file and it is shared, one click plus the file window.
+  if (await pane.isVisible()) { await pane.getByRole('button', { name: 'Close worksheet' }).click(); await pane.waitFor({ state: 'detached' }); }
+  await tutor.locator('[data-share-worksheet]:visible').first().waitFor();
+  const shot = join(out, 'header-worksheet.png');
+  await student.screenshot({ path: shot });
+  await tutor.locator('input[aria-label="Choose a worksheet to share"]').first().setInputFiles(shot);
+  await student.locator('[data-worksheet-view=student]').waitFor({ timeout: 20_000 });
+  await tutor.locator('[data-worksheet-view=tutor]').getByRole('button', { name: 'Stop sharing the worksheet' }).click();
   assert.deepEqual(errors, [], 'page errors');
   console.log(JSON.stringify({ ok: true, out, pieces: pieces.map(p => ({ w: Math.round(p.w), h: Math.round(p.h), x: Math.round(p.x), y: Math.round(p.y) })) }));
   await context.close();

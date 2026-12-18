@@ -379,6 +379,8 @@ export function useWhiteboard(role, send) {
     [addLibraryCard],
   );
 
+  // Tutor only: delete one uploaded picture or worksheet page (the server removes its pieces).
+  const removePicture = useCallback((id) => sendRef.current({ t: 'pic:remove', id }) !== false, []);
   const clearPictures = useCallback(() => {
     if (!pageSession.current.ready || !pageSession.current.current(actionScope)) return false;
     cancelPictureWrites();
@@ -592,6 +594,11 @@ export function useWhiteboard(role, send) {
           }
           renderTiles();
           return true;
+        case 'pic:remove':
+          pictures.current.delete(msg.id);
+          kept.current.delete(msg.id);
+          renderTiles();
+          return true;
         case 'piece:add':
         case 'piece:drop':
         case 'piece:denied':
@@ -693,6 +700,7 @@ export function useWhiteboard(role, send) {
     addLibraryCards,
     retainPictures,
     clearPictures,
+    removePicture,
     addTiles,
     editTile,
     resetTiles,

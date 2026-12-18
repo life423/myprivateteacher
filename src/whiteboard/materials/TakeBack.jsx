@@ -31,7 +31,7 @@ export function TakeBackButton({ given, name, onTakeBack, onGiveBack, variant = 
 // A corner label on a card the student no longer has.
 export function TakenBackBadge() {
   return (
-    <span className='pointer-events-none absolute right-2 top-2 z-10 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white shadow'>
+    <span className='pointer-events-none absolute left-2 top-2 z-10 rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-white shadow'>
       Taken back
     </span>
   );
