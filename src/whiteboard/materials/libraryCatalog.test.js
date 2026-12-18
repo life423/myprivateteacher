@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   catalogCollections, cleanPictureLibraryView, collectionLabel, emptyPictureLibraryView,
   filterLibraryCards, keepPictureLibraryOpen, libraryFaceCrop, loadPictureLibraryView,
-  savePictureLibraryView
+  savePictureLibraryView, articulationParts, placeAsCrops, placeAsAction
 } from './libraryCatalog.js';
 
 const cards = [
@@ -61,7 +61,7 @@ const storage = () => {
 describe('picture library view memory', () => {
   it.each([false, true])('preserves search, collection, scroll, touch preference and disclosure state (%s) across reopening', (filtersOpen) => {
     const target = storage();
-    const view = { query: 'short u', collection: 'Mouth Pictures', scrollTop: 1538, keepOpen: true, filtersOpen };
+    const view = { query: 'short u', collection: 'Mouth Pictures', scrollTop: 1538, keepOpen: true, filtersOpen, placeAs: 'both' };
     savePictureLibraryView(view, target);
     expect(loadPictureLibraryView(target)).toEqual(view);
   });
@@ -93,5 +93,29 @@ describe('face-first library actions', () => {
     expect(keepPictureLibraryOpen({ metaKey: true })).toBe(true);
     expect(keepPictureLibraryOpen({}, true)).toBe(true);
     expect(keepPictureLibraryOpen({})).toBe(false);
+  });
+});
+
+describe('placing parts of an articulation card', () => {
+  const mouth = { id: 'mouth', x: 48, y: 300, w: 744, h: 852, r: 36 };
+  const card = { id: 'p', w: 1200, h: 1200, regions: [mouth] };
+  it('finds the diagram from the shared card layout, at any image size', () => {
+    expect(articulationParts(card)).toEqual({ mouth: { x: 48, y: 300, w: 744, h: 852, r: 36 }, diagram: { x: 852, y: 555, w: 306, h: 306, r: 29 } });
+    const half = { w: 600, h: 600, regions: [{ id: 'mouth', x: 24, y: 150, w: 372, h: 426, r: 18 }] };
+    expect(articulationParts(half).diagram).toEqual({ x: 426, y: 278, w: 153, h: 153, r: 15 });
+  });
+  it('places the mouth, the diagram, both, or the whole card', () => {
+    expect(placeAsCrops(card, 'mouth')).toEqual([articulationParts(card).mouth]);
+    expect(placeAsCrops(card, 'diagram')).toEqual([articulationParts(card).diagram]);
+    expect(placeAsCrops(card, 'both')).toEqual([articulationParts(card).mouth, articulationParts(card).diagram]);
+    expect(placeAsCrops(card, 'card')).toEqual([{ x: 0, y: 0, w: 1200, h: 1200, r: 0 }]);
+    expect(placeAsAction('both', card)).toBe('Add face + diagram');
+  });
+  it('keeps the face for other cards that have one, and the whole picture otherwise', () => {
+    const other = { w: 240, h: 240, regions: [{ id: 'mouth', x: 12, y: 48, w: 132, h: 152 }] };
+    expect(articulationParts(other)).toBe(null);
+    expect(placeAsCrops(other, 'diagram')).toEqual([{ x: 12, y: 48, w: 132, h: 152, r: 0 }]);
+    expect(placeAsAction('diagram', other)).toBe('Add face');
+    expect(placeAsCrops({ w: 100, h: 80, regions: [] }, 'both')).toEqual([{ x: 0, y: 0, w: 100, h: 80, r: 0 }]);
   });
 });

@@ -1,4 +1,5 @@
 import { cleanCrop } from '../../../shared/pieces.js';
+import { CARD, DIAGRAM, MOUTH_REGION } from '../../articulation/cardLayout.js';
 
 // Keep search independent of optional metadata so legacy mouth-family cards still work.
 const normalized = (value) => String(value ?? '').normalize('NFKC').toLowerCase().replaceAll('/', '').trim();
@@ -29,7 +30,7 @@ export function filterLibraryCards(cards, { collection = '', query = '' } = {}) 
 }
 
 const KEY = 'mpt.picture-library-view';
-export const emptyPictureLibraryView = () => ({ query: '', collection: '', scrollTop: 0, keepOpen: false, filtersOpen: false });
+export const emptyPictureLibraryView = () => ({ query: '', collection: '', scrollTop: 0, keepOpen: false, filtersOpen: false, placeAs: 'mouth' });
 
 export function cleanPictureLibraryView(input) {
   const value = input && typeof input === 'object' ? input : {};
@@ -39,6 +40,7 @@ export function cleanPictureLibraryView(input) {
     scrollTop: Number.isFinite(value.scrollTop) ? Math.min(1_000_000, Math.max(0, value.scrollTop)) : 0,
     keepOpen: value.keepOpen === true,
     filtersOpen: value.filtersOpen === true,
+    placeAs: PLACE_AS.includes(value.placeAs) ? value.placeAs : 'mouth',
   };
 }
 
@@ -63,3 +65,38 @@ export function libraryFaceCrop(picture) {
 }
 
 export const keepPictureLibraryOpen = (event, preference = false) => Boolean(preference || event?.ctrlKey || event?.metaKey);
+
+// What Add puts on the board from an articulation card: the mouth photo, the diagram, both
+// (as two separate pieces), or the whole card. Other cards keep their own default.
+export const PLACE_AS = ['mouth', 'diagram', 'both', 'card'];
+export const PLACE_AS_LABEL = { mouth: 'Mouth', diagram: 'Diagram', both: 'Both', card: 'Card' };
+
+// Every articulation card is drawn from one layout (articulation/cardLayout.js), so a card whose
+// mouth photo sits exactly where that layout puts it has its diagram where the layout puts it too.
+export function articulationParts(card) {
+  const face = libraryFaceCrop(card);
+  if (!face || !(card.w > 0) || card.w !== card.h) return null;
+  const scale = card.w / CARD.width;
+  const near = (a, b) => Math.abs(a - b * scale) <= 2;
+  if (!near(face.x, MOUTH_REGION.x) || !near(face.y, MOUTH_REGION.y) || !near(face.w, MOUTH_REGION.w) || !near(face.h, MOUTH_REGION.h)) return null;
+  const inset = DIAGRAM.border;
+  const diagram = cleanCrop({ x: (DIAGRAM.x + inset) * scale, y: (DIAGRAM.y + inset) * scale, w: (DIAGRAM.size - 2 * inset) * scale, h: (DIAGRAM.size - 2 * inset) * scale, r: (DIAGRAM.radius - inset) * scale }, card);
+  return diagram ? { mouth: face, diagram } : null;
+}
+
+// The crops one Add places, in order. Without a known diagram, Diagram and Both fall back to the face.
+export function placeAsCrops(card, placeAs = 'mouth') {
+  const whole = card?.w > 0 && card?.h > 0 ? { x: 0, y: 0, w: card.w, h: card.h, r: 0 } : null;
+  if (placeAs === 'card') return whole ? [whole] : [];
+  const parts = articulationParts(card);
+  if (parts && placeAs === 'diagram') return [parts.diagram];
+  if (parts && placeAs === 'both') return [parts.mouth, parts.diagram];
+  const face = libraryFaceCrop(card);
+  return face ? [face] : whole ? [whole] : [];
+}
+
+export const placeAsAction = (placeAs, card) => {
+  if (placeAs === 'card' || !libraryFaceCrop(card)) return 'Add';
+  if (!articulationParts(card)) return 'Add face';
+  return { mouth: 'Add face', diagram: 'Add diagram', both: 'Add face + diagram' }[placeAs] || 'Add face';
+};

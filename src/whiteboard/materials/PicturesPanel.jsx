@@ -8,7 +8,7 @@ import { documentPages } from './worksheetPages.js';
 import { cleanCrop, uploadKind, uploadLimit } from '../../../shared/pieces.js';
 import { defaultPictureCrop, picturePlacement, worksheetPageWidth } from '../objects/picturePlacement.js';
 import { matchingMaterials } from './materialsView.js';
-import { cleanPictureLibraryView, emptyPictureLibraryView, libraryFaceCrop } from './libraryCatalog.js';
+import { cleanPictureLibraryView, emptyPictureLibraryView, libraryFaceCrop, placeAsCrops } from './libraryCatalog.js';
 import { TakeBackButton, TakenBackBadge } from './TakeBack.jsx';
 import './pictureLibrary.css';
 
@@ -228,7 +228,12 @@ export default function PicturesPanel({
     setPlacedNote(null);
     try {
       const picture = await ensureSessionPicture(item);
-      placePicture(picture, item.title || 'Picture', { crop: libraryFaceCrop(item) || defaultPictureCrop(item), ...options });
+      const { placeAs, ...rest } = options;
+      const crops = placeAs ? placeAsCrops(item, placeAs) : [];
+      if (crops.length > 1) {
+        // Both parts, as separate pieces: each finds its own free spot on the board.
+        for (const crop of crops) if (!placePicture(picture, item.title || 'Picture', { crop, ...rest })) break;
+      } else placePicture(picture, item.title || 'Picture', { crop: crops[0] || libraryFaceCrop(item) || defaultPictureCrop(item), ...rest });
     } catch (error) {
       setNote(error.message || 'That picture couldn’t be added. Please try again.');
     } finally {
