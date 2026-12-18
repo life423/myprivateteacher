@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "vite build",
+    "build": "vite build && node scripts/prerender.mjs",
     "test": "vitest run",
     "test:whiteboard": "node scripts/check-whiteboard.mjs",
     "test:lesson-browsers": "npm run build && node scripts/check-lesson-browsers.mjs",

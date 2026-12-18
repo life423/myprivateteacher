@@ -1,0 +1,41 @@
+// Renders the public pages to HTML at build time (scripts/prerender.mjs), so search engines and
+// link previews see each page's real content before any JavaScript runs. The browser then
+// starts the app as usual, which replaces this HTML with the live page.
+import { renderToString } from 'react-dom/server';
+import { PUBLIC_PAGES } from '../shared/seo.js';
+
+// Each page's component, loaded only when rendered: a page that needs a browser to load
+// (window, audio) falls back to a plain summary instead of breaking the others.
+const PAGES = {
+  '/': () => import('./landing/LandingPage.jsx'),
+  '/games': () => import('./games/GamesPage.jsx'),
+  '/word-ladder': () => import('./ladder/LadderSolo.jsx'),
+  '/sound-bingo': () => import('./bingo/BingoSolo.jsx'),
+  '/phoneme-pop': () => import('./phoneme-pop/components/PhonemeSeparationGame.jsx'),
+  '/bridge': () => import('./bridge/BridgeSolo.jsx'),
+  '/terms': () => import('./legal/TermsPage.jsx'),
+  '/privacy': () => import('./legal/PrivacyPage.jsx'),
+};
+
+const escape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// The plain summary: the page's name, what it is, and links on to the rest of the site.
+export function summary(page) {
+  const name = page.jsonLd?.[0]?.name || page.title.split(' · ')[0];
+  return `<main><h1>${escape(name)}</h1><p>${escape(page.description)}</p><p><a href="/games">More reading games</a> · <a href="/">My Private Teacher</a></p></main>`;
+}
+
+// { path: html } for every public page; failures fall back to the summary and are reported.
+export async function renderAll(report = () => {}) {
+  const pages = {};
+  for (const page of PUBLIC_PAGES) {
+    try {
+      const { default: Page } = await PAGES[page.path]();
+      pages[page.path] = renderToString(<Page />);
+    } catch (error) {
+      report(page.path, error);
+      pages[page.path] = summary(page);
+    }
+  }
+  return pages;
+}

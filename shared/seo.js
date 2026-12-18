@@ -1,0 +1,235 @@
+// What search engines and link previews see for each page: its title, description, canonical
+// address and structured data, and whether it should be indexed at all. The server puts these
+// into each page's HTML before any JavaScript runs, and builds /sitemap.xml from the public ones.
+import { isRoomCode } from './whiteboard.js';
+import { isLessonId } from './lessons.js';
+
+export const SITE_NAME = 'My Private Teacher';
+export const SITE_URL = 'https://myprivateteacher.com';
+export const OG_IMAGE = `${SITE_URL}/og-image.jpg`;
+
+const ORGANIZATION = { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: SITE_NAME, url: `${SITE_URL}/`, logo: `${SITE_URL}/icon-512.png` };
+
+// A game page: a free practice activity, playable without an account.
+const game = ({ path, name, title, description, skill, prerender = true }) => ({
+  path,
+  title: `${title} · ${SITE_NAME}`,
+  description,
+  prerender,
+  changefreq: 'monthly',
+  priority: 0.8,
+  jsonLd: [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'LearningResource',
+      name,
+      description,
+      url: `${SITE_URL}${path}`,
+      learningResourceType: 'Game',
+      teaches: skill,
+      educationalUse: 'Practice',
+      inLanguage: 'en',
+      isAccessibleForFree: true,
+      audience: { '@type': 'EducationalAudience', educationalRole: ['student', 'teacher'] },
+      provider: { '@id': ORGANIZATION['@id'] },
+    },
+    breadcrumbs([['Reading games', '/games'], [name, path]]),
+  ],
+});
+
+function breadcrumbs(trail) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [['Home', '/'], ...trail].map(([name, path], index) => ({ '@type': 'ListItem', position: index + 1, name, item: `${SITE_URL}${path}` })),
+  };
+}
+
+export const GAME_PAGES = [
+  game({
+    path: '/word-ladder',
+    name: 'Word Ladder',
+    title: 'Word Ladder: change one sound at a time',
+    description: 'A free phonics word ladder. Hear each word, then change one sound at a time with letter tiles to climb from one word to the next. Short vowels, blends, digraphs, vowel teams and bossy R.',
+    skill: 'Phoneme substitution and decoding',
+  }),
+  game({
+    path: '/sound-bingo',
+    name: 'Sound Bingo',
+    title: 'Sound Bingo: hear a sound, find its spelling',
+    description: 'A free phonics bingo game. Listen to a sound, tap the letters that spell it, and fill a row, column or diagonal to win. Practice sound-to-spelling links for reading and spelling.',
+    skill: 'Sound-to-spelling correspondence',
+  }),
+  game({
+    path: '/phoneme-pop',
+    name: 'Phoneme Pop',
+    title: 'Phoneme Pop: split words into sounds',
+    description: 'A free phoneme segmentation game. Hear a word, split it into its separate sounds, and build it back again. Practice for phonemic awareness and spelling.',
+    skill: 'Phoneme segmentation and blending',
+  }),
+  game({
+    path: '/bridge',
+    name: 'Alphabet Bridge',
+    title: 'Alphabet Bridge: put letters in order',
+    description: 'A free alphabet order game. Drag the missing letters into the gaps to finish the bridge, at easy, medium or hard levels.',
+    skill: 'Alphabet sequence',
+  }),
+];
+
+// Public pages, in sitemap order.
+export const PUBLIC_PAGES = [
+  {
+    path: '/',
+    title: `${SITE_NAME}: an online whiteboard for dyslexia tutors`,
+    description: 'Teach reading, spelling and phonics online with a shared whiteboard, video, letter tiles, sound boxes, your own worksheets and pictures, and reading games. Built for dyslexia and structured literacy tutors.',
+    prerender: true,
+    changefreq: 'weekly',
+    priority: 1,
+    jsonLd: [
+      { '@context': 'https://schema.org', ...ORGANIZATION },
+      { '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: SITE_NAME, url: `${SITE_URL}/`, publisher: { '@id': ORGANIZATION['@id'] } },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: SITE_NAME,
+        url: `${SITE_URL}/`,
+        applicationCategory: 'EducationalApplication',
+        operatingSystem: 'Web browser',
+        description: 'A live online lesson workspace for dyslexia and structured literacy tutors: shared whiteboard, video, letter tiles, sound boxes and reading games.',
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        provider: { '@id': ORGANIZATION['@id'] },
+      },
+    ],
+  },
+  {
+    path: '/games',
+    title: `Free reading and phonics games · ${SITE_NAME}`,
+    description: 'Free phonics games for reading and spelling practice: Word Ladder, Sound Bingo, Phoneme Pop and Alphabet Bridge. Play on your own, or use them in a live lesson.',
+    prerender: true,
+    changefreq: 'weekly',
+    priority: 0.9,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Reading games',
+        url: `${SITE_URL}/games`,
+        mainEntity: {
+          '@type': 'ItemList',
+          itemListElement: GAME_PAGES.map((page, index) => ({ '@type': 'ListItem', position: index + 1, url: `${SITE_URL}${page.path}`, name: page.jsonLd[0].name })),
+        },
+      },
+      breadcrumbs([['Reading games', '/games']]),
+    ],
+  },
+  ...GAME_PAGES,
+  {
+    path: '/terms',
+    title: `Terms of Service · ${SITE_NAME}`,
+    description: `The terms for using ${SITE_NAME}, the online lesson workspace for dyslexia tutors and their students.`,
+    prerender: true,
+    changefreq: 'yearly',
+    priority: 0.2,
+  },
+  {
+    path: '/privacy',
+    title: `Privacy Policy · ${SITE_NAME}`,
+    description: `How ${SITE_NAME} collects, uses and protects information from tutors, students and families.`,
+    prerender: true,
+    changefreq: 'yearly',
+    priority: 0.2,
+  },
+];
+
+const PUBLIC = new Map(PUBLIC_PAGES.map((page) => [page.path, page]));
+
+// Pages that exist but shouldn't be in search results: signed-in tools, lesson rooms and the
+// join page (a form for a code, with nothing to read).
+const PRIVATE_TITLES = {
+  '/whiteboard': 'Join a lesson',
+  '/whiteboard/teach': 'Alphabet Whiteboard',
+  '/login': 'Sign in',
+  '/account': 'Your account',
+  '/admin': 'Admin',
+  '/lessons': 'Prepare lesson',
+  '/calendar': 'Calendar',
+  '/invoices': 'Invoices',
+  '/invoices/new': 'Invoices',
+  '/trial': 'Alphabet Whiteboard',
+  '/billing/done': 'Your account',
+};
+
+// Old addresses that moved for good.
+export const MOVED = { '/activities': '/games' };
+
+// What the server should answer for a path the app handles: a public page, a private page, a
+// permanent move, or not found. Mirrors the routes in src/App.jsx.
+export function pageFor(pathname) {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+  if (PUBLIC.has(path)) return { kind: 'public', path, ...PUBLIC.get(path) };
+  if (MOVED[path]) return { kind: 'moved', path, to: MOVED[path] };
+  const privateTitle = PRIVATE_TITLES[path]
+    || (path.startsWith('/whiteboard/') && isRoomCode(path.slice('/whiteboard/'.length)) && 'Alphabet Whiteboard')
+    || (path.startsWith('/lessons/') && isLessonId(path.slice('/lessons/'.length)) && 'Prepare lesson')
+    || (path.startsWith('/invoices/') && isLessonId(path.slice('/invoices/'.length)) && 'Invoices')
+    || (path.startsWith('/dev/') && 'Development');
+  if (privateTitle) return { kind: 'private', path, title: `${privateTitle} · ${SITE_NAME}`, description: PUBLIC.get('/').description };
+  return { kind: 'missing', path, title: `Page not found · ${SITE_NAME}`, description: PUBLIC.get('/').description };
+}
+
+const escapeHtml = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+// JSON inside a <script> must never close the tag early.
+const jsonForScript = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+
+// The <head> tags for a page, replacing the generic ones in index.html.
+export function headTags(page) {
+  const indexable = page.kind === 'public';
+  const url = `${SITE_URL}${page.path === '/' ? '/' : page.path}`;
+  const tags = [
+    `<title>${escapeHtml(page.title)}</title>`,
+    `<meta name='description' content='${escapeHtml(page.description)}' />`,
+  ];
+  if (indexable) {
+    tags.push(
+      `<link rel='canonical' href='${escapeHtml(url)}' />`,
+      `<meta property='og:url' content='${escapeHtml(url)}' />`,
+      `<meta property='og:title' content='${escapeHtml(page.title)}' />`,
+      `<meta property='og:description' content='${escapeHtml(page.description)}' />`,
+    );
+    for (const data of page.jsonLd || []) tags.push(`<script type='application/ld+json'>${jsonForScript(data)}</script>`);
+  } else {
+    tags.push(`<meta name='robots' content='noindex' />`);
+  }
+  return tags.join('\n    ');
+}
+
+// The generic tags in index.html that headTags replaces.
+const GENERIC = [
+  /<title>[^<]*<\/title>\s*/,
+  /<meta name='description'[^>]*>\s*/,
+  /<meta property='og:url'[^>]*>\s*/,
+  /<meta property='og:title'[^>]*>\s*/,
+  /<meta property='og:description'[^>]*>\s*/,
+];
+
+// index.html (as built) with this page's head tags, and its prerendered body if there is one.
+export function pageHtml(shell, page, body = '') {
+  let html = shell;
+  for (const pattern of GENERIC) html = html.replace(pattern, '');
+  html = html.replace('</head>', `  ${headTags(page)}\n  </head>`);
+  if (body) html = html.replace("<div id='root'></div>", `<div id='root'>${body}</div>`);
+  return html;
+}
+
+export function sitemapXml(pages = PUBLIC_PAGES, lastmod = null) {
+  const entries = pages.map((page) => [
+    '  <url>',
+    `    <loc>${escapeHtml(`${SITE_URL}${page.path}`)}</loc>`,
+    ...(lastmod ? [`    <lastmod>${lastmod}</lastmod>`] : []),
+    `    <changefreq>${page.changefreq}</changefreq>`,
+    `    <priority>${page.priority.toFixed(1)}</priority>`,
+    '  </url>',
+  ].join('\n'));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries.join('\n')}\n</urlset>\n`;
+}

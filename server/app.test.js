@@ -52,6 +52,58 @@ describe('web server', () => {
     }
   });
 
+  it('gives each public page its own prerendered content, title, description, canonical and structured data', async () => {
+    const titles = new Set();
+    for (const path of ['/', '/games', '/word-ladder', '/sound-bingo', '/phoneme-pop', '/bridge', '/terms', '/privacy']) {
+      const res = await get(path);
+      expect(res.status).toBe(200);
+      const title = res.body.match(/<title>([^<]*)<\/title>/g);
+      expect(title).toHaveLength(1); // the generic title is replaced, not repeated
+      titles.add(title[0]);
+      expect(res.body.match(/<meta name='description'/g)).toHaveLength(1);
+      expect(res.body).toContain(`<link rel='canonical' href='https://myprivateteacher.com${path}' />`);
+      expect(res.body).not.toContain('noindex');
+      expect(res.body).not.toContain("<div id='root'></div>"); // real content before any JavaScript
+      expect(res.body).toMatch(/<h1[\s>]/);
+    }
+    expect(titles.size).toBe(8);
+    const games = await get('/games');
+    for (const type of ['CollectionPage', 'BreadcrumbList']) expect(games.body).toContain(`"@type":"${type}"`);
+    expect((await get('/')).body).toContain('"@type":"WebApplication"');
+    expect((await get('/word-ladder')).body).toContain('"@type":"LearningResource"');
+  });
+
+  it('keeps signed-in pages and lesson rooms out of search results', async () => {
+    for (const path of ['/whiteboard', '/whiteboard/4827', '/whiteboard/teach', '/lessons', '/invoices', '/account', '/login']) {
+      const res = await get(path);
+      expect(res.status).toBe(200);
+      expect(res.body).toContain("<meta name='robots' content='noindex' />");
+      expect(res.body).not.toContain('canonical');
+    }
+  });
+
+  it('answers unknown pages with a real 404, and old or slashed addresses with a permanent redirect', async () => {
+    for (const path of ['/no-such-page', '/whiteboard/12345', '/games/nope']) {
+      const res = await get(path);
+      expect(res.status).toBe(404);
+      expect(res.body).toContain("<meta name='robots' content='noindex' />");
+      expect(res.body).toContain('root'); // the app still loads and shows "not found"
+    }
+    expect((await get('/activities?x=1')).headers.location).toBe('/games?x=1');
+    expect((await get('/activities')).status).toBe(301);
+    expect((await get('/games/')).headers.location).toBe('/games');
+    expect((await get('/prerendered/games.html')).status).toBe(404);
+  });
+
+  it('serves a sitemap of the public pages and points robots.txt at it', async () => {
+    const sitemap = await get('/sitemap.xml');
+    expect(sitemap.status).toBe(200);
+    expect(sitemap.headers['content-type']).toContain('xml');
+    for (const path of ['/', '/games', '/word-ladder', '/privacy']) expect(sitemap.body).toContain(`<loc>https://myprivateteacher.com${path}</loc>`);
+    expect(sitemap.body).not.toContain('/whiteboard');
+    expect((await get('/robots.txt')).body).toContain('Sitemap: https://myprivateteacher.com/sitemap.xml');
+  });
+
   it('gzips and caches hashed assets forever, and 404s missing ones', async () => {
     const html = readFileSync(fileURLToPath(new URL('../dist/index.html', import.meta.url)), 'utf8');
     const script = html
