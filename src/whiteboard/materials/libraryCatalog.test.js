@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   catalogCollections, cleanPictureLibraryView, collectionLabel, emptyPictureLibraryView,
   filterLibraryCards, keepPictureLibraryOpen, libraryFaceCrop, loadPictureLibraryView,
-  savePictureLibraryView, articulationParts, placeAsCrops, placeAsAction
+  savePictureLibraryView, articulationParts, placeAsCrops, placeAsAction, cleanLessonShelf, loadLessonShelf, saveLessonShelf, toggleLessonShelf
 } from './libraryCatalog.js';
 
 const cards = [
@@ -117,5 +117,23 @@ describe('placing parts of an articulation card', () => {
     expect(placeAsCrops(other, 'diagram')).toEqual([{ x: 12, y: 48, w: 132, h: 152, r: 0 }]);
     expect(placeAsAction('diagram', other)).toBe('Add face');
     expect(placeAsCrops({ w: 100, h: 80, regions: [] }, 'both')).toEqual([{ x: 0, y: 0, w: 100, h: 80, r: 0 }]);
+  });
+});
+
+describe('This lesson', () => {
+  it('keeps starred cards in the order they were starred, without repeats or junk', () => {
+    expect(cleanLessonShelf(['p', 'p', 3, '', 'sh'])).toEqual(['p', 'sh']);
+    expect(cleanLessonShelf('p')).toEqual([]);
+    expect(toggleLessonShelf(['p'], 'sh')).toEqual(['p', 'sh']);
+    expect(toggleLessonShelf(['p', 'sh'], 'p')).toEqual(['sh']);
+    expect(cleanLessonShelf(Array.from({ length: 50 }, (_, i) => `c${i}`))).toHaveLength(40);
+  });
+  it('remembers the starred cards on this device', () => {
+    const data = new Map();
+    const storage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+    expect(loadLessonShelf(storage)).toEqual([]);
+    saveLessonShelf(['p', 'sh'], storage);
+    expect(loadLessonShelf(storage)).toEqual(['p', 'sh']);
+    expect(loadLessonShelf({ getItem: () => '{bad' })).toEqual([]);
   });
 });

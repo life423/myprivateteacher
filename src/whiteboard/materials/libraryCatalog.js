@@ -100,3 +100,22 @@ export const placeAsAction = (placeAs, card) => {
   if (!articulationParts(card)) return 'Add face';
   return { mouth: 'Add face', diagram: 'Add diagram', both: 'Add face + diagram' }[placeAs] || 'Add face';
 };
+
+// "This lesson": cards the tutor starred ahead of time, kept in plan order at the top of the
+// library. Only this tutor's browser keeps them, like the sidebar width.
+const SHELF_KEY = 'mpt.teacher.thisLesson';
+export const SHELF_EVENT = 'mpt-lesson-shelf';
+export function cleanLessonShelf(value) {
+  return Array.isArray(value) ? [...new Set(value.filter((id) => typeof id === 'string' && id && id.length <= 200))].slice(0, 40) : [];
+}
+export function loadLessonShelf(storage) {
+  try { return cleanLessonShelf(JSON.parse((storage || globalThis.localStorage)?.getItem(SHELF_KEY) || '[]')); }
+  catch { return []; }
+}
+export function saveLessonShelf(ids, storage) {
+  const clean = cleanLessonShelf(ids);
+  try { (storage || globalThis.localStorage)?.setItem(SHELF_KEY, JSON.stringify(clean)); } catch { /* Private browsing. */ }
+  try { globalThis.dispatchEvent?.(new CustomEvent(SHELF_EVENT, { detail: clean })); } catch { /* No window in tests. */ }
+  return clean;
+}
+export const toggleLessonShelf = (ids, id) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
