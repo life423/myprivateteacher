@@ -57,6 +57,8 @@ export default function PicturesPanel({
   recent = null, // teacher sidebar, ordered by use on this device
   openPictureRequest,
   onViewPicture,
+  incomingFile = null,
+  onIncomingTaken,
   onCropPiece,
   onCancelCrop,
   preparedPicture = null, // Tutor-private lesson source, never placed as a whole page.
@@ -94,7 +96,6 @@ export default function PicturesPanel({
   const [pdfFile, setPdfFile] = useState(null);
   const pdfContextRef = useRef(pdfWriteContext);
   pdfContextRef.current = pdfWriteContext;
-  const pdfPlaced = useRef(new Set());
 
   const worksheet = material === 'worksheet';
   const panelTitle = worksheet ? 'Worksheets' : 'Pictures';
@@ -177,7 +178,6 @@ export default function PicturesPanel({
     if (!uploadsReady) { setNote('Reconnect to your lesson before uploading.'); return; }
     if (worksheet && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name || ''))) {
       if (!onAddPreparedPicture || pdfWriteContext === null) { setNote('Reconnect to your lesson before importing a PDF.'); return; }
-      pdfPlaced.current.clear();
       setPdfFile(file);
       return;
     }
@@ -189,7 +189,9 @@ export default function PicturesPanel({
       if (result?.error) setNote(result.error);
       else if (result?.id) {
         const picture = { ...pictures.find((p) => p.id === result.id), ...result };
-        if (!placePicture(picture, picture.title, { keepOpen: view.keepOpen })) {
+        // A worksheet opens ready to use; a picture goes straight onto the board.
+        if (worksheet) { onPlaced?.({ keepOpen: true, id: result.id }); setOpenId(result.id); }
+        else if (!placePicture(picture, picture.title, { keepOpen: view.keepOpen })) {
           setOpenId(result.id);
           setNote('Picture uploaded. Add it to the board below, or choose a part.');
         }
@@ -220,6 +222,13 @@ export default function PicturesPanel({
       working(false);
     }
   };
+
+  // A file dropped or pasted onto the lesson (TutorRoom) comes here once the panel is open.
+  useEffect(() => {
+    if (!incomingFile || !canAdd || !uploadsReady || browseOnly || busyRef.current) return;
+    onIncomingTaken?.(incomingFile);
+    addFile(incomingFile.file);
+  }, [incomingFile, canAdd, uploadsReady, browseOnly]);
 
   // Pasting an image anywhere on the page adds it (tutor only).
   useEffect(() => {
@@ -274,15 +283,10 @@ export default function PicturesPanel({
 
   return (
     <section aria-label={panelTitle} data-library-view='catalog' aria-busy={busy || (catalogVisible && libraryState.status === 'loading')} className={embedded ? 'flex flex-col gap-3' : card}>
-      {pdfFile && worksheet && canAdd && !browseOnly && <PdfWorksheetImport popupVideo={popupVideo} file={pdfFile} uploadCount={uploads} writeContext={pdfWriteContext} returnFocusRef={uploadTrigger} onClose={() => setPdfFile(null)} onImportPage={async (prepared, options) => {
-        const result = await onAddPreparedPicture(prepared, options);
-        if (result?.id && !result.error && !options.signal.aborted && options.writeContext === pdfContextRef.current && !pdfPlaced.current.has(result.id)) {
-          const placed = placePicture(result, result.title || options.title, { keepOpen: true });
-          if (placed) pdfPlaced.current.add(result.id);
-          return { ...result, placementFailed: !placed };
-        }
-        return result;
-      }} />}
+      {pdfFile && worksheet && canAdd && !browseOnly && <PdfWorksheetImport popupVideo={popupVideo} file={pdfFile} uploadCount={uploads} writeContext={pdfWriteContext} returnFocusRef={uploadTrigger} onClose={() => setPdfFile(null)}
+        onImportPage={(prepared, options) => onAddPreparedPicture(prepared, options)}
+        // The first page opens right here, ready for Magic select or to read together.
+        onFinished={(pages) => { setPdfFile(null); const first = pages.find(page => page?.id); if (first) { onPlaced?.({ keepOpen: true, id: first.id }); setOpenId(first.id); } }} />}
 
       {canAdd && !browseOnly && <>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">

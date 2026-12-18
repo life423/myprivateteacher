@@ -137,6 +137,50 @@ export default function TutorRoom() {
   const sheetRef = useRef(null);
   const sheetSend = useRef({ timer: null, last: 0 });
   const [paneOpenPic, setPaneOpenPic] = useState(null);
+  // Drop a PDF or picture anywhere on the lesson, or paste a PDF: it opens in the library
+  // and uploads, with no Upload button or file window in between.
+  const [incomingFile, setIncomingFile] = useState(null);
+  const [dropping, setDropping] = useState(false);
+  const isPdf = file => file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  const takeFile = (file) => {
+    if (!file || !(isPdf(file) || file.type.startsWith('image/'))) return false;
+    const material = isPdf(file) || browsing === 'worksheet' ? 'worksheet' : 'picture';
+    if (browsing !== material) browse(material);
+    setIncomingFile({ file, n: Date.now() });
+    return true;
+  };
+  const takeFileRef = useRef(takeFile);
+  takeFileRef.current = takeFile;
+  useEffect(() => {
+    const files = event => [...(event.dataTransfer?.items || [])].some(item => item.kind === 'file');
+    let depth = 0;
+    const enter = event => { if (!files(event)) return; depth++; setDropping(true); };
+    const leave = () => { depth = Math.max(0, depth - 1); if (!depth) setDropping(false); };
+    const over = event => { if (files(event)) event.preventDefault(); };
+    const drop = event => {
+      depth = 0; setDropping(false);
+      const file = [...(event.dataTransfer?.files || [])][0];
+      if (!file) return;
+      event.preventDefault();
+      takeFileRef.current(file);
+    };
+    const paste = event => {
+      const file = [...(event.clipboardData?.files || [])].find(isPdf);
+      if (file && takeFileRef.current(file)) event.preventDefault();
+    };
+    window.addEventListener('dragenter', enter);
+    window.addEventListener('dragleave', leave);
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    window.addEventListener('paste', paste);
+    return () => {
+      window.removeEventListener('dragenter', enter);
+      window.removeEventListener('dragleave', leave);
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+      window.removeEventListener('paste', paste);
+    };
+  }, []);
   // Saved room credentials are not authorized until this connection's room reply.
   const [confirmedRoom, setConfirmedRoom] = useState(null);
   const [studentMarker, setStudentMarker] = useFrameState(null);
@@ -558,6 +602,8 @@ export default function TutorRoom() {
         onCancelCrop={() => setPictureOpenRequest(null)}
         layout='drawer'
         onOpenChange={setPaneOpenPic}
+        incomingFile={incomingFile}
+        onIncomingTaken={taken => setIncomingFile(current => current === taken ? null : current)}
         docked={worksheetDocked}
         material={worksheets ? 'worksheet' : 'picture'}
         browseOnly={Boolean(preparedMaterial)}
@@ -795,6 +841,9 @@ export default function TutorRoom() {
       </> : <>{shareBar}{libraryPanel}</>}
     </MaterialDialog>
     {gameUndo && !gameOn && undoToast}
+    {dropping && <div data-drop-hint aria-hidden='true' className='pointer-events-none fixed inset-3 z-[70] flex items-center justify-center rounded-3xl border-4 border-dashed border-violet-500 bg-violet-50/80'>
+      <p className='rounded-2xl bg-white px-6 py-4 text-lg font-extrabold text-violet-800 shadow-lg'>Drop a PDF or picture to open it</p>
+    </div>}
     </>
   );
 }

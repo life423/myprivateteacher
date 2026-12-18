@@ -4,7 +4,7 @@
 // Usage: npm run build && node scripts/check-pdf-worksheets.mjs [--browser chrome|msedge|chromium] [--output DIR]
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,15 +69,33 @@ try {
   for (const page of [tutor, student]) for (const b of await page.getByRole('button', { name: 'Close this message', exact: true }).all()) if (await b.isVisible()) await b.click();
   await tutor.bringToFront();
 
+  // The short way in: drop the PDF onto the lesson. Every page imports with no questions and
+  // page 1 opens beside the board, ready to read together or Magic select. Zero clicks so far.
+  const pdfBase64 = readFileSync(pdfPath).toString('base64');
+  await tutor.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([bytes], 'worksheet.pdf', { type: 'application/pdf' }));
+    const target = document.querySelector('main.wb-board') || document.body;
+    for (const type of ['dragenter', 'dragover']) target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    await new Promise(r => setTimeout(r, 50));
+    if (!document.querySelector('[data-drop-hint]')) throw new Error('no drop hint while dragging a file');
+    target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
+  }, pdfBase64);
+  const pane = tutor.locator('[data-worksheet-pane]');
+  await pane.getByRole('button', { name: 'Magic select' }).waitFor({ timeout: 30_000 });
+  await tutor.locator('dialog[data-pdf-import]').waitFor({ state: 'detached' });
+  assert.equal(await tutor.locator('[data-drop-hint]').count(), 0, 'the drop hint goes away');
+  assert.equal(await tutor.evaluate(() => window.smokeSent.filter(m => m.t === 'piece:add').length), 0, 'nothing is dumped on the board');
+  await pane.locator('[data-worksheet-share]').waitFor();
+  await tutor.screenshot({ path: join(out, 'tutor-after-drop.png') });
+  // Whole pages still go on the board large and apart, one tap each, from the pane.
+  await pane.getByRole('button', { name: 'Close worksheet' }).click();
+  await pane.waitFor({ state: 'detached' });
   await tutor.getByRole('tab', { name: 'Worksheets' }).first().click();
-  await tutor.locator('input[type=file][accept*="pdf"]').setInputFiles(pdfPath);
-  const dialog = tutor.locator('dialog[data-pdf-import]');
-  await dialog.waitFor();
-  for (let p = 1; p <= PAGES; p += 1) await dialog.getByLabel(`Select page ${p}`, { exact: true }).check();
-  await dialog.getByRole('button', { name: `Import ${PAGES} pages` }).click();
-  await dialog.getByRole('button', { name: 'Done' }).waitFor({ timeout: 30_000 });
-  await dialog.getByRole('button', { name: 'Done' }).click();
-  await tutor.waitForFunction(n => window.smokeReceived.filter(m => m.t === 'piece:add' || (m.t === 'piece' && m.piece)).length >= n || false, PAGES, { timeout: 5000 }).catch(() => {});
+  await pane.waitFor();
+  for (let p = 1; p <= PAGES; p += 1) await pane.getByRole('button', { name: `Add worksheet (Page ${p}) to board` }).click();
+  await tutor.waitForFunction(n => window.smokeSent.filter(m => m.t === 'piece:add').length >= n, PAGES, { timeout: 5000 });
   await tutor.waitForTimeout(800);
 
   // Board geometry as both screens' server state reports it.
@@ -107,7 +125,6 @@ try {
   // Opening a page puts it beside the board for the tutor only: the board shrinks rather than
   // being covered, the video stays visible, and no window blocks the lesson.
   await tutor.bringToFront();
-  const pane = tutor.locator('[data-worksheet-pane]');
   if (await pane.isVisible()) {
     await pane.getByRole('button', { name: 'Close worksheet' }).click();
     await pane.waitFor({ state: 'detached' });
