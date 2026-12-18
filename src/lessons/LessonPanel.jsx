@@ -34,12 +34,24 @@ export function directionBlocks(text = '') {
 function Directions({ text }) {
   return <div className='space-y-4'>{directionBlocks(text).map((block, index) => ['Background', 'Readiness'].includes(block.heading) ? <details key={index} className='rounded-xl border border-slate-200 bg-slate-50 px-3'><summary className='min-h-11 cursor-pointer list-inside py-3 text-sm font-semibold text-slate-700'>{block.heading}</summary><p className='pb-3 whitespace-pre-wrap text-base leading-7 text-slate-700 [overflow-wrap:anywhere]'>{block.text}</p></details> : <section key={index} className='min-w-0'>{block.heading && <h4 className='mb-1 text-sm font-bold text-violet-800'>{block.heading}</h4>}<p className='whitespace-pre-wrap text-base leading-7 text-slate-700 [overflow-wrap:anywhere] sm:text-[17px]'>{block.text}</p></section>)}</div>;
 }
+const savedWhen = (time) => {
+  if (!Number.isFinite(time) || time <= 0) return null;
+  const date = new Date(time), today = new Date();
+  return `Saved ${date.toDateString() === today.toDateString() ? 'today' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(date.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) })}`;
+};
 export default function LessonPanel({ runner, library = [], loadLibraryImage, onOpenMaterial, onAddMark, marksDisabled = false }) {
   const [selected, setSelected] = useState(0), [notesOpen, setNotesOpen] = useState(false);
   const { lesson, loading, busy, error, index } = runner;
   useEffect(() => { if (index >= 0) setSelected(index); }, [index]);
   useEffect(() => { setSelected(0); setNotesOpen(false); }, [lesson?.id]);
   const activity = lesson?.activities[selected];
+  // Saved lessons are listed as soon as the panel opens, newest first: one tap opens one.
+  const [listed, setListed] = useState(false);
+  useEffect(() => {
+    if (lesson || listed) return;
+    setListed(true);
+    void runner.refreshChoices();
+  }, [lesson, listed]); // eslint-disable-line react-hooks/exhaustive-deps
   return <section aria-label='Prepared lesson' className='flex h-full min-h-0 min-w-0 flex-col'>
     <header className='shrink-0 border-b border-slate-200 px-5 py-3'>
       <h3 className='text-lg font-bold leading-7 text-slate-900 [overflow-wrap:anywhere]'>{lesson?.title || 'Choose a lesson'}</h3>
@@ -48,9 +60,19 @@ export default function LessonPanel({ runner, library = [], loadLibraryImage, on
     <div className='min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4'>
       {error && <div role='alert' className='rounded-lg bg-rose-50 p-3 text-sm leading-6 text-rose-800'><p>{error}</p>{lesson && <button type='button' disabled={loading} onClick={runner.reload} className={`${button} mt-1 border border-rose-200`}>Reload saved preparation</button>}</div>}
       {!lesson ? <>
-        <p className='text-sm leading-6 text-slate-600'>Open a lesson you prepared, or make one before your student arrives.</p>
-        <button type='button' disabled={loading} onClick={runner.refreshChoices} className={`${button} w-full border border-violet-200 bg-violet-50 text-violet-800`}>{loading ? 'Loading…' : 'Choose a saved lesson'}</button>
-        <ul className='space-y-2'>{runner.choices.map(item => <li key={item.id}><button type='button' disabled={loading} onClick={() => runner.choose(item.id)} className={`${button} w-full justify-start border border-slate-200 text-left text-slate-800 hover:bg-slate-50`}><BookOpen className='h-4 w-4 shrink-0' aria-hidden='true' /><span className='min-w-0 truncate'>{item.title}</span></button></li>)}</ul>
+        <div className='flex items-center gap-2'>
+          <h4 className='text-sm font-bold text-slate-800'>Your saved lessons</h4>
+          <button type='button' disabled={loading} onClick={runner.refreshChoices} className='ml-auto min-h-9 rounded-lg px-2 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-40'>{loading ? 'Loading…' : 'Refresh'}</button>
+        </div>
+        {runner.choices.length > 0
+          ? <ul aria-label='Saved lessons' className='space-y-2'>{runner.choices.map(item => <li key={item.id}><button type='button' disabled={loading || item.deletePending} onClick={() => runner.choose(item.id)} className={`${button} w-full justify-start border border-slate-200 text-left text-slate-800 hover:border-violet-300 hover:bg-violet-50`}>
+              <BookOpen className='h-4 w-4 shrink-0 text-violet-700' aria-hidden='true' />
+              <span className='min-w-0 flex-1'>
+                <span className='block truncate'>{item.title || 'Untitled lesson'}</span>
+                <span className='block truncate text-xs font-medium text-slate-500'>{[savedWhen(item.updatedAt), item.activityCount != null && `${item.activityCount} ${item.activityCount === 1 ? 'activity' : 'activities'}`, item.reviewCount > 0 && `${item.reviewCount} to review`].filter(Boolean).join(' · ')}</span>
+              </span>
+            </button></li>)}</ul>
+          : !loading && listed && !error && <p className='rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-600'>No saved lessons on this account yet. Prepare one below and it will show here.</p>}
         <Link to='/lessons' className={`${button} w-full text-violet-800 underline underline-offset-4`}>Prepare a new lesson</Link>
       </> : <>
         <label className='block text-sm font-semibold text-slate-600'>Activity<select aria-label='Lesson activity' disabled={busy || loading || !runner.ready} value={selected} onChange={event => { const next = Number(event.target.value); setSelected(next); void runner.activate(next); }} className='mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-800'>{lesson.activities.map((item, number) => <option key={item.id} value={number}>{number + 1}. {item.title || names[item.type]}</option>)}</select></label>

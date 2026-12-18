@@ -7,13 +7,13 @@ import LessonPanel, { directionBlocks } from './LessonPanel.jsx';
 import LessonMaterials, { teachingMaterials } from './LessonMaterials.jsx';
 import TeachingMarks from '../whiteboard/materials/TeachingMarks.jsx';
 function mount(Component, initialProps) {
-  const slots = []; let index = 0, props = initialProps;
+  const slots = [], effects = []; let index = 0, props = initialProps;
   const runtime = {
     useState(initial) { const i = index++; slots[i] ??= { value: typeof initial === 'function' ? initial() : initial }; return [slots[i].value, next => { slots[i].value = typeof next === 'function' ? next(slots[i].value) : next; }]; },
     useRef(initial) { const i = index++; slots[i] ??= { current: initial }; return slots[i]; },
-    useEffect() { index++; },
+    useEffect(setup) { index++; effects.push(setup); },
   };
-  return { render(next = props) { props = next; index = 0; hooks.current = runtime; try { return Component(props); } finally { hooks.current = null; } } };
+  return { effects, render(next = props) { props = next; index = 0; hooks.current = runtime; try { return Component(props); } finally { hooks.current = null; } } };
 }
 function elements(node, predicate) {
   if (Array.isArray(node)) return node.flatMap(child => elements(child, predicate));
@@ -152,5 +152,27 @@ describe('readable tutor teaching directions', () => {
     expect(elements(rendered, item => item.type === 'p').every(item => item.props.className.includes('text-base'))).toBe(true);
     const targets = elements(tree, item => item.type === 'ul' && item.props['aria-label'] === 'Private practice words or sentences')[0];
     expect(elements(targets, item => item.type === 'li').map(item => item.props.children)).toEqual(['mat', 'pat', 'Tap, Pat, tap!']);
+  });
+});
+
+describe('choosing a saved lesson', () => {
+  const text = (node) => Array.isArray(node) ? node.map(text).join('') : node && typeof node === 'object' ? text(node.props?.children) : node == null || node === false ? '' : String(node);
+  it('asks for the saved lessons as soon as the panel opens, without an extra tap', () => {
+    const refreshChoices = vi.fn();
+    const panel = mount(LessonPanel, { runner: runner({ lesson: null, refreshChoices }) });
+    panel.render();
+    panel.effects.forEach(effect => effect());
+    expect(refreshChoices).toHaveBeenCalledTimes(1);
+  });
+  it('lists every saved lesson, newest first as the server sends them, each opening with one tap', () => {
+    const choose = vi.fn();
+    const choices = [{ id: 'b', title: 'Short a review', updatedAt: Date.now(), activityCount: 3, reviewCount: 1 }, { id: 'a', title: '', updatedAt: Date.UTC(2025, 0, 5), activityCount: 1 }];
+    const tree = mount(LessonPanel, { runner: runner({ lesson: null, choices, choose, refreshChoices: vi.fn() }) }).render();
+    const list = elements(tree, node => node.props?.['aria-label'] === 'Saved lessons')[0];
+    const buttons = elements(list, node => node.type === 'button');
+    expect(buttons.map(text)).toEqual([expect.stringContaining('Short a review'), expect.stringContaining('Untitled lesson')]);
+    expect(text(buttons[0])).toContain('Saved today · 3 activities · 1 to review');
+    buttons[1].props.onClick();
+    expect(choose).toHaveBeenCalledWith('a');
   });
 });
