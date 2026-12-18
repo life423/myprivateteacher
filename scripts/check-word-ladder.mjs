@@ -22,6 +22,29 @@ async function checkTargets(page) {
   }
 }
 
+// Real drags, not synthetic clicks: touch through the browser's own touch input,
+// and mouse through the mouse. Both must turn into the same moves as taps.
+async function drag(page, from, to, kind) {
+  const a = await from.boundingBox(), b = to ? await to.boundingBox() : null;
+  const [ax, ay] = [a.x + a.width / 2, a.y + a.height / 2];
+  const [bx, by] = b ? [b.x + b.width / 2, b.y + b.height / 2] : [ax, ay + 170];
+  const steps = 10;
+  if (kind === 'mouse') {
+    await page.mouse.move(ax, ay);
+    await page.mouse.down();
+    await page.mouse.move(bx, by, { steps });
+    await page.mouse.up();
+    return;
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const at = (x, y) => [{ x, y, id: 1, radiusX: 4, radiusY: 4, force: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(ax, ay) });
+  for (let i = 1; i <= steps; i++)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+}
+
 export async function checkWordLadder({ tutor, student }, out) {
   const tap = (scope, name) => button(scope, name).tap();
   const put = async (tile, box) => {
@@ -70,9 +93,24 @@ export async function checkWordLadder({ tutor, student }, out) {
   await tap(board(student), /Hear Word 1/i);
   await tap(board(student), /Hear Word 1/i);
   assert.equal(await heard(student, 2), firstClip);
-  await put('s', 0);
-  await put('a', 1);
-  await put('t', 2);
+  // Drag tiles into boxes, swap two placed tiles, and drag one off to empty its box.
+  const boxes = page => board(page).locator('[data-ladder-box]');
+  const texts = page => boxes(page).evaluateAll(nodes => nodes.map(node => node.textContent));
+  const both = async expected => {
+    for (const page of [student, tutor]) await expect.poll(() => texts(page)).toEqual(expected);
+  };
+  for (const [tile, box] of [['s', 0], ['a', 1], ['t', 2]])
+    await drag(student, button(board(student), tile), boxes(student).nth(box), 'touch');
+  await both(['s', 'a', 't']);
+  await expect(board(student).locator('[aria-pressed=true]')).toHaveCount(0);
+  await drag(tutor, boxes(tutor).nth(2).locator('[data-drag-source]'), boxes(tutor).nth(0), 'mouse');
+  await both(['t', 'a', 's']);
+  await drag(student, boxes(student).nth(0).locator('[data-drag-source]'), boxes(student).nth(2), 'touch');
+  await both(['s', 'a', 't']);
+  await drag(student, boxes(student).nth(1).locator('[data-drag-source]'), null, 'touch');
+  await both(['s', '', 't']);
+  await expect(student.locator('[data-drag-ghost], [data-drop-over], [data-dragging]')).toHaveCount(0);
+  await put('a', 1); // tapping still works alongside dragging
   await tap(board(student), 'Check');
   await expect(tutor.getByText(/Check 1:/)).toBeVisible();
   await expect(board(student).locator('[data-mark="wrong"] svg')).toBeVisible();
@@ -153,7 +191,14 @@ export async function checkWordLadder({ tutor, student }, out) {
   await tap(tutor, 'Games');
   await tap(tutor, 'Start Phoneme Pop');
   await tap(tutor, 'Undo: bring back Alphabet Bridge');
-  await expect(student.getByRole('list', { name: 'The bridge' }).getByRole('button')).toHaveCount(1);
+  const gaps = student.getByRole('list', { name: 'The bridge' }).getByRole('button');
+  await expect(gaps).toHaveCount(1);
+  // The student drags the right letter into the last gap.
+  const bridge = await student.evaluate(() => window.smokeReceived.findLast(m => m.game?.letters).game);
+  const answer = bridge.letters[bridge.slots.find(slot => bridge.placed[slot] === undefined)];
+  await drag(student, button(student.locator('[aria-label="Letters to choose from"]'), answer), gaps.first(), 'touch');
+  await expect(gaps).toHaveCount(0);
+  await expect(tutor.locator('[data-tutor-game="bridge"]')).toContainText('Bridge built!');
   await tap(tutor, 'Games');
   await tap(tutor, 'Start Phoneme Pop');
   await tap(tutor, 'Dismiss');

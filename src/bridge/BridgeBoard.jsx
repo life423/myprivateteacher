@@ -1,7 +1,13 @@
+import { useTileDrag } from '../useTileDrag.js';
+
 // The bridge itself: planks with letters, gaps to fill, and the tray of letters to pick from.
 // Used by the tutor, the student and solo practice, so all three look and behave the same.
-// Everything is a tap: pick a letter, then tap a gap (no dragging, so it works on any touch screen).
+// Drag a letter into a gap, or tap the letter and then the gap: both work on any touch screen.
 export default function BridgeBoard({ game, selected, onSelect, onPlace }) {
+  const drag = useTileDrag((letter, slot) => {
+    if (slot !== null) onPlace(Number(slot), letter);
+    onSelect(null);
+  });
   if (!game) {
     return <p className='py-16 text-center text-lg text-slate-600'>Waiting for your tutor to start the bridge…</p>;
   }
@@ -34,6 +40,7 @@ export default function BridgeBoard({ game, selected, onSelect, onPlace }) {
               <li key={i}>
                 <button
                   type='button'
+                  data-drop-target={i}
                   onClick={() => selected && onPlace(i, selected)}
                   aria-label={selected ? `Gap ${i + 1}: put ${selected} here` : `Gap ${i + 1}: pick a letter first`}
                   className={`flex h-20 w-14 items-center justify-center rounded-xl border-4 border-dashed bg-white/80 text-4xl font-bold sm:w-16 ${
@@ -58,7 +65,7 @@ export default function BridgeBoard({ game, selected, onSelect, onPlace }) {
         ) : selected ? (
           <span className='text-slate-700'>Now tap a gap to put {selected} there.</span>
         ) : (
-          <span className='text-slate-600'>Tap a letter, then the gap it belongs in.</span>
+          <span className='text-slate-600'>Drag a letter to its gap, or tap the letter, then the gap.</span>
         )}
       </p>
 
@@ -70,6 +77,7 @@ export default function BridgeBoard({ game, selected, onSelect, onPlace }) {
               key={letter}
               type='button'
               aria-pressed={picked}
+              {...drag(letter)}
               onClick={() => onSelect(picked ? null : letter)}
               className={`h-16 w-16 rounded-2xl text-3xl font-bold shadow transition sm:h-20 sm:w-20 sm:text-4xl ${
                 picked ? 'scale-110 bg-violet-600 text-white ring-4 ring-violet-300' : 'bg-white text-violet-700 hover:bg-violet-50'
