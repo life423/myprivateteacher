@@ -1,15 +1,17 @@
 /* The sidebar resizes independently of the window. Keep the action and
    disclosure together when the label has extra space beside it. */
 [data-workspace-sidebar] [data-video-state] { container: video-panel / inline-size; }
-/* Spacing follows the app's 0.25rem scale and never grows with the sidebar, so
-   the row looks the same at the narrowest and widest sidebar widths. */
+/* Spacing follows the app's 0.25rem scale. As the teacher drags the sidebar
+   wider or narrower, Start video stretches or shrinks to fill the space between
+   the label and the chevron, so the row always reads as one balanced line.
+   Past 24rem (only the wide worksheet sidebar) it stops growing and stays right. */
 .video-launcher {
   display: flex;
   align-items: center;
   gap: 0.75rem;
 }
 .video-launcher > span {
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   gap: 0.5rem;
 }
 .video-launcher > span,
@@ -17,13 +19,17 @@
   padding-inline-start: 0.25rem;
 }
 .video-launcher > button:first-of-type {
+  flex: 1 1 auto;
+  max-width: 24rem;
+  margin-inline-start: auto;
   padding-inline: 1rem;
 }
 /* The disclosure's 2.75rem target is much wider than its 1rem chevron. Let the
-   target reach into the panel padding so the chevron sits as far from the
-   right edge (1rem) as the label does from the left, without shrinking the target. */
+   target reach into the panel padding so the chevron sits 1rem from the right
+   edge, like the label on the left, with a little more room (1.25rem) between
+   it and the button so it never looks crowded. */
 .video-launcher > button:last-of-type:not(:first-of-type) {
-  margin-inline: -0.625rem;
+  margin-inline: -0.375rem -0.625rem;
 }
 /* Phones and iPad portrait: the floating tile's Start video fills the row, so
    the chevron has the same space on both sides at every tile width. */
