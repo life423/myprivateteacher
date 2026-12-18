@@ -36,8 +36,9 @@ function TeachingNavigation({ lesson, activity, lessonTrigger, activityTrigger, 
         </button>}
       </nav>, slot)}
     {!inFooter && !activity?.open && (compact
-      ? <button type="button" ref={lessonTrigger} data-dock-lesson aria-label={lesson.title} title={lesson.detail || lesson.title} onClick={lesson.onOpen} className={destination + ' !flex-none !flex-nowrap !justify-start !py-1 text-xs'}>
-        <BookOpen className="h-4 w-4 shrink-0 text-violet-700" aria-hidden="true" /><span className="truncate">{lesson.title}</span>
+      ? <button type="button" ref={lessonTrigger} data-dock-lesson aria-label={lesson.title} title={lesson.detail || 'Create or open a lesson plan'} onClick={lesson.onOpen} className={destination + ' !flex-none !flex-nowrap !justify-start'}>
+        <BookOpen className="h-4 w-4 shrink-0 text-violet-700" aria-hidden="true" />
+        <span className="min-w-0 truncate text-left">{lesson.title}{lesson.detail && <span className="block truncate text-xs font-medium text-slate-600">{lesson.detail}</span>}</span>
       </button>
       : <PanelShortcuts {...{ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid }} />)}
   </>;
@@ -185,7 +186,8 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
   );
   const navigation = !lessonOpen && (lesson || activity) && (
     <TeachingNavigation
-      slot={activityOpen && !dock ? null : shortcutSlot}
+      // In the dock Lesson plans always has its own button, never only a small link under the board.
+      slot={dock || activityOpen ? null : shortcutSlot}
       lesson={lesson}
       activity={dock ? null : activity}
       lessonTrigger={lesson?.trigger || lessonTrigger}
