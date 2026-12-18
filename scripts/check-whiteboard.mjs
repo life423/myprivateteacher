@@ -606,14 +606,18 @@ try {
       assert.equal(await tutor.locator('[data-board-surface]').evaluate(element => Boolean(element.closest('[inert]'))), false, 'Board must stay available while game controls are open');
       await activate(room, games.getByRole('button', { name: 'Start Phoneme Pop', exact: true }));
       await student.waitForFunction(n => window.smokeReceived.slice(n).some(message => message.t === 'game' && message.game?.kind === 'phoneme'), sentBefore);
-      const level = games.getByRole('button', { name: 'Level 2', exact: true });
+      await activate(room, tutor.getByRole('button', { name: 'Game settings', exact: true }));
+      const settings = tutor.locator('.tb-settings');
+      const level = settings.getByRole('button', { name: 'Level 2', exact: true });
       await level.waitFor();
-      const bounds = await level.boundingBox(), panel = await games.boundingBox();
+      const bounds = await level.boundingBox(), panel = await settings.boundingBox();
       assert(bounds && panel && bounds.y >= panel.y - 1 && bounds.y + bounds.height <= panel.y + panel.height + 1, 'Current game level control must fit in the visible game panel');
       await activate(room, level);
       await student.waitForFunction(n => window.smokeReceived.slice(n).some(message => message.t === 'game' && message.game?.kind === 'phoneme' && message.game.level === 2), sentBefore);
       assert.equal(await level.getAttribute('aria-pressed'), 'true');
       await tutor.screenshot({ path: join(out, `${mobile ? 'phone' : 'desktop'}-inline-games.png`) });
+      await activate(room, tutor.getByRole('button', { name: 'Back to game', exact: true }));
+      await activate(room, tutor.getByRole('button', { name: 'Games', exact: true }));
       // Returning keeps the active game running and recovers the exact browsing context.
       await activate(room, games.getByRole('button', { name: 'Return to materials', exact: true }));
       assert.equal(await tutor.getByRole('tab', { name: 'Pictures', exact: true }).getAttribute('aria-selected'), 'true');
@@ -625,7 +629,9 @@ try {
       await expect.poll(() => tutor.locator('#tutor-picture-library [data-picture-library-scroll]').evaluate(el => el.scrollTop)).toBe(room.pictureScroll);
       await dismissLibrary(tutor);
       await activate(room, reopen);
-      await activate(room, games.getByRole('button', { name: 'Put Phoneme Pop away', exact: true }));
+      await activate(room, games.getByRole('button', { name: 'Back to Phoneme Pop', exact: true }));
+      await activate(room, tutor.getByRole('button', { name: 'Put Phoneme Pop away', exact: true }));
+      if (!await games.isVisible()) await activate(room, tutor.getByRole('button', { name: 'Games', exact: true }));
       await activate(room, games.getByRole('button', { name: 'Return to materials', exact: true }));
       return { inlineNotModal: true, levelChangedOnStudent: 2, searchAndScrollRestored: true, gameContinuesWhenReturning: true };
     });

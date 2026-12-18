@@ -1,0 +1,277 @@
+/* Only the teacher's live game uses this dock. The board and controls share
+   the available lesson space, including in focus mode and beside the guide. */
+.tb-shell {
+  flex: 1; min-width: 0; min-height: 0; container: tutor-game / size;
+  color: #24214b;
+}
+.tb-game {
+  --space: clamp(.6rem, 1.45cqmin, 1.2rem);
+  --pad: clamp(.7rem, 1.65cqi, 1.6rem);
+  display: grid; grid-template-rows: auto minmax(0,1fr) auto;
+  height: calc(100% - 2 * var(--space)); margin: var(--space) auto;
+  width: min(96rem, 100% - 2 * var(--space)); background: #f1f5f9;
+  box-shadow: 0 .08rem .22rem #0f172a20; border-radius: 1rem; overflow: hidden;
+}
+.tb-header, .tb-footer, .tb-score, .tb-controls button, .tb-header button, .tb-footer > button {
+  display: flex; align-items: center; gap: .45rem; font-weight: 650;
+}
+.tb-header, .tb-footer { color: #334155; padding-inline: var(--pad); font-size: .875rem; }
+.tb-header { padding-block: .4rem; }
+.tb-footer { background: #f8fafc; border-top: 1px solid #e2e8f0; }
+.tb-header button, .tb-footer > button, .tb-controls button {
+  justify-content: center; min-height: 2.75rem; min-width: 2.75rem;
+  border-radius: .8rem; padding: .4rem .7rem;
+}
+.tb-game button:disabled { cursor: default; }
+.tb-header button, .tb-footer > button { color: #5b21b6; }
+.tb-footer > button:last-child { color: #475569; }
+.tb-header button:hover, .tb-footer > button:enabled:hover, .tb-tools button:enabled:hover { background: #ede9fe; }
+.tb-header button:last-child, .tb-footer > button:first-of-type { margin-left: auto; }
+.tb-header button:last-child { box-shadow: inset 0 0 0 1px #ddd6fe; background: white; }
+.tb-header button:last-child:hover { background: #f5f3ff; }
+.tb-game .tb-title { font-size: 1.2rem; font-weight: 750; color: #24214b; padding-inline: .2rem; }
+.tb-header svg, .tb-footer > button svg, .tb-controls svg { width: 1.2rem; height: 1.2rem; flex-shrink: 0; }
+.tb-title svg { color: #6d28d9; }
+.tb-title svg:first-child { width: 1.45rem; height: 1.45rem; }
+.tb-score { color: #5e587c; margin-left: .55rem; font-size: .86rem; }
+.tb-score svg { width: 1.1rem; color: #b77909; fill: #ffca46; }
+.tb-body {
+  min-width: 0; min-height: 0; display: grid; gap: var(--space);
+  grid-template-columns: minmax(0,1fr) clamp(20rem, 37cqi, 32rem);
+  grid-template-rows: minmax(0,1fr) auto;
+  grid-template-areas: "field video" "field controls";
+  padding: 0 var(--pad) var(--space);
+}
+.tb-field {
+  grid-area: field; min-height: 0; min-width: 0;
+  display: grid; place-items: safe center; overflow: auto; container: game-field / size;
+}
+/* Only the shared teacher field changes. Student and solo boards keep their
+   own camera-aware sizing and controls. */
+.tb-game:is([data-tutor-game="ladder"], [data-tutor-game="phoneme"]) .tb-field {
+  grid-template: minmax(0,1fr) / minmax(0,1fr); place-items: stretch;
+}
+.tb-field .ladder-space, .tb-field [data-pop-board] {background: white; border-radius:1rem; overflow:hidden}
+.tb-field [aria-label="Chain"] {justify-content:center; gap:clamp(.23rem,1.4cqi,.75rem)}
+.tb-field [aria-label="Chain"] li {font-size:clamp(.85rem,3.8cqi,1.2rem); padding-inline:clamp(.25rem,1.4cqi,.75rem)}
+.tb-game[data-tutor-game="bridge"] .tb-field > div {
+  width:min(100cqi,46rem); gap:clamp(.6rem,4cqb,2rem); padding:.35rem;
+}
+.tb-game[data-tutor-game="bridge"] .tb-field > div > div:first-child {
+  padding:clamp(.6rem,7cqb,3rem) .35rem;
+}
+.tb-field [aria-label="The bridge"], .tb-field [aria-label="Letters to choose from"] {gap:clamp(.3rem,1.4cqi,.75rem)}
+.tb-field [aria-label="The bridge"] li, .tb-field [aria-label="The bridge"] button, .tb-field [aria-label="Letters to choose from"] button {
+  width:clamp(2.75rem,10.5cqi,4.5rem); height:clamp(2.75rem,16cqb,5rem); font-size:clamp(1.45rem,6cqmin,2.25rem)
+}
+@container game-field (height < 21rem) {
+  .tb-field [data-pop-board] main {padding:.35rem}
+  .tb-field [data-pop-board] main > div {gap:.35rem}
+  .tb-field .pop-choice > span:first-child {font-size:1.15rem; height:1.4rem; line-height:1.2}
+  .tb-field .pop-hint, .tb-field .pop-answer [role="status"] {display:none}
+  .tb-field [aria-label="Hear selected sound"] {padding:.25rem; gap:.45rem; font-size:.8rem; line-height:1.22}
+  .tb-field [aria-label="Hear selected sound"] img {width:3rem; height:3rem}
+  .tb-field .pop-tray + p {min-height:2.75rem}
+  .tb-field .pop-answer > div {font-size:1.1rem; gap:.25rem}
+  .tb-field .pop-answer > div span {margin-inline:0}
+  .tb-field [data-pop-board] main > button > span:last-of-type {font-size:1.7rem; padding:1rem 1.5rem}
+  .tb-field [data-pop-board] .pop-answer {min-height:2.75rem;padding:.4rem}
+  .tb-game[data-tutor-game="bridge"] .tb-field > div {gap:.35rem}
+  .tb-game[data-tutor-game="bridge"] .tb-field > div > div:first-child {padding-block:.75rem}
+  .tb-game[data-tutor-game="bridge"] .tb-field p {font-size:.86rem;line-height:1.2;min-height:0}
+}
+.tb-field .bingo-card {
+  --gap: clamp(.3rem, 1.6cqmin, .85rem);
+  --pad: clamp(.38rem, 2.5cqmin, 1.25rem);
+  --min-side: calc(2.75rem * var(--n) + (var(--n) - 1) * var(--gap) + 2 * var(--pad) + .25rem);
+  width: min(99cqi, max(var(--min-side), min(96cqmin, 42rem)));
+  margin-block: .15rem .48rem;
+}
+.tb-field .bingo-card button {font-size: clamp(1.16rem, calc(35cqmin / var(--n)), 3.75rem)}
+.tb-video {
+  grid-area: video; min-height: 0; display: flex; flex-direction: column;
+  justify-content: flex-end; container: tutor-video / size;
+}
+.tb-video [data-video-state] { box-shadow: 0 .1rem .27rem #0f172a18; }
+.tb-video [data-video-window="activity"] {
+  display: flex; flex-direction: column; background: white; min-height: 0; gap: .4rem;
+  height: min(100%, 75cqi + 4.25rem); padding: .55rem; border-radius: 1rem;
+}
+.tb-video [data-video-media] { flex: 1; min-height: 0; min-width: 0; }
+.tb-video .activity-call-buttons { display: flex; align-items: center; justify-content: center; gap: .45rem; }
+.tb-video .activity-call-buttons button[aria-label="Expand video"] { margin-right: auto; }
+.tb-controls {
+  grid-area: controls; display: grid; gap: .7rem; padding: 1rem 1rem .45rem;
+  border-radius: 1rem; box-shadow: 0 .1rem .27rem #0f172a18; background: white;
+  font-size: .93rem; min-height: 0; overflow: auto;
+}
+.tb-body:where(:not(:has([data-video-window="activity"], .tb-options))) {
+  grid-template-rows: 1fr auto 1fr; grid-template-areas: "field video" "field controls" "field .";
+}
+.tb-call {display:flex; align-items:center; min-width:0; gap:.9rem}
+.tb-replay { flex-direction: column; flex-shrink: 0; background: #f4f2ff; color: #512eaf; width: 6rem; }
+.tb-controls .tb-replay { gap: .3rem; padding: .6rem .3rem; }
+.tb-call > div.tb-replay {display:grid; place-items:center; padding:.65rem; border-radius:.8rem}
+button.tb-replay:hover, .tb-replay[data-playing=true], .tb-controls [aria-pressed=true] {background:#ede9fe; box-shadow:inset 0 0 0 .1rem #a78bfa}
+.tb-replay strong {font-size:2rem; line-height:1; letter-spacing:-.03em}
+.tb-game:is([data-tutor-game="ladder"], [data-tutor-game="phoneme"]) .tb-replay strong {font-size:1.25rem; max-width:100%; overflow-wrap:anywhere}
+.tb-replay span {display:flex; align-items:center; gap:.3rem; font-size:.8rem}
+.tb-feedback {min-width:0; line-height:1.35}
+.tb-feedback span {font-size:.8rem; color:#6d28d9; font-weight:650}
+.tb-feedback b {display:block; font-size:1.15rem}
+.tb-feedback p {display:flex; align-items:center; gap:.3rem; color:#475569; font-size:.86rem}
+.tb-feedback .bingo-success {color:#08644f; font-weight:700}
+.tb-call .bingo-hint {padding:0; margin:0 0 0 auto; flex:none}
+.tb-call .bingo-hint p {display:none}
+.tb-actions, .tb-tools {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem}
+.tb-actions button, .tb-tools button {padding-inline:.25rem; line-height:1.15}
+.tb-tools {padding-top:.35rem; border-top:1px solid #e2e8f0; color:#475569}
+.tb-controls button:disabled, .tb-footer > button:disabled {opacity:.48}
+.tb-game[data-editing] .tb-body {grid-template-areas:"field video"; grid-template-rows:minmax(0,1fr)}
+.tb-game[data-editing] .tb-video {justify-content:flex-start}
+.tb-options {grid-area:field; min-height:0; min-width:0}
+.tb-settings {background:white; margin-inline:auto; max-width:36rem; max-height:100%; overflow:auto; border-radius:1rem; padding:1rem}
+.tb-settings h2 {font-weight:750; font-size:1.25rem; margin-bottom:.9rem}
+
+@container tutor-video (width < 18rem) or (height < 11rem) {
+  .tb-video [data-video-window="activity"] {padding:.25rem; gap:.2rem}
+  .tb-video .activity-call-buttons {gap:0; justify-content:space-evenly}
+  .tb-video .activity-call-buttons button[aria-label="Expand video"] {margin-right:0}
+  .tb-video .activity-call-buttons button[aria-label="Expand video"] span, .tb-video .lesson-self-preview {display:none}
+}
+@container tutor-video (width < 13rem) {
+  .tb-video .activity-call-buttons button[aria-label="Expand video"] {position:absolute;top:.25rem;right:.25rem;min-width:2.75rem;background:transparent;color:white}
+  .tb-video .activity-call-buttons button[aria-label="Expand video"] svg {background:#0f172acc;border-radius:50%;padding:.32rem;width:1.7rem;height:1.7rem}
+  .tb-video [data-video-window="activity"] {position:relative}
+  .tb-video .video-launcher {gap:0}
+  .tb-video .video-launcher > span {display:none}
+  .tb-video .video-launcher > button:first-of-type {flex:1;padding-inline:.25rem}
+  .tb-video [data-video-state="compact"] {padding:.3rem}
+}
+@container tutor-game (orientation: portrait) or ((width < 43rem) and (height > 33rem)) {
+  .tb-body {grid-template-columns:minmax(0,1fr) minmax(0,1.26fr); grid-template-areas:"video controls" "field field"; grid-template-rows:auto minmax(0,1fr)}
+  .tb-video {justify-content:center}
+  .tb-game[data-tutor-game="bridge"]:not([data-editing]) .tb-video:has([data-video-window="activity"]) {min-height:min(24cqb,14rem)}
+  .tb-game[data-tutor-game="bridge"] .tb-controls {align-content:center}
+  .tb-game[data-editing] .tb-body {grid-template-areas:"video video" "field field"; grid-template-rows:clamp(6rem,26cqb,15rem) minmax(0,1fr)}
+  .tb-game[data-editing] .tb-video {max-width:24rem;width:100%;justify-self:center}
+}
+@container tutor-game (width < 42rem) or (height < 33rem) {
+  .tb-game {--space:.4rem; --pad:.5rem; margin:0 auto; width:100%; height:100%; border-radius:0}
+  .tb-header {padding-block:.16rem}
+  .tb-header button:last-child, .tb-footer > button {padding-inline:.38rem}
+  .tb-title svg:first-child, .tb-score svg {display:none}
+  .tb-game .tb-title {font-size:1rem}
+  .tb-header button:last-child span {display:none}
+  .tb-score {font-size:.76rem;margin-left:0}
+  .tb-footer {font-size:.8rem; gap:.1rem}
+  .tb-footer > button {gap:.2rem}
+  .tb-controls {font-size:.84rem; padding:.45rem; gap:.35rem}
+  .tb-call {gap:.5rem}
+  .tb-controls .tb-replay {width:4.6rem; padding:.35rem .15rem}
+  .tb-replay strong {font-size:1.6rem}
+  .tb-game:is([data-tutor-game="ladder"], [data-tutor-game="phoneme"]) .tb-replay strong {font-size:1rem}
+  .tb-feedback span {font-size:.72rem}
+  .tb-feedback b {font-size:.94rem}
+  .tb-feedback p {font-size:.77rem}
+  .tb-controls button {gap:.2rem}
+  .tb-call .bingo-hint img {width:2.6rem}
+  .tb-tools {padding-top:0}
+}
+@container tutor-game ((width < 42rem) and (height > 33rem)) or ((width < 34rem) and (orientation:portrait)) {
+  .tb-body {
+    grid-template-columns:minmax(9rem,45%) minmax(0,1fr);
+    grid-template-areas:"video call" "actions actions" "field field" "tools tools";
+    grid-template-rows:clamp(7rem,20cqb,11rem) auto minmax(0,1fr) auto;
+  }
+  .tb-controls {display:contents}
+  .tb-game[data-tutor-game="bridge"]:not([data-editing]) .tb-video:has([data-video-window="activity"]) {min-height:0}
+  .tb-game[data-tutor-game="bridge"]:not([data-editing]) .tb-body {
+    grid-template-areas:"video call" "actions actions" "field field";
+    grid-template-rows:clamp(7rem,20cqb,11rem) auto minmax(0,1fr);
+  }
+  .tb-call {grid-area:call; border-radius:.85rem; background:white; flex-direction:column; text-align:center; justify-content:center; padding:.28rem; gap:.16rem}
+  .tb-call .tb-replay {flex-direction:row; width:100%; gap:.55rem; min-height:2.75rem}
+  .tb-call .bingo-hint {display:none}
+  .tb-feedback span {display:none}
+  .tb-actions {grid-area:actions}
+  .tb-tools {grid-area:tools; border:0}
+  .tb-game[data-editing] .tb-body {grid-template-areas:"video video" "field field";grid-template-rows:clamp(6rem,26cqb,15rem) minmax(0,1fr)}
+}
+@container tutor-game (height <= 33rem) and (orientation:landscape) {
+  .tb-game {grid-template-rows:minmax(0,1fr) auto}
+  .tb-game[data-tutor-game="bridge"] .tb-controls {grid-template-columns:1fr; grid-template-areas:"call" "actions"}
+  .tb-header {grid-row:2;grid-column:1;justify-self:end;padding-block:0;z-index:1}
+  .tb-header .tb-score {display:none}
+  .tb-footer {grid-row:2;grid-column:1;padding-right:14rem}
+  .tb-body {
+    padding-top:var(--space); grid-template-columns:minmax(0,1fr) min(50%,25rem);
+    grid-template-areas:"field video" "field controls";grid-template-rows:minmax(0,1fr) auto;
+  }
+  .tb-controls {display:grid; grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"call tools" "actions actions";padding:.25rem;gap:.25rem}
+  .tb-tools {grid-area:tools;border:0;gap:0}
+  .tb-tools button span {display:none}
+  .tb-actions {grid-area:actions}
+  .tb-call .bingo-hint {display:none}
+  .tb-video [data-video-window=activity] {flex-direction:row; height:100%}
+  .tb-video .activity-call-buttons {display:grid;grid-template-columns:repeat(2,1fr);gap:0}
+  .tb-video .activity-call-buttons button[aria-label="Expand video"] {min-width:2.75rem}
+  .tb-video .activity-call-buttons button[aria-label="Expand video"] span {display:none}
+  .tb-game[data-editing] .tb-body {grid-template-areas:"field video";grid-template-rows:minmax(0,1fr)}
+}
+/* For very short windows the page bar shares the controls column so the
+   largest card can keep its touch targets. */
+@container tutor-game (height < 19rem) and (orientation: landscape) {
+  .tb-game {grid-template-columns:minmax(16rem,1fr) minmax(17rem,1fr); grid-template-rows:minmax(0,1fr) auto auto; gap:.2rem; padding:.18rem}
+  .tb-body {display:contents}
+  .tb-field, .tb-options {grid-column:1;grid-row:1/-1}
+  .tb-video {grid-row:1;grid-column:2}
+  .tb-controls {grid-row:2;grid-column:2;gap:.15rem}
+  .tb-feedback span, .tb-title span, .tb-title svg:last-child, .tb-footer > button span {display:none}
+  .tb-title svg:first-child {display:block}
+  .tb-header,.tb-footer {grid-row:3;grid-column:2;padding:0;gap:0}
+  .tb-footer {padding-right:5.5rem}
+  .tb-footer [data-board-pages]>button:not([aria-haspopup]) {display:none}
+  .tb-footer [data-board-pages]>button>span:first-of-type {display:none}
+  .tb-header button:last-child {padding-inline:0}
+  .tb-controls .tb-replay {padding:.2rem}
+}
+@container tutor-game (width < 24rem) {
+  .tb-score {display:none}
+  .tb-footer > button {padding-inline:.2rem}
+}
+@container tutor-game (height < 39rem) and (orientation:portrait) {
+  .tb-game {--space:.24rem}
+  .tb-header {padding-block:0}
+  .tb-game:not([data-editing]) .tb-body {
+    grid-template-columns:minmax(9rem,45%) 1fr 5.75rem;
+    grid-template-rows:clamp(6.6rem,21cqb,8rem) auto minmax(0,1fr);
+    grid-template-areas:"video call call" "actions actions tools" "field field field";
+  }
+  .tb-controls {display:contents}
+  .tb-tools {grid-area:tools;gap:0;border:0}
+  .tb-actions {grid-area:actions;gap:.25rem}
+  .tb-game[data-tutor-game="bridge"]:not([data-editing]) .tb-body {
+    grid-template-rows:clamp(6.6rem,21cqb,8rem) auto minmax(0,1fr);
+    grid-template-areas:"video call call" "actions actions actions" "field field field";
+  }
+  .tb-call {grid-area:call}
+  .tb-tools span,.tb-actions svg {display:none}
+}
+@container tutor-game (height < 39rem) {
+  .tb-field .bingo-card {--gap:.22rem;--pad:.3rem;margin-block:0 .3rem}
+}
+@container tutor-game (width < 34rem) and (height < 19rem) and (orientation:landscape) {
+  .tb-game {grid-template-columns:minmax(0,1fr) 15rem}
+}
+@container tutor-game (width < 34rem) and (orientation:landscape) {
+  .tb-body {grid-template-columns:minmax(0,1fr) 15rem}
+  .tb-header .tb-title span, .tb-header .tb-title svg:last-child,
+  .tb-footer > button span, .tb-actions svg, .tb-feedback span {display:none}
+  .tb-header .tb-title svg:first-child {display:block}
+  .tb-controls .tb-replay {width:3.5rem}
+  .tb-replay span svg {display:none}
+  .tb-footer {padding-right:5.5rem}
+  .tb-footer > button, .tb-footer [data-board-pages] button {padding-inline:.15rem}
+  .tb-field .bingo-card {min-width:var(--min-side)}
+}

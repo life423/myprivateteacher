@@ -59,15 +59,23 @@ The camera and microphone start only when a participant chooses to join video. E
 
 Open **Letters**, **Pictures**, or **Worksheets**. The workspace remembers searches and scroll positions when switching materials. Opening **Games** and returning to materials also keeps the tile draft.
 
+### Teaching a game
+
+The teacher's controls sit beside the game or above and below it, depending on the space available. The student's incoming video stays in view. Choose the game name to switch activities, **Game settings** to adjust play, or **Materials** to browse without ending the game. **End game** returns to the whiteboard and keeps the call open.
+
+### Alphabet Bridge
+
+Choose **Games → Alphabet Bridge**. Tap a letter and then a gap, or choose **Show gap** to fill the next one together. Only the teacher sees the next missing letter in the controls. To change the row length, gaps or extra letters, open **Game settings** and choose **New bridge**.
+
 ### Phoneme Pop
 
 Open **Games → Phoneme Pop**. The learner taps a word to hear it and split it into tiles. Choosing a tile plays its sound. Tap an earlier choice to undo from there. The speaker repeats the word. In the classroom, the student's actions play on their device. The tutor can demonstrate from the board.
 
-Open **Practice** in the tutor panel or on the solo page. A focus sound draws matching words across levels. Selecting a level clears the focus. **Listen only** hides the spelling until the learner solves the word. **Extra tile** adds one sound to leave out. **Mouth pictures** adds a photo and a short cue for the selected sound. Tap the picture to listen again.
+Open **Game settings → Practice** as a tutor or **Practice** on the solo page. A focus sound draws matching words across levels. Selecting a level clears the focus. **Listen only** hides the spelling until the learner solves the word. **Extra tile** adds one sound to leave out. **Mouth pictures** adds a photo and a short cue for the selected sound. Tap the picture to listen again.
 
 **Adaptive practice** starts on. After a full incorrect check, words containing missed sounds get priority within the chosen pool. An independent first-try success lowers that priority. Incomplete checks do not count as errors.
 
-**Progress** shows first-try and assisted solves, incorrect checks and sounds to revisit. Classroom results stay in the tutor panel. After putting the game away, open **Last Phoneme Pop** in Games. The summary is for the current session and does not create a permanent student record.
+**Progress** shows first-try and assisted solves, incorrect checks and sounds to revisit. Classroom results stay in the teacher’s **Game settings**. After putting the game away, open **Last Phoneme Pop** in Games. The summary is for the current session and does not create a permanent student record.
 
 ### Sound Bingo
 
@@ -76,21 +84,21 @@ Open **Games → Sound Bingo** during a lesson or **Activities → Sound Bingo**
 Students listen and tap the matching letters. They can replay the sound or try again after a miss. If the browser pauses audio, tap **Hear sound**. Complete a row, column or diagonal to win.
 
 - **Independent practice** moves on automatically after a match. **Hint** shows a mouth picture and a tip.
-- **In a lesson** the student hears each call automatically. The tutor can listen on demand, show the mouth picture, demonstrate the match, skip a sound until later or undo. Select **Call next sound** when ready. If the Games panel is collapsed, this button appears beside the speaker.
+- **In a lesson** the student hears each call automatically. On the teacher screen, tap **Replay** to hear it yourself. **Mouth hint** shows the student how to form the sound. **Show match** marks the answer. Choose **Next sound** to advance, **Skip** to save a sound for later or **Undo** to step back.
 - **Confirm each tap** lets the tutor review the student's choice before marking it or asking them to try again.
 - **Play my own card** gives the tutor the same sounds in a different arrangement. Both players match before the next call. Both can win together.
 
-Choose **Change card** to adjust the settings or **Put Sound Bingo away** to return to the board.
+Choose **Game settings** to adjust the card or **Keep playing** to cancel.
 
 ### Word Ladder
 
 Open **Games → Word Ladder**, pick a pattern and a five-word chain, then choose **Start Word Ladder**. If a student joined with an older version, ask them to refresh the lesson. Their board stays available while they update.
 
-The student hears the first word when you start and each new word as you advance. The student taps a tile and then a sound box. Tapping a filled box with no tile selected clears it. **Check** marks a correct box with ✓, a misplaced sound with ↔ and a sound to replace with ×. Choose **Next word** after they build it, or choose **Show the word** to model it. The student sees completed words as the ladder grows. Only the tutor sees the upcoming words.
+The student hears the first word when you start and each new word as you advance. The student taps a tile and then a sound box. Tapping a filled box with no tile selected clears it. **Check** marks a correct box with ✓, a misplaced sound with ↔ and a sound to replace with ×. Choose **Next word** after they build it, or choose **Show word** to model it. The student sees completed words as the ladder grows. Only the tutor sees the upcoming words.
 
 The speaker button replays the word on your own device, even after a correct answer. The tutor’s device stays quiet until tapped. If the student’s browser blocks automatic playback, have them tap the speaker once.
 
-**Return to materials** keeps the game running. Choose **Put Word Ladder away** to return to the board.
+Use **Change chain** to select a new set of words. **Keep this chain** resumes the current game.
 
 ### Teaching marks
 

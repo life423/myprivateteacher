@@ -6,6 +6,10 @@ import './bingo.css';
 
 const examples = { k: 'kid', ck: 'duck', ph: 'phone', tch: 'catch', ai: 'rain', ea: 'leaf', igh: 'night', oa: 'boat', er: 'her', ur: 'turn' };
 
+export function exampleFor(tile) {
+  return examples[tile] ?? phonemeArticulationById(voice(tile)).keyword;
+}
+
 export function settingsOf(game) {
   if (!game) return defaultBingo;
   const { size, deck, custom, manual, partner } = game;
@@ -58,7 +62,7 @@ export default function BingoSetup({ classroom, initial, blocked, start, cancel 
         <div className="bingo-pool" role="group" aria-label="Choose sounds">
           {SPELLINGS.map(tile => {
             const card = phonemeArticulationById(voice(tile));
-            const name = `${label(tile)} as in ${examples[tile] ?? card.keyword}`;
+            const name = `${label(tile)} as in ${exampleFor(tile)}`;
             return <button type="button" key={tile} title={name} aria-label={name} aria-pressed={custom.includes(tile)} onClick={() => toggle(tile)}>
               {label(tile)}{label(tile) === 'th' && <small>{card.keyword}</small>}
             </button>;

@@ -6,24 +6,24 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Eraser, FileText, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
-import BridgeBoard from '../bridge/BridgeBoard.jsx';
-import TutorGamesPanel from './controls/TutorGamesPanel.jsx';
+import { BookOpen, Eraser, FileText, Gamepad2, LayoutGrid, MousePointer2, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { bridgeActivity } from '../bridge/BridgeControls.jsx';
+import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
 import SessionImageActions from './materials/SessionImageActions.jsx';
-import PhonemeBoard from '../phoneme-pop/components/PhonemeBoard.jsx';
+import { popActivity } from '../phoneme-pop/components/PopControls.jsx';
 import { usePhonemeTutor } from '../phoneme-pop/game/usePhonemeTutor.js';
 import { useTutorBridge } from '../bridge/useTutorBridge.js';
 import { useTutorLadder } from '../ladder/useTutorLadder.js';
-import BingoBoard from '../bingo/BingoBoard.jsx';
+import TutorGame from './controls/TutorGame.jsx';
+import { bingoActivity } from '../bingo/BingoControls.jsx';
+import BingoSetup from '../bingo/BingoSetup.jsx';
 import { useTutorBingo } from '../bingo/useTutorBingo.js';
-import { BingoQuickAction } from '../bingo/BingoControls.jsx';
 import { BINGO_VERSION, LADDER_VERSION } from '../../shared/games.js';
-import LadderBoard from '../ladder/LadderBoard.jsx';
 import { useWordAudio } from '../useWordAudio.js';
 import { usePopAudio } from '../phoneme-pop/game/usePopAudio.js';
 import { popWords } from '../../shared/popWords.js';
-import { LadderQuickAction } from '../ladder/LadderControls.jsx';
+import { ladderActivity, LadderSetup } from '../ladder/LadderControls.jsx';
 import { navigate } from '../router.jsx';
 import { useRealtime } from './useRealtime.js';
 import { useFrameState } from './useFrameState.js';
@@ -71,6 +71,7 @@ const rememberedLines = () => {
 export default function TutorRoom() {
   const [room, setRoom] = useState(loadSaved); // { code, key } once the server hands them out
   const [bingoReady, setBingoReady] = useState(false);
+  const [setup, setSetup] = useState(null);
   const [ladderReady, setLadderReady] = useState(false);
   const [studentHere, setStudentHere] = useState(false);
   const [studentTools, setStudentTools] = useState(false);
@@ -173,7 +174,12 @@ export default function TutorRoom() {
   });
   const popAudio = usePopAudio(phoneme.active ? phoneme.state : null, phoneme.active ? popWords[phoneme.state.word.word] : null, true);
   const ladderAudio = useWordAudio(ladder.board?.cue);
-  const gameOn = Boolean(bridge.game || phoneme.active || ladder.game || bingo.game);
+  const gameView = bridge.game ? bridgeActivity(bridge)
+    : ladder.game ? ladderActivity(ladder, ladderAudio)
+    : phoneme.active ? popActivity(phoneme, popAudio)
+    : bingo.game ? bingoActivity(bingo) : null;
+  const gameOn = Boolean(gameView);
+  const gameName = GAMES.find(game => game.id === gameView?.id)?.name;
 
   const { status, send } = useRealtime({
     // Asking for the saved code again lets a refresh or a deploy keep the same room.
@@ -405,6 +411,8 @@ export default function TutorRoom() {
     else if (id === 'phoneme') phoneme.start();
     else if (id === 'bingo') bingo.start(option);
     else if (id === 'ladder') ladder.start(option);
+    setSetup(null);
+    layout.current?.closeSheet();
   };
 
   let pill = <StatusPill tone='wait'>Waiting for student</StatusPill>;
@@ -495,7 +503,11 @@ export default function TutorRoom() {
   return (
     <>
     <WhiteboardLayout
-      ladderActive={Boolean(ladder.game || bingo.game)}
+      renderActivity={gameOn && (({ video, panel }) => (
+        <TutorGame key={wb.pageId} activity={gameView} name={gameName} video={video} panel={panel} pages={pageControls}
+          openPanel={games => { setGamesOpen(games); layout.current?.show('materials'); }}
+          closePanel={() => layout.current?.closeSheet()} />
+      ))}
       guideOpen={lessonOpen}
       persistentControls={<>{pictureLibraryShortcut()}{guideShortcut()}</>}
       header={
@@ -567,25 +579,6 @@ export default function TutorRoom() {
         </ToolRail>
       )}
       board={
-        bridge.game ? (
-          <div className='flex h-full min-h-0 flex-col'><div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-2'>
-            <BridgeBoard game={bridge.game} selected={bridge.selected} onSelect={bridge.setSelected} onPlace={bridge.place} />
-          </div><div className='flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50 px-1'>{pageControls}</div></div>
-        ) : bingo.game ? (
-          <div className="flex h-full min-h-0 flex-col">
-            <BingoBoard tutor view={bingo.board} audio={bingo.audio} onMark={bingo.mark}
-              nextAction={!visiblePanel && (bingo.board.ready || bingo.game.pending !== null) && <BingoQuickAction bingo={bingo} />} />
-            <div className="flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50 px-1">{pageControls}</div>
-          </div>
-        ) : ladder.game ? (
-          <div className='flex h-full min-h-0 flex-col'>
-            <LadderBoard game={ladder.board} audio={ladderAudio} selected={ladder.selected} onSelect={ladder.setSelected} onAct={ladder.act} />
-          <div className='flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50 px-1'>{pageControls}</div></div>
-        ) : phoneme.active ? (
-          <div className='flex h-full min-h-0 flex-col'><div className='min-h-0 flex-1'>
-            <PhonemeBoard tutor audio={popAudio} state={phoneme.state} total={phoneme.total} onIntent={phoneme.act} />
-          </div><div className='flex h-11 shrink-0 items-center border-t border-slate-200 bg-slate-50 px-1'>{pageControls}</div></div>
-        ) : (
         <>
           <Stage
             key={`${wb.pageId}:${wb.pageEpoch}`}
@@ -631,11 +624,10 @@ export default function TutorRoom() {
             onStroke={{ start: (p) => wb.stroke.start(tool, p), move: wb.stroke.move, end: wb.stroke.end }}
           />
         </>
-        )
       }
       call={call}
       peerName='your student'
-      alphabet={wb.strip && !ladder.game && !bingo.game ? <AlphabetBar hands={hands.visible} me='tutor' canHold handActions={hands} api={barApi} stageApi={stageApi} /> : null}
+      alphabet={wb.strip && !gameOn ? <AlphabetBar hands={hands.visible} me='tutor' canHold handActions={hands} api={barApi} stageApi={stageApi} /> : null}
       controls={layout}
       onPanelChange={setPanelState}
       panels={[{
@@ -648,14 +640,20 @@ export default function TutorRoom() {
           open: gamesOpen,
           onOpen: () => setGamesOpen(true),
           onClose: () => setGamesOpen(false),
-          current: bingo.game ? 'Sound Bingo' : phoneme.active ? 'Phoneme Pop' : bridge.game ? 'Alphabet Bridge' : ladder.game ? 'Word Ladder' : null,
-          detail: bingo.game ? `${bingo.board.marks.length} marked` : phoneme.active ? (phoneme.state.options?.focus ? 'All levels' : `Level ${phoneme.state.level}`) : bridge.game ? `${bridge.settings.length} letters` : ladder.game ? `Word ${ladder.game.step + 1} of ${ladder.chain?.words.length ?? 5}` : null,
-          content: <TutorGamesPanel bingo={bingo} bridge={bridge} phoneme={phoneme} ladder={ladder} start={startGame} visible={gamesOpen} />,
-          quickAction: bingo.game ? <BingoQuickAction bingo={bingo} /> : phoneme.active ? <button type='button' onClick={() => phoneme.act({ type: 'showNext' })} disabled={phoneme.state.phase !== 'tiles'} className='mt-1 min-h-11 w-full rounded-lg bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100 disabled:opacity-40'>Next sound</button> : bridge.game ? <button type='button' onClick={bridge.showNext} className='mt-1 min-h-11 w-full rounded-lg bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100'>Next gap</button> : ladder.game ? <LadderQuickAction ladder={ladder} /> : null,
+          current: gameName,
+          detail: gameView?.score,
+          content: <TutorGamesPanel active={gameView?.id} lastReport={phoneme.lastReport} onSetup={setSetup}
+            onResume={() => layout.current?.closeSheet()} start={startGame} visible={gamesOpen} />,
         }} />,
       }]}
 
     />
+    {setup && <MaterialDialog centered compact open id={`${setup}-start`} title={GAMES.find(game => game.id === setup).name} icon={Gamepad2}
+      popupVideo={popupVideo} onClose={() => setSetup(null)}>
+      {setup === 'bingo'
+        ? <BingoSetup classroom blocked={bingo.blocked} start={options => startGame('bingo', options)} />
+        : <LadderSetup ladder={ladder} onStart={chain => startGame('ladder', chain)} />}
+    </MaterialDialog>}
     <TutorGuide popupVideo={popupVideo} title={lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans'} open={lessonOpen} onClose={closeGuide} returnFocusRef={guideTrigger} actions={room.code && lessonRunner.lesson ? <span className='min-[360px]:hidden'><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span> : null}>
       <LessonPanel runner={lessonRunner} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={openLessonMaterial} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || gameOn} />
     </TutorGuide>

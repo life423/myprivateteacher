@@ -4,8 +4,8 @@ import { useLadderSpace } from './useLadderSpace.js';
 import './ladder.css';
 import { tileKind } from '../../shared/tiles.js';
 
-// Word Ladder's board, the same on the tutor's and the student's screen. It shows only what the
-// student may see: words already climbed, the boxes and the tiles. Never the word to build next.
+// The tutor supplies a private plan and a separate Check action. Otherwise
+// only show words already climbed, the boxes and the tiles.
 // Everything is a tap, as in the Alphabet Bridge: pick a tile, then tap the box it goes in.
 // Tapping a filled box with no tile picked empties it.
 
@@ -38,7 +38,7 @@ function WordCue({ audio, solved, children }) {
   );
 }
 
-export default function LadderBoard({ game, selected, onSelect, onAct, audio }) {
+export default function LadderBoard({ game, selected, onSelect, onAct, audio, plan }) {
   const host = useLadderSpace(game.boxes.length);
   const { completed: done, finished } = game;
   const solved = game.check?.solved;
@@ -66,7 +66,7 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio }) 
     <div ref={host} className="ladder-space">
       <div className="ladder-scroll">
         <div data-ladder-board>
-          <ol aria-label='Words climbed' className='flex min-h-9 flex-wrap items-center justify-center gap-2'>
+          {plan || <ol aria-label='Words climbed' className='flex min-h-9 flex-wrap items-center justify-center gap-2'>
             {done.map((word, i) => (
               <li key={word} className='flex items-center gap-2'>
                 {i > 0 && <span aria-hidden='true' className='text-slate-400'>→</span>}
@@ -81,7 +81,7 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio }) 
                 ? <WordCue audio={audio}>Word {game.step + 1}</WordCue>
                 : <span className='rounded-full bg-violet-600 px-3 py-1 text-base font-bold text-white'>{solved ? 'Next word' : `Word ${game.step + 1}`}</span>}
             </li>}
-          </ol>
+          </ol>}
 
           <div role='group' aria-label='Sound boxes' className="ladder-boxes" style={{ '--count': game.boxes.length }}>
             {game.boxes.map((tile, box) => {
@@ -126,14 +126,14 @@ export default function LadderBoard({ game, selected, onSelect, onAct, audio }) 
             })}
           </div>
 
-          <button
+          {!plan && <button
             type='button'
             onClick={() => onAct({ a: 'check' })}
             disabled={!full || solved || Boolean(marks)}
             className='min-h-12 rounded-full bg-violet-600 px-10 py-3 text-lg font-bold text-white shadow hover:bg-violet-700 disabled:opacity-40'
           >
             Check
-          </button>
+          </button>}
         </div>
       </div>
     </div>

@@ -83,7 +83,7 @@ export function DesktopTools({ tools, open, onToggle }) {
   </div>;
 }
 
-export default function WhiteboardLayout({ ladderActive, header, banner, tools, board: staticBoard, renderBoard, alphabet, call, peerName, panels = [], controls, onPanelChange, persistentControls, guideOpen }) {
+export default function WhiteboardLayout({ ladderActive, header, banner, tools, board: staticBoard, renderBoard, renderActivity, alphabet, call, peerName, panels = [], controls, onPanelChange, persistentControls, guideOpen }) {
   const view = useArrangement();
   const { shortLandscape, viewportWidth, viewportHeight } = view;
   // Dock only where the existing adaptive layout has room for a side column.
@@ -109,6 +109,12 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
   const [active, setActive] = useState(panels[0]?.id);
   // The bottom sheet: closed, open or full. Upright tablets have room for it docked open.
   const [sheet, setSheet] = useState(() => (arrangement === 'stacked' ? 'open' : 'closed'));
+  // A tablet normally starts with Materials open. A restored teacher game
+  // should show its card first, just like a newly started round.
+  const activityActive = teacher && Boolean(renderActivity);
+  useLayoutEffect(() => {
+    if (activityActive) setSheet('closed');
+  }, [activityActive]);
   // Keep the tutor's open/closed choice when resizing or rotating the workspace.
   const [focus, setFocus] = useState(false);
   // Different screen arrangements mount different panels. Retain the call's
@@ -142,7 +148,7 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
   const panelNodes = useRef({});
   const revealFrame = useRef(null);
   const current = panels.some((p) => p.id === active) ? active : panels[0]?.id;
-  const visiblePanel = !guideDocked && !focus && (arrangement === 'side' || sheet !== 'closed') ? current : null;
+  const visiblePanel = !activityActive && !guideDocked && !focus && (arrangement === 'side' || sheet !== 'closed') ? current : null;
   useLayoutEffect(() => {
     onPanelChange?.({ visiblePanel, shortLandscape });
   }, [onPanelChange, visiblePanel, shortLandscape]);
@@ -200,6 +206,26 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
       <ExitFocus inline onClick={() => setFocus(false)} />
     </div>
   );
+
+  // A teacher activity can reserve its own space for the existing call player.
+  // Keep the same media element across game changes, rotations and focus mode.
+  if (activityActive) {
+    return (
+      <div className="flex h-dvh flex-col bg-slate-200">
+        {enlarged}
+        {!focus && header}
+        {resourceBar}
+        {!focus && banner}
+        <main className="flex min-h-0 flex-1">
+          {renderActivity({
+            video: <VideoPanel activityDock teacher {...{ call, peerName, preview }} player={callPlayer} onExpand={expandVideo} />,
+            panel: sheet !== 'closed' && panels.find(p => p.id === current)?.content,
+          })}
+          {guideDocked && <div aria-hidden="true" className="shrink-0" style={{ width: TUTOR_GUIDE_WIDTH }} />}
+        </main>
+      </div>
+    );
+  }
 
   // Tablets held upright: the labelled tools beside the board, the alphabet in its own bar, the
   // board filling the room below it (pinch to zoom, two fingers to pan, like phones), the video

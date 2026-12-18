@@ -1,5 +1,5 @@
 /* Layout follows the free space left by the board, video and open tools. */
-.bingo-solo, .bingo-space, .bingo-setup, .bingo-teacher {
+.bingo-solo, .bingo-space, .bingo-setup {
   color: #24214b;
 }
 .bingo-solo {
@@ -72,12 +72,11 @@
 .bingo-spark { position: absolute; left: -22%; bottom: 10%; transform: rotate(-18deg); width: 16%; height: 16%; }
 .bingo-options { background: white; border-radius: 0 2rem 2rem 0; box-shadow: 0 1.5rem 3rem #3822770d; }
 .bingo-options h2 { font-size: 1.6rem; line-height: 1.2; font-weight: 800; letter-spacing: -.03em; margin-bottom: 1.6rem; }
-.bingo-setup, .bingo-teacher { display: flex; flex-direction: column; gap: .8rem; min-width: 0; }
+.bingo-setup { display: flex; flex-direction: column; gap: .8rem; min-width: 0; }
 .bingo-options .bingo-setup { gap: 1.35rem; }
 .bingo-field { display: block; font-weight: 700; font-size: .95rem; margin-bottom: .45rem; }
-.bingo-sizes, .bingo-tools { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border-radius: .9rem; background: #f1f0fa; }
-.bingo-sizes button, .bingo-tools button { flex: 1 0 auto; }
-.bingo-sizes button { padding: .25rem; font-weight: 700; color: #554c79; border-radius: .7rem; min-height: 2.75rem; }
+.bingo-sizes { display: flex; flex-wrap: wrap; gap: .25rem; padding: .25rem; border-radius: .9rem; background: #f1f0fa; }
+.bingo-sizes button { flex: 1 0 auto; padding: .25rem; font-weight: 700; color: #554c79; border-radius: .7rem; min-height: 2.75rem; }
 .bingo-sizes button[aria-pressed=true] { background: white; color: #5a32c5; box-shadow: 0 .12rem .45rem #39277525; }
 .bingo-select { display: block; position: relative; }
 .bingo-select select { appearance: none; padding: .65rem 2rem .65rem .75rem; border-radius: .85rem; background: white; width: 100%; min-height: 3rem; border: .1rem solid #cac7e1; font-weight: 600; }
@@ -99,11 +98,8 @@
 .bingo-primary[data-playing=true] { outline: .23rem solid #c9baff; }
 .bingo-secondary { background: white; border: .1rem solid #d7d1f1; }
 .bingo-secondary:hover, .bingo-link:hover { background: #f3f0ff; }
-.bingo-teacher .bingo-primary, .bingo-teacher .bingo-secondary { width: 100%; }
 .bingo-primary:disabled, .bingo-link:disabled { opacity: .5; }
 .bingo-primary svg, .bingo-secondary svg { width: 1.25rem; height: 1.25rem; flex-shrink: 0; }
-.bingo-private { background: #f4f2ff; padding: .8rem; border-radius: .8rem; font-size: .9rem; }
-.bingo-private strong { display: block; font-size: 1.65rem; color: #512eaf; }
 .bingo-session, .bingo-space { display: flex; position: relative; flex: 1; min-height: 0; min-width: 0; }
 .bingo-scroll { position: absolute; inset: 0; container: bingo / size; overflow: auto; overscroll-behavior: contain; }
 .bingo-play {

@@ -1,45 +1,51 @@
-import { useState } from 'react';
+import { ArrowRight, Check, Eye, EyeOff, RefreshCw, SkipForward, Smile, Trophy, Undo2 } from 'lucide-react';
 import { label, target } from '../../shared/bingo.js';
-import BingoSetup, { settingsOf } from './BingoSetup.jsx';
+import BingoSetup, { exampleFor, settingsOf } from './BingoSetup.jsx';
+import { BingoCard, Hint } from './BingoBoard.jsx';
+import TurnControls from '../whiteboard/controls/TurnControls.jsx';
 
-export function BingoQuickAction({ bingo }) {
-  const { game, board, act } = bingo;
-  if (board.winner) return <button type="button" className="bingo-primary" onClick={() => bingo.start(settingsOf(game))}>New card</button>;
-  if (game.pending !== null) {
-    const right = game.card[game.pending] === target(game);
-    return <button type="button" className="bingo-primary" onClick={() => act({ a: 'confirm' })}>
-      {right ? 'Confirm match' : 'Ask to try again'}
-    </button>;
-  }
-  if (board.ready) return <button type="button" className="bingo-primary" onClick={() => act({ a: 'next' })}>Call next sound</button>;
-  return <button type="button" className="bingo-secondary" onClick={() => act({ a: 'hint' })}>
-    {game.hint ? 'Hide mouth picture' : 'Show mouth picture'}
-  </button>;
+function response(game, board) {
+  if (board.winner === 'both') return 'Bingo together!';
+  if (board.winner) return board.two ? board.winner === 'student' ? 'Student bingo!' : 'Teacher bingo!' : 'Bingo!';
+  if (game.pending !== null) return 'Student tapped ' + label(game.card[game.pending]) + '.';
+  if (board.ready) return board.two ? 'Both matched!' : 'Matched!';
+  if (game.tutorMiss !== null) return 'Try another square.';
+  if (game.hit) return 'Your turn to match.';
+  if (game.miss !== null) return 'Student tried ' + label(game.card[game.miss]) + '.';
+  return board.two && !game.tutorHit ? 'Tap your card too.' : 'Waiting for student';
 }
 
-export default function BingoControls({ bingo, start }) {
-  const [editing, setEditing] = useState(false);
-  const { game, board, blocked, act } = bingo;
-  if (!game || editing) return <BingoSetup classroom blocked={blocked} initial={game && settingsOf(game)}
-    cancel={game ? () => setEditing(false) : null}
-    start={options => { setEditing(false); start(options); }} />;
-  const choice = game.pending ?? game.miss;
-  const answer = label(target(game));
-  return <div className="bingo-teacher">
-    {blocked && <p role="status">{blocked}</p>}
-    <BingoQuickAction bingo={bingo} />
-    {!board.winner && <div className="bingo-private">
-      <span>Current sound · {game.step + 1}</span>
-      <strong>{answer}{answer === 'th' && (target(game) === 'th+' ? ' · this' : ' · think')}</strong>
-      <p role="status">{game.hit ? 'Student matched!' : choice !== null ? `Student tapped ${label(game.card[choice])}.` : 'Waiting for a match.'}</p>
-      {game.partner && <p>{game.tutorHit ? 'Your square is marked.' : 'Tap your own card too.'}</p>}
-    </div>}
-    {!board.winner && !game.hit && <button type="button" className="bingo-secondary" onClick={() => act({ a: 'show' })}>Show match</button>}
-    <div className="bingo-tools">
-      {!board.winner && <button type="button" className="bingo-link" onClick={() => act({ a: 'skip' })} disabled={game.hit || game.tutorHit}>Skip</button>}
-      <button type="button" className="bingo-link" onClick={() => act({ a: 'undo' })} disabled={!game.step && !game.hit && !game.tutorHit && game.pending === null}>Undo</button>
-    </div>
-    <button type="button" className="bingo-secondary" onClick={() => setEditing(true)}>Change card</button>
-    <button type="button" className="bingo-link" onClick={bingo.stop}>Put Sound Bingo away</button>
-  </div>;
+function turnAction({ game, board, start, act, blocked }) {
+  if (board.winner) return { text: 'New card', Icon: RefreshCw, run: () => start(settingsOf(game)), disabled: Boolean(blocked) };
+  if (game.pending !== null) {
+    const right = game.card[game.pending] === target(game);
+    return { text: right ? 'Confirm' : 'Try again', name: right ? 'Confirm match' : 'Ask to try again',
+      Icon: right ? Check : RefreshCw, run: () => act({ a: 'confirm' }) };
+  }
+  if (board.ready) return { text: 'Next sound', name: 'Call next sound', Icon: ArrowRight, run: () => act({ a: 'next' }) };
+  return { text: 'Show match', Icon: Eye, run: () => act({ a: 'show' }), reveal: true, disabled: game.hit };
+}
+
+export function bingoActivity(bingo) {
+  const { game, board, audio, blocked, act, start, mark, stop } = bingo;
+  const sound = target(game);
+  return {
+    id: 'bingo', stop,
+    score: `${board.marks.length} marked · ${board.size} in a row`,
+    fieldStyle: { '--n': board.size },
+    field: <BingoCard view={board} onMark={mark} />,
+    settings: close => <BingoSetup classroom initial={settingsOf(game)} blocked={blocked} cancel={close}
+      start={options => { start(options); close(); }} />,
+    controls: () => <TurnControls cue={label(sound)} audio={audio} replay="Replay sound"
+      step={`Sound ${game.step + 1}`} title={`as in ${exampleFor(sound)}`}
+      feedback={<>{board.winner && <Trophy aria-hidden="true" />}{blocked || response(game, board)}</>}
+      success={board.ready} hint={board.hint && !board.winner && <Hint id={board.hint} />}
+      help={{ text: game.hint ? 'Hide hint' : 'Mouth hint', name: game.hint ? 'Hide mouth picture' : 'Show mouth picture',
+        Icon: game.hint ? EyeOff : Smile, pressed: game.hint, disabled: Boolean(board.winner), run: () => act({ a: 'hint' }) }}
+      action={turnAction(bingo)}
+      tools={[
+        { text: 'Undo', Icon: Undo2, disabled: !game.step && !game.hit && !game.tutorHit && game.pending === null, run: () => act({ a: 'undo' }) },
+        { text: 'Skip', Icon: SkipForward, disabled: game.hit || game.tutorHit || game.pending !== null, run: () => act({ a: 'skip' }) },
+      ]} />,
+  };
 }

@@ -70,7 +70,6 @@ function PanelShortcuts({ lesson, activity, lessonTrigger, activityTrigger, onOp
           </section>
         )}
       </div>
-      {activity?.quickAction}
     </nav>
   );
 }
@@ -204,7 +203,7 @@ export default function MaterialsWorkspace({ scope, tabs, activity, lesson, shor
               <ArrowLeft className='h-4 w-4' aria-hidden='true' />Return to materials
             </button>
             <h2 ref={activityHeading} tabIndex={-1} data-workspace-heading className='rounded text-base font-bold text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>Games</h2>
-            <p className='mt-1 text-xs leading-relaxed text-slate-500'>Controls for the activity on your board.</p>
+            <p className='mt-1 text-xs leading-relaxed text-slate-500'>Choose an activity for your board.</p>
           </header>
           <div data-games-panel className='min-h-0 flex-1 overflow-y-auto overscroll-contain'>{activity.content}</div>
         </section>

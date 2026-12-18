@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { checkGameDock, visibleVideo } from './check-game-layout.mjs';
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const board = page => page.locator('[data-ladder-board]');
@@ -62,7 +63,9 @@ export async function checkWordLadder({ tutor, student }, out) {
   const firstClip = await heard(student, 1);
   assert(firstClip > 0);
   await heard(tutor, 0);
-  await tap(board(tutor), /Hear Word 1/i);
+  await expect(tutor.getByRole('list', { name: 'Chain' })).toBeVisible();
+  await expect(student.getByRole('list', { name: 'Chain' })).toHaveCount(0);
+  await tap(tutor, /Hear Word 1/i);
   assert.equal(await heard(tutor, 1), firstClip);
   await tap(board(student), /Hear Word 1/i);
   await tap(board(student), /Hear Word 1/i);
@@ -111,6 +114,7 @@ export async function checkWordLadder({ tutor, student }, out) {
   const sizes = [[393,852], [320,568], [768,1024], [740,390], [667,375], [1024,768], [1366,768]];
   for (const [width, height] of sizes) {
     await Promise.all(pages.map(page => page.setViewportSize({ width, height })));
+    await checkGameDock(tutor, student, 'ladder');
     for (const page of pages) {
       await expect(() => checkTargets(page)).toPass({ timeout: 4000, intervals: [150, 300] });
       await page.screenshot({ path: join(out, 'ladder-' + (page === tutor ? 'tutor-' : 'student-') + width + '.png') });
@@ -127,9 +131,31 @@ export async function checkWordLadder({ tutor, student }, out) {
     await heard(student, i + 2);
   }
   await expect(board(student)).toContainText('whole ladder');
+  const verifyLayout = async id => {
+    for (const [width, height] of [[320,568], [568,320], [768,1024], [1366,768]]) {
+      await tutor.setViewportSize({ width, height });
+      await checkGameDock(tutor, student, id);
+      await tutor.screenshot({ path: join(out, id + '-tutor-' + width + '.png') });
+    }
+    await tap(tutor, 'Game settings');
+    await visibleVideo(tutor);
+    await tap(tutor, 'Back to game');
+  };
+  await tap(tutor, 'Games');
   await tap(tutor, 'Start the bridge');
+  await verifyLayout('bridge');
   await expect(board(student)).toHaveCount(0);
+  await tap(tutor, 'Show me the next gap');
+  await expect(student.getByRole('list', { name: 'The bridge' }).getByRole('button')).toHaveCount(1);
+  await tap(tutor, 'Games');
   await tap(tutor, 'Start Phoneme Pop');
+  await tap(tutor, 'Split word');
+  await verifyLayout('phoneme');
+  await tap(tutor, 'Show me the next sound');
+  await expect(student.locator('.pop-choice[aria-pressed=true]')).toHaveCount(1);
+  await tap(tutor, 'Undo');
+  await expect(student.locator('.pop-choice[aria-pressed=true]')).toHaveCount(0);
+  await tap(tutor, 'Game settings');
   await expect(button(tutor, 'Level 2')).toBeVisible();
   return { sizes, simulatedMedia: true, studentAutoplay: true, manualReplay: true, completed: true };
 }

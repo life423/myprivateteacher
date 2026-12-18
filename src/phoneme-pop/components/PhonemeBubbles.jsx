@@ -16,14 +16,14 @@ export default function PhonemeBubbles({ tiles, size, checked, mouth, selected, 
     <div className='w-full flex flex-col items-center gap-4 sm:gap-5'>
       <div className='flex items-center gap-3'>
         <p className='text-center text-base sm:text-lg font-semibold text-purple-700'>{extra ? `Choose ${size} sounds. Leave one out.` : 'Put the sounds back in order!'}</p>
-        <button
+        {onHearWord && <button
           type='button'
           onClick={onHearWord}
           aria-label='Hear the word again'
           className='flex size-11 shrink-0 items-center justify-center rounded-full bg-white p-2 text-purple-600 shadow hover:bg-purple-50'
         >
           <Volume2 className='w-5 h-5' aria-hidden='true' />
-        </button>
+        </button>}
       </div>
 
       <div className='pop-tray flex w-full flex-wrap items-start justify-center'>
@@ -78,14 +78,14 @@ export default function PhonemeBubbles({ tiles, size, checked, mouth, selected, 
             ))
           )}
         </div>
-        <button
+        {onCheck && <button
           type='button'
           onClick={onCheck}
           disabled={locked || checked || selected.length === 0}
           className='min-h-11 whitespace-nowrap rounded-full bg-green-700 px-6 py-2 text-base font-bold text-white transition-colors hover:bg-green-800 disabled:opacity-40'
         >
           Check word
-        </button>
+        </button>}
         <p role='status' className='flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-base sm:text-lg font-bold text-red-800 empty:hidden'>
           {feedback || checked ? (
             <>

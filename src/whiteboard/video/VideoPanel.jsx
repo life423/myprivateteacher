@@ -216,7 +216,7 @@ const activeStatuses = new Set(['starting', 'waiting', 'connecting', 'connected'
 
 // Idle video takes one compact row. Opening or hiding the picture never changes the call;
 // the same remote media element stays mounted so audio also continues while minimized.
-export default function VideoPanel({ ladderActive, call, player, preview, peerName, teacher = false, floating = false, pinned = false, collapse = false, onExpand }) {
+export default function VideoPanel({ ladderActive, activityDock = false, call, player, preview, peerName, teacher = false, floating = false, pinned = false, collapse = false, onExpand }) {
   const on = Boolean(call.localStream);
   const connected = call.status === 'connected';
   const active = on || Boolean(call.remoteStream) || activeStatuses.has(call.status);
@@ -295,7 +295,7 @@ export default function VideoPanel({ ladderActive, call, player, preview, peerNa
   const expandedPicture = open && active && !needsRetry;
   const incoming = expandedPicture && call.remoteStream;
   const [ratio, setRatio] = useState(4 / 3);
-  const windowState = useVideoWindow(panel, { teacher, ladderActive, ratio, mobile: floating, available: Boolean(on && incoming), pinned });
+  const windowState = useVideoWindow(panel, { teacher: teacher && !activityDock, ladderActive, ratio, mobile: floating, available: Boolean(on && incoming), pinned });
   const detached = windowState?.detached;
   const free = Boolean(windowState?.layout);
   // Keep the student picture and call controls together on short game boards.
@@ -333,6 +333,19 @@ export default function VideoPanel({ ladderActive, call, player, preview, peerNa
       <Maximize size={detached ? 19 : 16} aria-hidden="true" /><span className={slim || detached ? 'sr-only' : ''}>Expand</span>
     </button>
   );
+
+  if (activityDock && active && !needsRetry) {
+    return <aside ref={panel} aria-label="Video call" data-video-state="expanded" data-video-window="activity">
+      <div data-video-media className="camera-frame">
+        {call.remoteStream ? <CallPlayer stream={call.remoteStream} player={player} preview={preview} onRatio={setRatio} />
+          : <div className="grid h-full place-items-center text-center text-xs font-semibold text-slate-600">{preview}{message}</div>}
+      </div>
+      <div className="activity-call-buttons">
+        {call.remoteStream && expand}
+        {on ? <><DeviceToggles call={call} /><LeaveVideo call={call} /></> : startButton}
+      </div>
+    </aside>;
+  }
 
   return (
     <aside ref={panel} aria-label='Video call' data-video-state={open ? 'expanded' : 'compact'}

@@ -1,43 +1,16 @@
 import { MAX_DISTRACTORS, MAX_GAPS, MAX_LENGTH, MIN_LENGTH } from '../../shared/bridge.js';
-import GameStartButton from '../whiteboard/controls/GameStartButton.jsx';
+import { Eye, RefreshCw } from 'lucide-react';
+import TurnControls from '../whiteboard/controls/TurnControls.jsx';
+import BridgeBoard from './BridgeBoard.jsx';
 
 const options = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
-// The tutor's panel for the bridge: what to build, and how to help. Turned on and off from the tools.
-export default function BridgeControls({ bridge, actionsFirst = false }) {
-  const { game, settings, changeSettings, showNext, start, stop } = bridge;
-
-  if (!game) {
-    return (
-      <div className='flex flex-col items-start gap-3'>
-        <p className='text-base text-slate-700'>
-          Fill in the missing letters together, one gap at a time.
-        </p>
-        <GameStartButton onClick={start}>
-          Start the bridge
-        </GameStartButton>
-      </div>
-    );
-  }
-
-  const actions = (
-      <div className='flex flex-wrap gap-3'>
-        <button type='button' onClick={showNext} className='min-h-11 rounded-full bg-violet-600 px-5 py-2 font-bold text-white hover:bg-violet-700'>
-          Show me the next gap
-        </button>
-        <GameStartButton onClick={start}>
-          New bridge
-        </GameStartButton>
-        <button type='button' onClick={stop} className='min-h-11 rounded-full border-2 border-slate-300 px-5 py-2 font-bold text-slate-700 hover:bg-slate-50'>
-          Put the bridge away
-        </button>
-      </div>
-  );
-
+function BridgeSettings({ bridge, close }) {
+  const { settings, changeSettings } = bridge;
   return (
     <div className='flex flex-col gap-4'>
-      {actionsFirst && actions}
-      <div className='grid gap-4 sm:grid-cols-3'>
+      <p>Choose the letters for your next bridge.</p>
+      <div className='grid gap-4'>
         <label className='flex flex-col gap-1 text-sm font-semibold text-slate-700'>
           Letters in the row
           <select
@@ -75,7 +48,24 @@ export default function BridgeControls({ bridge, actionsFirst = false }) {
           </select>
         </label>
       </div>
-      {!actionsFirst && actions}
+      <button type="button" className="bingo-primary" onClick={() => { bridge.start(); close(); }}>New bridge</button>
     </div>
   );
+}
+
+export function bridgeActivity(bridge) {
+  const { game, selected, setSelected, place, showNext, start, stop } = bridge;
+  const remaining = game.slots.filter(slot => game.placed[slot] === undefined);
+  const done = !remaining.length;
+  const filled = game.slots.length - remaining.length;
+  return {
+    id: 'bridge', stop, score: `${filled} of ${game.slots.length} filled`,
+    field: <BridgeBoard game={game} selected={selected} onSelect={setSelected} onPlace={place} />,
+    settings: close => <BridgeSettings bridge={bridge} close={close} />,
+    controls: () => <TurnControls cue={done ? '✓' : game.letters[remaining[0]]}
+      step={done ? 'Complete' : 'Next gap'} title={done ? 'Bridge built!' : `After ${game.letters[remaining[0] - 1]}`}
+      success={done} feedback={done ? 'All gaps filled.' : game.miss ? `Tried ${game.miss.letter}. Try again.` : 'Waiting for student'}
+      help={{ text: 'Show gap', name: 'Show me the next gap', Icon: Eye, run: showNext, disabled: done }}
+      action={{ text: 'New bridge', Icon: RefreshCw, run: start, reveal: !done }} />,
+  };
 }

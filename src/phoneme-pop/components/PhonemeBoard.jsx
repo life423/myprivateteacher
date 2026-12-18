@@ -38,19 +38,19 @@ export default function PhonemeBoard({ state, total, audio, onIntent, solo, tuto
           <>
             <WordBubble key={word.word} word={word} onSplit={split} />
             {tutor && options?.listen && <p className="text-violet-800">Only you see the word.</p>}
-            {!options?.listen && <TipsCarousel />}
+            {!tutor && !options?.listen && <TipsCarousel />}
           </>
         ) : (
           <PhonemeBubbles tiles={tiles} size={size} selected={selected} feedback={feedback}
             checked={state.checked} mouth={options?.mouth} locked={phase === 'celebrating'}
             onTileClick={select}
-            onCheck={() => onIntent({ type: 'check' })} onHearWord={audio.play} onHearSound={audio.hearSound} />
+            onCheck={!tutor && (() => onIntent({ type: 'check' }))} onHearWord={!tutor && audio.play} onHearSound={audio.hearSound} />
         )}
-        {audio.status === 'blocked' && <p role="status" className="font-bold text-violet-800">Tap the speaker to turn on sound.</p>}
-        {audio.status === 'failed' && <p role="alert" className="text-amber-900">Audio unavailable. Tap the speaker to retry.</p>}
+        {!tutor && audio.status === 'blocked' && <p role="status" className="font-bold text-violet-800">Tap the speaker to turn on sound.</p>}
+        {!tutor && audio.status === 'failed' && <p role="alert" className="text-amber-900">Audio unavailable. Tap the speaker to retry.</p>}
         <CelebrationOverlay show={phase === 'celebrating'} word={word.word} />
       </main>
-      <footer className="border-t bg-white px-3 py-2">
+      {!tutor && <footer className="border-t bg-white px-3 py-2">
         <div className="mx-auto flex max-w-7xl items-center gap-2">
           <ProgressBar level={level} focused={Boolean(options?.focus || hidden)} solvedCount={solved.size} total={total} />
           {phase !== 'word' && (
@@ -60,7 +60,7 @@ export default function PhonemeBoard({ state, total, audio, onIntent, solo, tuto
             </button>
           )}
         </div>
-      </footer>
+      </footer>}
     </div>
   );
   return solo ? board : <RoomArea>{board}</RoomArea>;

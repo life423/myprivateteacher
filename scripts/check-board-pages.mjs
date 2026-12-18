@@ -349,7 +349,9 @@ async function run(base, mobile) {
     await check(room,'A Phoneme Pop celebration cannot publish into another board after switching',async()=>{
       await switchPage(room,1); await games(room);
       await activate(room,tutor.getByRole('button',{name:'Start Phoneme Pop',exact:true}));
+      await activate(room,tutor.getByRole('button',{name:'Game settings',exact:true}));
       await activate(room,tutor.getByRole('button',{name:'Level 2',exact:true}));
+      await activate(room,tutor.getByRole('button',{name:'Back to game',exact:true}));
       await condition(()=>authoritative(room.code).board.game?.kind==='phoneme'&&authoritative(room.code).board.game.level===2,'Real game must publish level 2');
       await student.getByRole('button',{name:/^Hear .* and split it into sounds$/}).click();
       await condition(()=>authoritative(room.code).board.game?.phase==='tiles','Student split action must reach tutor');
@@ -367,7 +369,10 @@ async function run(base, mobile) {
       return {scheduledCelebration:true,waitedMs:2800,oldPagePublications:messages.length};
     });
     await check(room,'Phoneme Pop and Alphabet Bridge preserve independent per-board state',async()=>{
-      await switchPage(room,1); await games(room); await activate(room,tutor.getByRole('button',{name:'Level 2',exact:true}));
+      await switchPage(room,1);
+      await activate(room,tutor.getByRole('button',{name:'Game settings',exact:true}));
+      await activate(room,tutor.getByRole('button',{name:'Level 2',exact:true}));
+      await activate(room,tutor.getByRole('button',{name:'Back to game',exact:true}));
       await condition(()=>authoritative(room.code).board.game?.kind==='phoneme'&&authoritative(room.code).board.game.phase==='word','Set a stable game state before persistence checks');
       const phoneme=JSON.parse(JSON.stringify(authoritative(room.code).board.game));
       await closeMaterials(room); room.bridgeId=await addPage(room); await games(room);
