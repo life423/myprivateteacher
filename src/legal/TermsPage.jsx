@@ -71,14 +71,17 @@ export default function TermsPage() {
       </P>
       <List>
         <li>
-          Where online payments are available, you must complete the Stripe payment-account setup before receiving lesson
-          payments. Families pay through a Stripe-hosted invoice page. {LEGAL.service} collects the payment through Stripe
-          and transfers the proceeds to your connected payment account, less a {LEGAL.invoiceFeePercent}% platform fee.
-          Stripe processing fees come out of our {LEGAL.invoiceFeePercent}% share.
+          Where online payments are available, you connect your own Stripe account. Families pay through a Stripe-hosted
+          invoice page, and the payment goes straight into your Stripe account. {LEGAL.service} takes no fee. Stripe
+          charges you its standard fees directly, and you agree to Stripe’s own terms when you set up that account.
         </li>
         <li>
           Recording a payment received outside the app, or correcting that record, updates the invoice record only. It
           does not charge someone, transfer money or return money to them.
+        </li>
+        <li>
+          You are responsible for your Stripe account, including its fees, refunds, chargebacks and disputes, which you
+          answer in your own Stripe dashboard. {LEGAL.service} is not a party to those payments.
         </li>
         <li>
           An online refund is a separate payment action. A requested or pending refund is not a completed refund; the app

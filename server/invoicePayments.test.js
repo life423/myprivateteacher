@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';
-import { createInvoicePayments, invoiceFeeCents } from './invoicePayments.js';
+import { createInvoicePayments } from './invoicePayments.js';
 import { installInvoicePaymentRoutes } from './invoicePaymentRoutes.js';
 import { memoryLessonCollection } from './lessonFixtures.js';
 
@@ -10,17 +10,22 @@ const invoice = (patch = {}) => ({ id: 'invoice-a', number: 'INV-2026-0001', rec
   senderName: 'Fixture teacher', currency: 'USD', totalCents: 10000, dueDate: '2026-11-30', issuedAt: Date.parse('2026-11-24T12:00:00Z'),
   lines: [{ description: 'Tutoring lesson', quantity: 1, unitCents: 10000 }], ...patch });
 
+// The teacher's own Stripe account: Stripe collects its fees and any losses from the teacher.
+const teacherAccount = (id, { status = 'active', fees = 'stripe', losses = 'stripe' } = {}) => ({ id, display_name: 'Fixture teacher',
+  configuration: { merchant: { capabilities: { card_payments: { status } } } },
+  defaults: { responsibilities: { fees_collector: fees, losses_collector: losses } } });
+
 function fixture(options = {}) {
   const collection = memoryLessonCollection();
-  collection.records.set('test:tutor-a', { _id: 'test:tutor-a', mode: 'test', ownerId: 'tutor-a', accountId: 'acct_teacher_a' });
+  collection.records.set('test:tutor-a', { _id: 'test:tutor-a', mode: 'test', model: 'direct', ownerId: 'tutor-a', accountId: 'acct_teacher_a' });
   const upstream = { id: 'in_fixture', currency: 'usd', total: 10000, amount_paid: 0, amount_remaining: 10000, amount_paid_off_stripe: 0, livemode: false,
-    transfer_data: { destination: 'acct_teacher_a' }, metadata: { mpt_invoice: 'invoice-a' }, status: 'open',
+    transfer_data: null, metadata: { mpt_invoice: 'invoice-a' }, status: 'open',
     hosted_invoice_url: 'https://invoice.stripe.com/i/fixture', number: 'FIXTURE-0001' };
   const charges = new Map(), refundResponses = new Map(), offlineResponses = new Map(), refundRecords = [];
   const stripe = {
     accounts: { retrieve: vi.fn(async () => ({ id: 'acct_platform_fixture', country: 'US' })) },
     v2: { core: {
-      accounts: { retrieve: vi.fn(async id => ({ id, display_name: 'Fixture teacher', configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: 'active' } } } } } })),
+      accounts: { retrieve: vi.fn(async id => teacherAccount(id)),
         create: vi.fn(async params => ({ id: `acct_${params.metadata.mpt_owner}`, ...copy(params) })) },
       accountLinks: { create: vi.fn(async () => ({ url: 'https://connect.stripe.com/setup/fixture' })) },
     } },
@@ -50,11 +55,11 @@ function fixture(options = {}) {
   };
   const accounts = { isActive: vi.fn(async owner => owner === 'tutor-a' || owner === 'tutor-b'), tutorById: vi.fn(async owner => ({ id: owner, name: owner, email: `${owner}@example.test` })) };
   const provider = createInvoicePayments({ stripe, collection, accounts, mode: 'test', webhookSecret: 'fixture-invoice-signing-secret',
-    connectWebhookSecret: 'fixture-connect-signing-secret', origin: 'http://localhost:3000', pricingVerified: true, platformAccountId: 'acct_platform_fixture', pricingMode: 'test',
+    connectWebhookSecret: 'fixture-connect-signing-secret', connectedWebhookSecret: 'fixture-connected-signing-secret', origin: 'http://localhost:3000', platformAccountId: 'acct_platform_fixture', accountMode: 'test',
     now: () => new Date('2026-11-24T12:00:00Z'), ...options });
   const paidCharge = (patch = {}) => {
     const charge = { id: 'ch_fixture', currency: 'usd', livemode: false, paid: true, disputed: false, amount_captured: 10000, amount_refunded: 0,
-      transfer_data: { destination: 'acct_teacher_a' }, transfer: 'tr_fixture', payment_intent: 'pi_fixture', application_fee: { id: 'fee_fixture', amount: 500 }, ...patch };
+      payment_intent: 'pi_fixture', application_fee: null, ...patch };
     charges.set(charge.id, charge);
     stripe.invoicePayments.list.mockResolvedValue({ data: [{ id: 'inpay_fixture', invoice: upstream.id, status: 'paid', payment: { type: 'payment_intent', payment_intent: 'pi_fixture' } }], has_more: false });
     upstream.status = 'paid'; upstream.amount_paid = 10000; upstream.amount_remaining = 0;
@@ -72,7 +77,7 @@ describe('teacher Stripe invoice adapter', () => {
     const request = { ownerId: 'tutor-a', invoice: local };
     expect(await provider.emailPaymentLink(request)).toBe(await provider.emailPaymentLink(request));
     expect(stripe.invoices.sendInvoice).toHaveBeenCalledTimes(1);
-    expect(stripe.invoices.sendInvoice).toHaveBeenCalledWith(upstream.id, {}, { idempotencyKey: 'teacher-invoice-email:invoice-a' });
+    expect(stripe.invoices.sendInvoice).toHaveBeenCalledWith(upstream.id, {}, { idempotencyKey: 'teacher-invoice-email:invoice-a', stripeAccount: 'acct_teacher_a' });
     expect(stripe.invoices.pay).not.toHaveBeenCalled();
     expect(stripe.invoices.finalizeInvoice).not.toHaveBeenCalled();
   });
@@ -88,12 +93,7 @@ describe('teacher Stripe invoice adapter', () => {
     expect(stripe.invoices.sendInvoice).not.toHaveBeenCalled();
   });
 
-  it('uses integer fee arithmetic and rejects unsupported amounts', () => {
-    expect([0, 1, 9, 10, 19, 20, 999, 10000, 100000000].map(invoiceFeeCents)).toEqual([0, 0, 0, 1, 1, 1, 50, 500, 5000000]);
-    for (const amount of [-1, 1.1, NaN, Infinity, 100000001]) expect(() => invoiceFeeCents(amount)).toThrow();
-  });
-
-  it.each([{ webhookSecret: null }, { connectWebhookSecret: null }])('requires both webhook configurations before onboarding or issuing: %j', async options => {
+  it.each([{ connectWebhookSecret: null }])('requires the account notification configuration before onboarding or issuing: %j', async options => {
     const missing = fixture(options);
     expect(await missing.provider.settings('tutor-a')).toMatchObject({ available: false, ready: false, livemode: false });
     await expect(missing.provider.connect('tutor-a')).rejects.toMatchObject({ status: 409 });
@@ -106,15 +106,17 @@ describe('teacher Stripe invoice adapter', () => {
   });
 
   it.each([
-    { liveEnabled: false, pricingVerified: false },
-    { liveEnabled: false, pricingVerified: true },
-    { liveEnabled: true, pricingVerified: false },
-    { liveEnabled: true, pricingVerified: true, taxMode: 'unverified' },
+    { liveEnabled: false },
+    { liveEnabled: true, connectedWebhookSecret: null },
+    { liveEnabled: true, taxMode: 'unverified' },
   ])('allows verified live-account onboarding and dashboard access while collection stays blocked: %j', async collectionOptions => {
-    const { provider, stripe } = fixture({ mode: 'live', pricingMode: 'live', origin: 'https://myprivateteacher.com', taxMode: 'none', ...collectionOptions });
-    expect(await provider.settings('tutor-b')).toMatchObject({ available: true, ready: false, connected: false, onboardingComplete: false, livemode: true, feePercent: 5 });
+    const { provider, stripe } = fixture({ mode: 'live', accountMode: 'live', origin: 'https://myprivateteacher.com', taxMode: 'none', ...collectionOptions });
+    expect(await provider.settings('tutor-b')).toMatchObject({ available: true, ready: false, connected: false, onboardingComplete: false, livemode: true, feePercent: 0 });
     await provider.connect('tutor-b');
     expect(stripe.v2.core.accounts.create).toHaveBeenCalledTimes(1);
+    expect(stripe.v2.core.accounts.create.mock.calls[0][0]).toMatchObject({ dashboard: 'full',
+      defaults: { responsibilities: { fees_collector: 'stripe', losses_collector: 'stripe' } },
+      configuration: { merchant: { capabilities: { card_payments: { requested: true } } } } });
     expect(stripe.v2.core.accountLinks.create).toHaveBeenLastCalledWith(expect.objectContaining({
       account: 'acct_tutor-b', use_case: { type: 'account_onboarding', account_onboarding: {
         refresh_url: 'https://myprivateteacher.com/invoices?connect=refresh', return_url: 'https://myprivateteacher.com/invoices?connect=returned',
@@ -122,9 +124,7 @@ describe('teacher Stripe invoice adapter', () => {
     }));
     expect(await provider.settings('tutor-b')).toMatchObject({ available: true, connected: true, onboardingComplete: true, ready: false,
       reason: 'Your payment account is connected. Online invoice payments are not active yet.' });
-    await provider.dashboard('tutor-b');
-    expect(stripe.v2.core.accountLinks.create).toHaveBeenLastCalledWith({ account: 'acct_tutor-b',
-      use_case: { type: 'account_dashboard', account_dashboard: { refresh_url: 'https://myprivateteacher.com/invoices?dashboard=refresh' } } });
+    expect(await provider.dashboard('tutor-b')).toEqual({ url: 'https://dashboard.stripe.com/' });
     await expect(provider.issue({ ownerId: 'tutor-b', invoice: invoice(), idempotencyKey: 'collection-off' })).rejects.toMatchObject({ status: 409 });
     expect(stripe.customers.create).not.toHaveBeenCalled();
     expect(stripe.invoices.create).not.toHaveBeenCalled();
@@ -132,10 +132,9 @@ describe('teacher Stripe invoice adapter', () => {
     expect(stripe.invoices.finalizeInvoice).not.toHaveBeenCalled();
   });
 
-  it('keeps an incomplete recipient account connected but unable to collect', async () => {
+  it('keeps an incomplete account connected but unable to collect', async () => {
     const { provider, stripe } = fixture();
-    stripe.v2.core.accounts.retrieve.mockResolvedValue({ id: 'acct_teacher_a', display_name: 'Fixture teacher',
-      configuration: { recipient: { capabilities: { stripe_balance: { stripe_transfers: { status: 'pending' } } } } } });
+    stripe.v2.core.accounts.retrieve.mockResolvedValue(teacherAccount('acct_teacher_a', { status: 'pending' }));
     expect(await provider.settings('tutor-a')).toMatchObject({ available: true, connected: true, onboardingComplete: false, ready: false,
       reason: 'Finish the Stripe account details to receive payments.' });
     await expect(provider.issue({ ownerId: 'tutor-a', invoice: invoice(), idempotencyKey: 'incomplete-recipient' })).rejects.toMatchObject({ status: 409 });
@@ -143,15 +142,38 @@ describe('teacher Stripe invoice adapter', () => {
     expect(stripe.invoices.create).not.toHaveBeenCalled();
   });
 
-  it('allows online issuance only after verified live setup, pricing, activation and recipient readiness are all complete', async () => {
-    const { provider, stripe, upstream } = fixture({ mode: 'live', pricingMode: 'live', origin: 'https://myprivateteacher.com', liveEnabled: true, pricingVerified: true, taxMode: 'none' });
+  it('allows online issuance only after verified live setup, activation and account readiness are all complete', async () => {
+    const { provider, stripe, upstream } = fixture({ mode: 'live', accountMode: 'live', origin: 'https://myprivateteacher.com', liveEnabled: true, taxMode: 'none' });
     await provider.connect('tutor-b');
-    upstream.livemode = true; upstream.transfer_data.destination = 'acct_tutor-b';
+    upstream.livemode = true;
     expect(await provider.settings('tutor-b')).toMatchObject({ available: true, connected: true, onboardingComplete: true, ready: true, reason: null });
     await provider.issue({ ownerId: 'tutor-b', invoice: invoice(), idempotencyKey: 'verified-live-fixture' });
-    expect(stripe.customers.create).toHaveBeenCalledTimes(1);
-    expect(stripe.invoices.create).toHaveBeenCalledWith(expect.objectContaining({ transfer_data: { destination: 'acct_tutor-b' } }), expect.any(Object));
+    expect(stripe.customers.create).toHaveBeenCalledExactlyOnceWith(expect.any(Object), expect.objectContaining({ stripeAccount: 'acct_tutor-b' }));
+    expect(stripe.invoices.create).toHaveBeenCalledWith(expect.not.objectContaining({ transfer_data: expect.anything() }), expect.objectContaining({ stripeAccount: 'acct_tutor-b' }));
+    expect(stripe.invoices.create.mock.calls[0][0]).not.toHaveProperty('application_fee_amount');
     expect(stripe.invoices.finalizeInvoice).toHaveBeenCalledTimes(1);
+  });
+
+  it('never takes payments on an account where the platform would carry fees or losses', async () => {
+    for (const costs of [{ fees: 'application' }, { losses: 'application' }]) {
+      const { provider, stripe } = fixture();
+      stripe.v2.core.accounts.retrieve.mockResolvedValue(teacherAccount('acct_teacher_a', costs));
+      expect(await provider.settings('tutor-a')).toMatchObject({ ready: false, reason: 'This payment account needs a review before it can take payments.' });
+      await expect(provider.issue({ ownerId: 'tutor-a', invoice: invoice(), idempotencyKey: 'platform-costs' })).rejects.toMatchObject({ status: 409 });
+      expect(stripe.customers.create).not.toHaveBeenCalled();
+      expect(stripe.invoices.create).not.toHaveBeenCalled();
+    }
+  });
+
+  it('asks a teacher with an older platform-paid account to reconnect, then makes a new account of their own', async () => {
+    const { provider, stripe, collection } = fixture();
+    collection.records.set('test:tutor-b', { _id: 'test:tutor-b', mode: 'test', ownerId: 'tutor-b', accountId: 'acct_old_express', createdAt: new Date('2026-12-01T00:00:00Z') });
+    expect(await provider.settings('tutor-b')).toMatchObject({ connected: false, ready: false, reconnect: true });
+    await expect(provider.issue({ ownerId: 'tutor-b', invoice: invoice(), idempotencyKey: 'old-account' })).rejects.toMatchObject({ status: 409 });
+    await provider.connect('tutor-b');
+    expect(stripe.v2.core.accounts.create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ dashboard: 'full' }), { idempotencyKey: 'mpt-connect-direct-test-tutor-b' });
+    expect(await collection.findOne({ _id: 'test:tutor-b' })).toMatchObject({ model: 'direct', accountId: 'acct_tutor-b', legacyAccountId: 'acct_old_express' });
+    expect(await provider.settings('tutor-b')).toMatchObject({ connected: true, ready: true });
   });
 
   it('rejects unavailable teachers before any Stripe read or account creation', async () => {
@@ -161,8 +183,8 @@ describe('teacher Stripe invoice adapter', () => {
     expect(stripe.v2.core.accounts.retrieve).not.toHaveBeenCalled(); expect(stripe.v2.core.accounts.create).not.toHaveBeenCalled();
   });
 
-  it.each([{ pricingMode: 'live' }, { platformAccountId: null }, { platformAccountId: 'acct_wrong_platform' },
-    { mode: 'live', pricingMode: 'live', origin: 'http://localhost:3000', liveEnabled: true }])('blocks setup and collection when account/mode/origin verification fails: %j', async options => {
+  it.each([{ accountMode: 'live' }, { platformAccountId: null }, { platformAccountId: 'acct_wrong_platform' },
+    { mode: 'live', accountMode: 'live', origin: 'http://localhost:3000', liveEnabled: true }])('blocks setup and collection when account/mode/origin verification fails: %j', async options => {
     const { provider, stripe } = fixture(options);
     expect(await provider.settings('tutor-a')).toMatchObject({ available: false, ready: false });
     await expect(provider.issue({ ownerId: 'tutor-a', invoice: invoice(), idempotencyKey: 'wrong-configuration' })).rejects.toMatchObject({ status: 409 });
@@ -210,16 +232,17 @@ describe('teacher Stripe invoice adapter', () => {
     expect(stripe.customers.create).not.toHaveBeenCalled();
     const result = await provider.issue({ ownerId: 'tutor-a', invoice: invoice(), idempotencyKey: 'issue-a' });
     expect(result).toMatchObject({ accountId: 'acct_teacher_a', stripeInvoiceId: 'in_fixture', amountPaidCents: 0, status: 'open' });
-    expect(stripe.invoices.create.mock.calls[0][0]).toMatchObject({ auto_advance: false, collection_method: 'send_invoice', pending_invoice_items_behavior: 'exclude',
-      transfer_data: { destination: 'acct_teacher_a' } });
-    expect(stripe.invoices.create.mock.calls[0][0].transfer_data).not.toHaveProperty('amount');
+    expect(stripe.invoices.create.mock.calls[0][0]).toMatchObject({ auto_advance: false, collection_method: 'send_invoice', pending_invoice_items_behavior: 'exclude' });
+    expect(stripe.invoices.create.mock.calls[0][0]).not.toHaveProperty('transfer_data');
+    expect(stripe.invoices.create.mock.calls[0][1]).toMatchObject({ stripeAccount: 'acct_teacher_a' });
+    expect(stripe.invoiceItems.create.mock.calls[0][1]).toMatchObject({ stripeAccount: 'acct_teacher_a' });
     expect(stripe.invoiceItems.create.mock.calls[0][0]).toMatchObject({ invoice: 'in_fixture', customer: 'cus_fixture', amount: 10000, currency: 'usd' });
-    expect(stripe.invoices.finalizeInvoice).toHaveBeenCalledWith('in_fixture', { auto_advance: false }, expect.objectContaining({ idempotencyKey: expect.any(String) }));
+    expect(stripe.invoices.finalizeInvoice).toHaveBeenCalledWith('in_fixture', { auto_advance: false }, expect.objectContaining({ idempotencyKey: expect.any(String), stripeAccount: 'acct_teacher_a' }));
     expect(JSON.stringify(stripe.invoices.create.mock.calls)).not.toContain('payment_method_types');
   });
 
   it.each([
-    ['live/test mode', { livemode: true }], ['another teacher', { transfer_data: { destination: 'acct_other' } }],
+    ['live/test mode', { livemode: true }], ['a platform transfer', { transfer_data: { destination: 'acct_other' } }],
     ['currency', { currency: 'eur' }], ['total', { total: 10001 }], ['invoice metadata', { metadata: { mpt_invoice: 'another-local-invoice' } }],
   ])('refuses to synchronize a provider invoice with mismatched %s', async (_name, patch) => {
     const { provider, upstream, local, stripe } = fixture(); Object.assign(upstream, patch);
@@ -231,32 +254,26 @@ describe('teacher Stripe invoice adapter', () => {
     const { provider, paidCharge, local, stripe } = fixture(); paidCharge({ amount_refunded: 1250 });
     const result = await provider.sync({ ownerId: 'tutor-a', invoice: local });
     expect(result).toMatchObject({ amountPaidCents: 10000, refundedCents: 1250, refundableCents: 8750, disputed: false });
-    expect(stripe.paymentIntents.retrieve).toHaveBeenCalledWith('pi_fixture'); expect(stripe.charges.retrieve.mock.calls.map(call => call[0])).toContain('ch_fixture');
-  });
-
-  it('preserves the actual payment ledger but blocks future online issuance after a platform-fee mismatch', async () => {
-    const { provider, paidCharge, local, stripe } = fixture(); paidCharge({ application_fee: { id: 'fee_wrong', amount: 0 } });
-    expect(await provider.sync({ ownerId: 'tutor-a', invoice: local })).toMatchObject({ amountPaidCents: 10000, feeMismatch: true });
-    expect(await provider.settings('tutor-a')).toMatchObject({ ready: false });
-    await expect(provider.issue({ ownerId: 'tutor-a', invoice: invoice({ id: 'another-invoice' }), idempotencyKey: 'fee-mismatch' })).rejects.toMatchObject({ status: 409 });
-    expect(stripe.invoices.create).not.toHaveBeenCalled();
+    expect(stripe.paymentIntents.retrieve).toHaveBeenCalledWith('pi_fixture', {}, { stripeAccount: 'acct_teacher_a' });
+    expect(stripe.charges.retrieve).toHaveBeenCalledWith('ch_fixture', {}, { stripeAccount: 'acct_teacher_a' });
+    expect(stripe.invoices.retrieve).toHaveBeenCalledWith('in_fixture', {}, { stripeAccount: 'acct_teacher_a' });
   });
 
   it.each([
     { paid: 6000, remaining: 4000, credit: 0 },
     { paid: 8000, remaining: 0, credit: 2000 },
-  ])('checks the fee against the captured payment after a partial payment or credit: %j', async ({ paid, remaining, credit }) => {
+  ])('reports partial payments and credits from Stripe, with no platform fee: %j', async ({ paid, remaining, credit }) => {
     const { provider, paidCharge, local, upstream } = fixture();
-    paidCharge({ amount_captured: paid, application_fee: { id: 'fee_adjusted', amount: invoiceFeeCents(paid) } });
+    paidCharge({ amount_captured: paid });
     Object.assign(upstream, { amount_paid: paid, amount_remaining: remaining, amount_due: paid + remaining, status: remaining ? 'open' : 'paid' });
     expect(await provider.sync({ ownerId: 'tutor-a', invoice: local })).toMatchObject({ amountPaidCents: paid, amountRemainingCents: remaining, creditCents: credit, feeMismatch: false });
-    expect(await provider.settings('tutor-a')).toMatchObject({ ready: true });
+    expect(await provider.settings('tutor-a')).toMatchObject({ ready: true, feePercent: 0 });
   });
 
-  it('reverses the associated transfer for refunds and excludes disputed funds', async () => {
+  it('refunds on the teacher’s own account and excludes disputed funds', async () => {
     const { provider, paidCharge, local, stripe } = fixture(); const charge = paidCharge();
     const refunded = await provider.refund({ ownerId: 'tutor-a', invoice: local, amountCents: 2500, idempotencyKey: 'refund-a' });
-    expect(stripe.refunds.create.mock.calls[0][0]).toEqual({ charge: 'ch_fixture', amount: 2500, reverse_transfer: true, refund_application_fee: true });
+    expect(stripe.refunds.create.mock.calls[0]).toEqual([{ charge: 'ch_fixture', amount: 2500 }, { idempotencyKey: 'refund-a-ch_fixture', stripeAccount: 'acct_teacher_a' }]);
     expect(refunded.refundedCents).toBe(2500);
     charge.disputed = true;
     await expect(provider.refund({ ownerId: 'tutor-a', invoice: local, amountCents: 1, idempotencyKey: 'refund-b' })).rejects.toMatchObject({ status: 409 });
@@ -338,17 +355,21 @@ describe('teacher Stripe invoice adapter', () => {
     await expect(provider.sync({ ownerId: 'tutor-a', invoice: local })).rejects.toThrow('Invalid Stripe link');
   });
 
-  it('ignores another mode or connected-account webhook and reconciles only locally mapped invoices', async () => {
+  it('takes notifications only from a mapped teacher’s own account, in this mode, and reconciles only their invoices', async () => {
     const { provider, stripe } = fixture();
     const invoices = { findProviderInvoice: vi.fn(async () => ({ ownerId: 'tutor-a', id: 'invoice-a' })), sync: vi.fn() };
-    const event = { type: 'invoice.paid', livemode: false, data: { object: { id: 'in_fixture', amount_paid: 999999 } } };
+    const event = { type: 'invoice.paid', livemode: false, account: 'acct_teacher_a', data: { object: { id: 'in_fixture', amount_paid: 999999 } } };
     await provider.handle({ ...event, livemode: true }, invoices); await provider.handle({ ...event, account: 'acct_elsewhere' }, invoices);
-    expect(stripe.invoices.retrieve).not.toHaveBeenCalled();
+    await provider.handle({ ...event, account: undefined }, invoices); // the platform's own events
+    expect(invoices.findProviderInvoice).not.toHaveBeenCalled();
     await provider.handle(event, invoices);
     expect(invoices.findProviderInvoice).toHaveBeenCalledExactlyOnceWith('acct_teacher_a', 'in_fixture');
     expect(invoices.sync).toHaveBeenCalledExactlyOnceWith('tutor-a', 'invoice-a');
     invoices.findProviderInvoice.mockResolvedValue(null); invoices.sync.mockClear();
     await provider.handle(event, invoices); expect(invoices.sync).not.toHaveBeenCalled();
+    invoices.findProviderInvoice.mockResolvedValue({ ownerId: 'tutor-b', id: 'invoice-b' }); // another teacher's record
+    await provider.handle(event, invoices); expect(invoices.sync).not.toHaveBeenCalled();
+    expect(stripe.invoices.retrieve).not.toHaveBeenCalled();
   });
 });
 
