@@ -176,7 +176,8 @@ export async function checkTouchWindow(room, { drag, out }) {
   await button(tutor, 'Start video').tap();
   await student.getByRole('button', { name: /Start video|Join .* on video/ }).tap();
   await expect(button(tutor, 'Video controls')).toBeVisible();
-  await expect(button(student, 'Expand video')).toBeVisible();
+  await expect(student.locator('[data-video-media] video')).toBeVisible();
+  await expect(student.getByRole('button', { name: /^(Expand video|Minimize video|Show video)/ })).toHaveCount(0);
   await expect(student.locator('[data-movable], [data-resize-video], button.lesson-self-preview')).toHaveCount(0);
   const cameraSize = async (width, height) => {
     await expect.poll(async () => {

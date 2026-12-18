@@ -29,7 +29,8 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
   for (const page of [tutor, student]) {
     await live(page, '[data-video-media] .camera-frame > video');
     await expectCamera(page, true);
-    await expect(expand(page)).toBeVisible();
+    // Only the teacher can enlarge or shrink the incoming picture.
+    await expect(expand(page)).toHaveCount(page === tutor ? 1 : 0);
     await pause(350);
     await page.screenshot({ path: join(out, page === tutor ? 'video-desktop.png' : 'video-phone.png') });
   }
@@ -128,27 +129,21 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
   await tutor.keyboard.press('Escape');
   await expect(tutor.locator('[data-tutor-guide] [data-call-preview]')).toBeVisible();
   await tutor.keyboard.press('Escape');
-  await expand(student).tap();
-  await expect(stage(tutor)).toHaveCount(0);
-  const slider = student.getByRole('slider', { name: 'Video size' });
-  const track = await slider.boundingBox();
-  await slider.tap({ position: { x: track.width / 3, y: 22 } });
-  assert(Number(await slider.inputValue()) < 75);
-  await slider.press('End');
+  // The student's copy of a teacher-led view has no size or crop controls.
+  await expand(tutor).click();
+  await expect(student.getByText('Tutor-led video')).toBeVisible();
+  await expect(student.getByRole('slider', { name: 'Video size' })).toHaveCount(0);
+  await expect(student.getByRole('button', { name: /Fill video area|Fit full video/ })).toHaveCount(0);
   await student.locator('dialog').getByRole('button', { name: 'Mute microphone' }).tap();
   await expect(student.locator('dialog').getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
   const sizes = [[393, 852], [320, 568], [568, 320], [740, 390], [768, 1024], [1366, 768]];
-  for (const [width, height] of [[1280, 720], [1536, 864], [1920, 1080], [1024, 768], [640, 360], [600, 960]]) {
-    await student.setViewportSize({ width, height });
-    await verify(student, width + 'x' + height);
-  }
-  for (const [width, height] of sizes) {
+  for (const [width, height] of [[1280, 720], [1536, 864], [1920, 1080], [1024, 768], [640, 360], [600, 960], ...sizes]) {
     await student.setViewportSize({ width, height });
     await pause(300);
     await verify(student, width + 'x' + height);
-    if (width === 393 || width === 740) await toggleFill(student, width);
   }
-  await student.getByRole('button', { name: 'Back to board' }).tap();
+  await tutor.getByRole('button', { name: 'Back to board' }).click();
+  await expect(stage(student)).toHaveCount(0);
   await expect(student.getByRole('button', { name: 'Unmute microphone' })).toBeVisible();
   const failures = [];
   const checkSmall = async (page, name) => {
@@ -213,17 +208,15 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
   // Both layouts replace the mobile sheet with a sidebar after the resize.
   await Promise.all([tutor, student].map(page => expect(page.locator('[data-workspace-sidebar]')).toBeVisible()));
   await live(student, '[data-video-media] .camera-frame > video');
-  await expect(expand(student)).toBeVisible();
+  await expect(expand(student)).toHaveCount(0);
   await materials(tutor, 'Pictures');
   await tutor.locator('input[type="file"][accept="image/*"]').first().setInputFiles(join(root, 'src/whiteboard/fixtures/lip-biter-240.jpg'));
   await materials(student, 'Pictures');
   await student.getByRole('button', { name: 'Open picture library' }).tap();
-  await student.getByRole('button', { name: 'Expand tutor video' }).tap();
-  await verify(student, 'from-library');
+  // The library shows the tutor's picture without letting the student enlarge it.
+  await expect(student.getByRole('img', { name: 'Tutor video' })).toBeVisible();
+  await expect(student.getByRole('button', { name: 'Expand tutor video' })).toHaveCount(0);
   await student.keyboard.press('Escape');
-  await student.keyboard.press('Escape');
-  await expand(student).tap();
-  await expect(student.getByRole('button', { name: 'Back to board' })).toBeVisible();
   await expand(tutor).click();
   await expect(student.getByText('Tutor-led video')).toBeVisible();
   await expect(student.getByRole('button', { name: 'Back to board' })).toHaveCount(0);
@@ -250,7 +243,8 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
   for (const page of [student, tutor]) {
     await live(page, '[data-video-media] .camera-frame > video');
     await expectCamera(page, true);
-    await expect(expand(page)).toBeVisible();
+    // Only the teacher can enlarge or shrink the incoming picture.
+    await expect(expand(page)).toHaveCount(page === tutor ? 1 : 0);
   }
   return { sizes, simulatedMedia: true, cameraToggleReceived: true, rejoined: true };
 }
