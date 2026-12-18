@@ -147,8 +147,9 @@ const PUBLIC = new Map(PUBLIC_PAGES.map((page) => [page.path, page]));
 // Pages that exist but shouldn't be in search results: signed-in tools, lesson rooms and the
 // join page (a form for a code, with nothing to read).
 const PRIVATE_TITLES = {
-  '/whiteboard': 'Join a lesson',
-  '/whiteboard/teach': 'Alphabet Whiteboard',
+  '/whiteboard': 'Start or join a lesson',
+  '/whiteboard/teach': 'Lesson',
+  '/whiteboard/done': 'Lesson finished',
   '/login': 'Sign in',
   '/account': 'Your account',
   '/admin': 'Admin',
@@ -156,7 +157,7 @@ const PRIVATE_TITLES = {
   '/calendar': 'Calendar',
   '/invoices': 'Invoices',
   '/invoices/new': 'Invoices',
-  '/trial': 'Alphabet Whiteboard',
+  '/trial': 'Lesson',
   '/billing/done': 'Your account',
 };
 
@@ -170,7 +171,7 @@ export function pageFor(pathname) {
   if (PUBLIC.has(path)) return { kind: 'public', path, ...PUBLIC.get(path) };
   if (MOVED[path]) return { kind: 'moved', path, to: MOVED[path] };
   const privateTitle = PRIVATE_TITLES[path]
-    || (path.startsWith('/whiteboard/') && isRoomCode(path.slice('/whiteboard/'.length)) && 'Alphabet Whiteboard')
+    || (path.startsWith('/whiteboard/') && isRoomCode(path.slice('/whiteboard/'.length)) && 'Your lesson')
     || (path.startsWith('/lessons/') && isLessonId(path.slice('/lessons/'.length)) && 'Prepare lesson')
     || (path.startsWith('/invoices/') && isLessonId(path.slice('/invoices/'.length)) && 'Invoices')
     || (path.startsWith('/dev/') && 'Development');

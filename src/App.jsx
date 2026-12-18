@@ -36,6 +36,7 @@ const WhiteboardLobby = lazyPage(() => import('./whiteboard/WhiteboardLobby.jsx'
 const NotFoundPage = lazyPage(() => import('./NotFoundPage.jsx'));
 const TutorRoom = lazyPage(() => import('./whiteboard/TutorRoom.jsx'));
 const StudentRoom = lazyPage(() => import('./whiteboard/StudentRoom.jsx'));
+const LessonWrapUp = lazyPage(() => import('./whiteboard/LessonWrapUp.jsx'));
 
 // Old addresses and where they moved. A first visit is pointed there before the app starts;
 // MovedTo covers an old link followed from inside the app.
@@ -70,7 +71,7 @@ function page(path) {
   if (path === '/account') return one('Your account', LoginPage);
   // The app is free: there's no trial or checkout. Old links go straight to teaching (which
   // asks a signed-out tutor to sign in with Google first) or to the account page.
-  if (path === '/trial') return { title: 'Alphabet Whiteboard', needs: [TeachGate], element: <MovedTo to='/whiteboard/teach' /> };
+  if (path === '/trial') return { title: 'Lesson', needs: [TeachGate], element: <MovedTo to='/whiteboard/teach' /> };
   if (path === '/billing/done') return { title: 'Your account', needs: [LoginPage], element: <MovedTo to='/account' /> };
   if (path === '/games') return one('Reading games', GamesPage);
   // The old activities page moved to /games; keep its links and bookmarks working.
@@ -81,10 +82,11 @@ function page(path) {
   // Alphabet Bridge is run from the whiteboard; this is solo practice
   if (path === '/bridge') return one('Alphabet Bridge', BridgeSolo);
   // A student on the join page needs the lesson next: fetch it while they type the code.
-  if (path === '/whiteboard') return { ...one('Alphabet Whiteboard', WhiteboardLobby), soon: [StudentRoom] };
+  if (path === '/whiteboard') return { ...one('Start or join a lesson', WhiteboardLobby), soon: [StudentRoom] };
+  if (path === '/whiteboard/done') return one('Lesson finished', LessonWrapUp);
   if (path === '/whiteboard/teach') {
     return {
-      title: 'Alphabet Whiteboard',
+      title: 'Lesson',
       needs: [TeachGate, ScheduledStart, TutorRoom],
       element: (
         <TeachGate>
@@ -94,7 +96,7 @@ function page(path) {
     };
   }
   const code = path.startsWith('/whiteboard/') ? path.slice('/whiteboard/'.length) : '';
-  if (isRoomCode(code)) return { title: 'Alphabet Whiteboard', needs: [StudentRoom], element: <StudentRoom key={code} code={code} /> };
+  if (isRoomCode(code)) return { title: 'Your lesson', needs: [StudentRoom], element: <StudentRoom key={code} code={code} /> };
   if (path === '/' || path === '') return { title: null, needs: [], element: <LandingPage /> };
   // Anything else isn't a page here (the server answers it with a 404).
   return one('Page not found', NotFoundPage);
