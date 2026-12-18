@@ -151,15 +151,27 @@
 .ls-tray { display: flex; justify-content: center; margin-top: 10px; padding-bottom: 6px; border-bottom: 2px solid #e2e8f0; }
 .ls-cursor { position: absolute; right: 18%; bottom: 18%; padding: 1px 7px; border-radius: 7px 7px 7px 0; background: #d97706; color: #fff; font-size: 11px; font-weight: 600; }
 .ls-rung { font-size: 12px; font-weight: 600; color: #94a3b8; }
-.ls-sticky { position: sticky; top: calc(50vh - 220px); }
+.ls-pinned { position: sticky; top: calc(50vh - 260px); min-height: 520px; }
 .ls-frame { transition: opacity 0.35s ease, transform 0.35s ease; }
 .ls-frame:not(.is-active) { position: absolute; inset: 0 0 auto; opacity: 0; transform: translateY(10px); pointer-events: none; }
 .ls-progress { display: flex; gap: 6px; margin-top: 16px; }
 .ls-progress span { flex: 1; height: 5px; border-radius: 999px; background: #e7e2d6; transition: background-color 0.3s; }
 .ls-progress span.is-on { background: #d97706; }
+/* The steps rail beside the pinned board: every step stays visible, the current one opens up. */
+.ls-rail { position: relative; display: flex; flex-direction: column; gap: 6px; }
+.ls-rail::before { content: ''; position: absolute; left: 21px; top: 24px; bottom: 24px; width: 2px; background: #efeadf; }
+.ls-rail-step { position: relative; }
+.ls-rail-step > button { padding: 12px 12px 12px 4px; color: #94a3b8; transition: color 0.25s, background-color 0.25s; }
+.ls-rail-step > button:hover { background: #fffdf8; color: #475569; }
+.ls-rail-step.is-done > button { color: #64748b; }
+.ls-rail-step.is-active > button { color: #0f172a; background: #fffdf8; box-shadow: inset 0 0 0 1px #f1ece2; }
+.ls-rail-step .letter-tile { position: relative; z-index: 1; }
+.ls-rail-detail { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s ease; }
+.ls-rail-detail > span { overflow: hidden; }
+.ls-rail-step.is-active .ls-rail-detail { grid-template-rows: 1fr; }
+.ls-point { position: relative; padding-left: 20px; font-size: 15px; color: #475569; }
+.ls-point::before { content: ''; position: absolute; left: 4px; top: 0.55em; width: 8px; height: 8px; border-radius: 2px; background: #fde68a; border: 1px solid #d97706; }
 @media (min-width: 1024px) {
-  .ls-step { display: flex; align-items: center; min-height: 72vh; opacity: 0.45; transition: opacity 0.3s; }
-  .ls-step.is-active { opacity: 1; }
   .ls-stage { min-height: 380px; font-size: 1.15em; }
   .ls-screen .ls-boxes, .ls-screen .ls-tray { font-size: 1.75rem; }
 }
@@ -186,7 +198,7 @@
   .ls-frame.is-active .ls-ladder-new { animation: wb-drop 600ms 300ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ls-frame, .sticky-start, .wb-tile { transition: none; }
+  .ls-frame, .sticky-start, .wb-tile, .ls-rail-detail, .ls-rail-step > button { transition: none; }
 }
 @keyframes wb-drop { from { transform: translateY(-24px) rotate(-5deg); opacity: 0; } }
 @keyframes wb-rise { from { transform: translateY(12px); opacity: 0; } }
@@ -200,4 +212,68 @@
   0%, 15% { transform: translate(-30%, 40%); }
   55%, 85% { transform: translate(0, -60%); }
   100% { transform: translate(-30%, 40%); }
+}
+
+/* ---------- Students' way in ---------- */
+/* One gold sweep around the student button on the first page of a visit, then it stays still. */
+@property --sweep { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@media (prefers-reduced-motion: no-preference) {
+  .student-shimmer { position: relative; isolation: isolate; }
+  .student-shimmer::before {
+    content: ''; position: absolute; inset: -4px; z-index: -1; border-radius: 18px;
+    background: conic-gradient(from var(--sweep), transparent 0deg, #f59e0b 50deg, #fde68a 90deg, transparent 140deg);
+    opacity: 0; animation: student-sweep 1.6s 900ms ease-in-out 2 both;
+  }
+}
+@keyframes student-sweep {
+  0% { --sweep: 0deg; opacity: 0; }
+  15%, 85% { opacity: 1; }
+  100% { --sweep: 360deg; opacity: 0; }
+}
+
+/* The lesson code as four sound boxes over one real input. */
+.code-boxes { position: relative; display: inline-flex; gap: var(--code-gap); --code-gap: 8px; --code-w: 44px; --code-h: 50px; --code-text: 24px; }
+.code-lg { --code-gap: 10px; --code-w: 58px; --code-h: 66px; --code-text: 32px; }
+.code-boxes input {
+  position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1;
+  border: 0; background: transparent; color: transparent; caret-color: transparent;
+  font-size: 16px; letter-spacing: 1em; outline: none; cursor: text;
+}
+.code-boxes input::selection { background: transparent; }
+.code-box {
+  display: grid; place-items: center; width: var(--code-w); height: var(--code-h);
+  border: 2px solid #7c8ba1; border-radius: 12px; background: #fff;
+  font: 600 var(--code-text)/1 'Lexend Variable', ui-sans-serif, sans-serif; color: #0f172a;
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+.code-box.is-filled { border-color: #94a3b8; border-bottom-width: 4px; }
+.code-box.is-next { border-color: #d97706; box-shadow: 0 0 0 3px #fde68a; }
+.code-box.is-next::after { content: ''; width: 2px; height: 46%; background: #d97706; }
+@media (prefers-reduced-motion: no-preference) { .code-box.is-next::after { animation: code-caret 1s steps(1) infinite; } }
+@keyframes code-caret { 50% { opacity: 0; } }
+.code-boxes.is-invalid .code-box { border-color: #e11d48; }
+.code-boxes.is-done .code-box { border-color: #059669; background: #ecfdf5; }
+.code-boxes:has(input:focus) .code-box.is-filled { border-color: #d97706; }
+
+/* The "Got a lesson code?" strip at the top of the home page, in the student amber. */
+.join-strip {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px;
+  padding: 10px 10px 10px 20px; border: 1.5px solid #f59e0b; border-radius: 22px; background: #fef3c7;
+  box-shadow: 0 10px 24px -18px rgba(180, 83, 9, 0.6);
+}
+.join-strip-label { font-weight: 600; color: #78350f; }
+@media (max-width: 520px) { .join-strip { flex-direction: column; padding: 14px 14px 16px; } }
+.join-go {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 48px; padding: 0 16px; border-radius: 14px;
+  background: #0f172a; color: #fff; font-weight: 600; white-space: nowrap;
+}
+.join-go:hover { background: #1e293b; }
+.join-go:focus-visible { outline: 3px solid #8b5cf6; outline-offset: 3px; }
+.join-go:disabled { opacity: 0.7; }
+.join-hint { margin-top: 10px; font-size: 14px; color: #64748b; }
+.join-hint.is-error { font-weight: 600; color: #be123c; }
+.join-strip .join-hint.is-error { flex-basis: 100%; margin-top: 0; text-align: center; }
+@media (max-width: 359px) {
+  .code-md { --code-gap: 6px; --code-w: 40px; }
+  .join-strip .join-go { padding: 0 12px; }
 }
