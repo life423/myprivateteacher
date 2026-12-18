@@ -8,7 +8,7 @@ export const GAMES = [
     tag: 'Sound swap',
     tone: 'green',
     line: 'Change one sound at a time to climb from cat to mop.',
-    solo: null,
+    solo: '/word-ladder',
     isNew: true,
   },
   {
