@@ -52,7 +52,7 @@ export default function AccountMenu({ tutor }) {
             <p className='truncate text-sm text-slate-500'>{tutor.email}</p>
           </div>
           <Link to='/lessons' role='menuitem' className='flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
-            <BookOpen className='h-4 w-4 text-violet-600' aria-hidden='true' />Prepare lesson
+            <BookOpen className='h-4 w-4 text-violet-600' aria-hidden='true' />Lesson plans
           </Link>
           <Link to='/whiteboard/teach' role='menuitem' className='flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
             <PlayCircle className='h-4 w-4 text-violet-600' aria-hidden='true' />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, CalendarDays } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from '../router.jsx';
+import { TUTOR_PAGES } from '../account/TeacherNav.jsx';
 import SiteHeader from '../landing/SiteHeader.jsx';
 import LessonJoinForm from '../landing/LessonJoinForm.jsx';
 import { buttonClass, focusRing } from '../landing/ui.js';
@@ -98,8 +99,15 @@ function TutorStart() {
         <p className='leading-relaxed text-slate-600'>Open a board and share its 4-digit code with your student.</p>
         <Link to='/whiteboard/teach' className={`${buttonClass('primary')} w-full`}>Start a lesson <ArrowRight className='h-5 w-5' aria-hidden='true' /></Link>
       </section>
-      <Link to='/lessons' className={nextLink}><span className='flex items-center gap-2'><BookOpen className='h-5 w-5 text-slate-500' aria-hidden='true' />Prepare a lesson</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
-      <Link to='/calendar' className={nextLink}><span className='flex items-center gap-2'><CalendarDays className='h-5 w-5 text-slate-500' aria-hidden='true' />Calendar</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
+      <nav aria-label='Your workspace' className='grid gap-3 sm:grid-cols-2'>
+        {TUTOR_PAGES.map(({ to, key, label, detail, Icon }) => (
+          <Link key={key} to={to} data-workspace-link={key} className='group flex min-h-16 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left shadow-sm transition-colors duration-150 hover:border-violet-300 hover:bg-violet-50 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'>
+            <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700 group-hover:bg-white'><Icon className='h-5 w-5' aria-hidden='true' /></span>
+            <span className='min-w-0 flex-1'><span className='block font-semibold text-ink'>{label}</span><span className='block text-sm leading-5 text-slate-500'>{detail}</span></span>
+            <ArrowRight className='h-4 w-4 shrink-0 text-slate-400' aria-hidden='true' />
+          </Link>
+        ))}
+      </nav>
       <RecentNotes />
       {joining ? (
         <div className={`${card} border-amber-300`}><LessonJoinForm /></div>
