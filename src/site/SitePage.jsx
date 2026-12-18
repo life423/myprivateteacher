@@ -4,6 +4,7 @@ import { hasAccess, useAccount } from '../account/account.js';
 import SiteHeader from '../landing/SiteHeader.jsx';
 import SiteFooter from '../landing/SiteFooter.jsx';
 import LetterTile from '../landing/LetterTile.jsx';
+import ClosingCta from '../landing/ClosingCta.jsx';
 import { buttonClass, sectionLabel, textLink } from '../landing/ui.js';
 import '../landing/landing.css';
 import './site.css';
@@ -90,17 +91,7 @@ export function PageTop({ trail, label, title, intro, children, className = '' }
   );
 }
 
-// The closing band on every page: one line and the main button.
-export function StartBand({ title = 'Teach your next lesson here', text = 'Free for tutors and students during early access. Sign in with Google and start a lesson today.' }) {
-  return (
-    <section aria-labelledby='start-band' className='bg-deep py-section text-deep-text'>
-      <div className='mx-auto flex max-w-6xl flex-col gap-6 px-4 sm:px-6 md:flex-row md:items-center md:justify-between'>
-        <div className='min-w-0'>
-          <h2 id='start-band' className='font-head text-title font-bold text-white'>{title}</h2>
-          <p className='mt-3 max-w-xl text-lg leading-relaxed'>{text}</p>
-        </div>
-        <StartButton className='shrink-0 self-start md:self-auto' />
-      </div>
-    </section>
-  );
+// The closing section on every page: the same one as the home page.
+export function StartBand({ title, text }) {
+  return <ClosingCta title={title} text={text} />;
 }

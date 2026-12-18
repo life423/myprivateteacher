@@ -3,10 +3,11 @@ import LessonDemoDialog from './LessonDemoDialog.jsx';
 import LessonStory from './LessonStory.jsx';
 import RecentlyShipped from './RecentlyShipped.jsx';
 import StickyStart from './StickyStart.jsx';
+import ClosingCta from './ClosingCta.jsx';
 import WordBuild from './WordBuild.jsx';
 import LandingDialog from './LandingDialog.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, KeyRound, Laptop, PlayCircle, Smartphone, Tablet } from 'lucide-react';
+import { ArrowRight, KeyRound, Laptop, PlayCircle, Smartphone, Tablet } from 'lucide-react';
 import { Link } from '../router.jsx';
 import SiteHeader from './SiteHeader.jsx';
 import SiteFooter from './SiteFooter.jsx';
@@ -18,21 +19,6 @@ import './landing.css';
 // quick way in for students who already have a lesson code.
 const START = '/whiteboard/teach'; // free during early access: sign in with Google, then teach
 
-// A tick list. Teal checks mean "included", so they never compete with the main button.
-function Ticks({ items, className = '' }) {
-  return (
-    <ul className={`flex flex-col gap-2 ${className}`}>
-      {items.map((item) => (
-        <li key={item} className='flex items-start gap-3'>
-          <span className='mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-good-soft text-good'>
-            <Check className='h-3.5 w-3.5' strokeWidth={3} aria-hidden='true' />
-          </span>
-          {item}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export default function LandingPage() {
   const [demoOpen, setDemoOpen] = useState(false);
@@ -98,28 +84,7 @@ export default function LandingPage() {
           <RecentlyShipped />
 
           {/* Closing band: what it costs (nothing, for now) and the one thing to do next. */}
-          <section id='free' aria-labelledby='free-title' data-landing-chapter className='scroll-mt-20 bg-deep py-section text-deep-text'>
-            <div className='mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16'>
-              <div className='min-w-0'>
-                <p className='text-sm font-semibold text-deep-muted'>Early access</p>
-                <h2 id='free-title' className='mt-3 font-head text-title font-bold text-white'>Free while we build it with tutors</h2>
-                <p className='mt-4 max-w-md text-lg leading-relaxed'>
-                  My Private Teacher is free for tutors and students during early access. Sign in with Google and teach your first lesson today.
-                </p>
-              </div>
-              <div className='min-w-0 rounded-[28px] bg-white p-6 text-ink shadow-[0_30px_60px_-20px_rgba(0,0,0,0.5)] sm:p-8 lg:p-10'>
-                <h3 className='font-head text-xl font-semibold'>Everything is included</h3>
-                <Ticks
-                  className='mt-6 text-base text-slate-700'
-                  items={['Unlimited lessons', 'All whiteboard tools', 'Every reading game', 'Use your own worksheets and pictures', 'Students join with a code, no accounts']}
-                />
-                <Link to={START} className={`${buttonClass('primary')} mt-8 w-full`}>
-                  Start teaching free <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
-                </Link>
-                <p className='mt-3 text-center text-[13px] text-slate-600'>Tutors sign in with Google. Students join free with a lesson code.</p>
-              </div>
-            </div>
-          </section>
+          <ClosingCta id='free' />
         </div>
       </main>
 

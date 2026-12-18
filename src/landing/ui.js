@@ -4,8 +4,9 @@
 export const focusRing =
   'focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-[3px] focus-visible:outline-violet-500';
 
-const base = `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border font-semibold transition-colors ${focusRing}`;
+const base = `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 ${focusRing}`;
 const sizes = {
+  lg: 'min-h-[60px] rounded-2xl px-9 text-xl',
   md: 'min-h-12 px-5 text-base',
   sm: 'min-h-10 px-4 text-sm',
 };
@@ -13,7 +14,7 @@ const sizes = {
 export const buttonClass = (kind = 'primary', size = 'md') =>
   `${base} ${sizes[size]} ${
     kind === 'primary'
-      ? 'border-transparent bg-action text-white shadow-[0_8px_20px_-8px_rgba(124,58,237,0.6)] hover:bg-action-hover'
+      ? 'border-transparent bg-action text-white shadow-[0_10px_24px_-8px_rgba(124,58,237,0.7)] hover:-translate-y-0.5 hover:bg-action-hover hover:shadow-[0_16px_32px_-10px_rgba(124,58,237,0.75)] active:translate-y-0 motion-reduce:hover:translate-y-0'
       : 'border-slate-300 bg-white text-ink hover:border-ink'
   }`;
 

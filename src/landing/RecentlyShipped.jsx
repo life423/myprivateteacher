@@ -23,7 +23,7 @@ const dateLabel = (date) => new Date(`${date}T12:00:00`).toLocaleDateString('en-
 
 export default function RecentlyShipped() {
   return (
-    <Band tone='paper' aria-labelledby='shipped-title' data-landing-chapter inner='grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16'>
+    <Band aria-labelledby='shipped-title' data-landing-chapter inner='grid gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16'>
         <div className='min-w-0'>
           <p className={sectionLabel}>Built in the open</p>
           <h2 id='shipped-title' className='writing-lines mt-3 font-head text-title font-bold'>Recently shipped for tutors</h2>

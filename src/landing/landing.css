@@ -279,3 +279,20 @@
   .code-md { --code-gap: 6px; --code-w: 40px; }
   .join-strip .join-go { padding: 0 12px; }
 }
+
+/* Closing section: "teach" in its sound boxes, on the same desk the page opens with. */
+.close-word {
+  display: flex; gap: clamp(10px, 2vw, 16px); padding: clamp(14px, 2.4vw, 22px);
+  border-radius: 28px; background: #fff;
+  box-shadow: 0 0 0 1px #e7e2d6, 0 30px 60px -40px rgba(30, 18, 64, 0.45);
+}
+.close-word .wb-box { cursor: default; }
+/* The big button: a soft violet halo so it is the first thing the eye finds. */
+.close-go { box-shadow: 0 0 0 8px rgba(124, 58, 237, 0.18), 0 20px 40px -12px rgba(124, 58, 237, 0.75); }
+.close-go:hover { box-shadow: 0 0 0 11px rgba(124, 58, 237, 0.2), 0 22px 40px -12px rgba(124, 58, 237, 0.8); }
+@media (prefers-reduced-motion: no-preference) {
+  .close-word:not(.is-landed) .close-tile { opacity: 0; animation: none; }
+  .close-word.is-landed .close-tile { animation: wb-drop 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+  .close-word.is-landed .wb-box:nth-child(2) .close-tile { animation-delay: 160ms; }
+  .close-word.is-landed .wb-box:nth-child(3) .close-tile { animation-delay: 320ms; }
+}
