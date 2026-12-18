@@ -2,6 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import ToolArt from './ToolArt.jsx';
+import { card } from '../landing/blocks.jsx';
 import { TOOLS } from './tools.js';
 
 // Every whiteboard tool in one place. Each card opens the tool's own page, which has a free demo.
@@ -16,7 +17,7 @@ export default function ToolsPage() {
         <ul className='mt-10 grid gap-5 sm:grid-cols-2 lg:gap-6'>
           {TOOLS.map((tool) => (
             <li key={tool.id} className='flex'>
-              <Link to={tool.path} className='site-card group flex w-full flex-col rounded-3xl border border-paper-edge bg-white p-5 sm:p-6'>
+              <Link to={tool.path} className={`site-card group flex w-full flex-col ${card} p-5 sm:p-6`}>
                 <ToolArt id={tool.id} />
                 <span className='mt-5 font-head text-card font-semibold'>{tool.name}</span>
                 <span className='mt-1 text-base leading-relaxed text-slate-600'>{tool.line}</span>

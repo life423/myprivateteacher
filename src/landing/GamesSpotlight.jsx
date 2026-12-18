@@ -1,3 +1,4 @@
+import { Band } from './blocks.jsx';
 import { useRef, useState } from 'react';
 import { ArrowRight, PlayCircle, Volume2 } from 'lucide-react';
 import { Link } from '../router.jsx';
@@ -59,8 +60,7 @@ export default function GamesSpotlight() {
   };
 
   return (
-    <section aria-labelledby='games-title' data-landing-chapter className='bg-tint py-section'>
-      <div className='mx-auto max-w-6xl px-4 sm:px-6'>
+    <Band tone='tint' aria-labelledby='games-title' data-landing-chapter>
         <div className='mb-12 flex flex-wrap items-end justify-between gap-x-8 gap-y-4'>
           <div className='max-w-2xl'>
             <p className={sectionLabel}>Practice through play</p>
@@ -131,7 +131,6 @@ export default function GamesSpotlight() {
             </div>
           </div>
         </div>
-      </div>
-    </section>
+    </Band>
   );
 }

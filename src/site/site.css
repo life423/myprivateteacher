@@ -82,3 +82,16 @@
 
 /* The lesson board's 16:10 shape (index.css) is for the live whiteboard; demos grow with their content. */
 .wb-board.site-demo { aspect-ratio: auto; height: auto; }
+
+/* How it works: the pictures beside each step. */
+.hiw-art { min-height: 15rem; box-shadow: 0 24px 48px -36px rgba(30, 18, 64, 0.35); }
+.hiw-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  border: 1px solid #e7e2d6; border-radius: 999px; background: #fffdf8;
+  font-size: 14px; font-weight: 600; color: #334155;
+}
+.hiw-cam {
+  display: grid; place-items: end start; width: 92px; height: 64px; padding: 6px 8px;
+  border-radius: 14px; font-size: 12px; font-weight: 700; color: #fff;
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.45); box-shadow: 0 0 0 3px #fff, 0 10px 20px -12px rgba(15, 23, 42, 0.5);
+}
