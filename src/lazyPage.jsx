@@ -1,4 +1,4 @@
-import { Component, lazy } from 'react';
+import { Component, lazy, useState } from 'react';
 
 const RELOADED_AT = 'mpt-reloaded-for-update';
 
@@ -21,22 +21,35 @@ function reloadOnce() {
 // happens, and only opening the page (below) reloads onto the new version.
 export function lazyPage(load) {
   let pending = null;
+  let loaded = null; // the page's module, once it has arrived
   const fetchPage = () => {
-    pending ||= load().catch((error) => {
+    pending ||= load().then((module) => {
+      loaded = module;
+      return module;
+    }, (error) => {
       pending = null; // a later try fetches again
       throw error;
     });
     return pending;
   };
-  const Page = lazy(() =>
+  const Lazy = lazy(() =>
     fetchPage().catch((error) => {
       if (reloadOnce()) return new Promise(() => {}); // reloading: keep showing the loading screen
       throw error;
     }),
   );
+  // Code that has already arrived renders straight away, so a prerendered page is replaced by
+  // the same page instead of a moment of loading screen. Each mount picks one way and keeps it.
+  function Page(props) {
+    const [Ready] = useState(() => loaded?.default || null);
+    return Ready ? <Ready {...props} /> : <Lazy {...props} />;
+  }
   Page.preload = () => {
     fetchPage().catch(() => {});
   };
+  // Resolves once the code is here (or failed: the page then shows its own retry).
+  Page.ready = () => fetchPage().then(() => {}, () => {});
+  Page.lazy = Lazy;
   return Page;
 }
 

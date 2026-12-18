@@ -5,6 +5,7 @@ vi.mock('react', async (original) => ({
   ...await original(),
   lazy: (load) => ({ load }),
 }));
+import { renderToString } from 'react-dom/server';
 import { lazyPage, PageBoundary } from './lazyPage.jsx';
 
 const marker = 'mpt-reloaded-for-update';
@@ -27,7 +28,7 @@ describe('lazy page update recovery', () => {
     ['unwritable', { getItem: () => null, setItem: () => { throw new Error('Storage blocked'); } }],
   ])('passes the chunk error to the page boundary when storage is %s', async (_name, storage) => {
     const page = pageWith(storage);
-    await expect(page.load()).rejects.toBe(failure);
+    await expect(page.lazy.load()).rejects.toBe(failure);
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -36,7 +37,7 @@ describe('lazy page update recovery', () => {
     Object.defineProperty(browser, 'sessionStorage', { get() { throw new Error('Storage blocked'); } });
     vi.stubGlobal('window', browser);
     const page = lazyPage(() => Promise.reject(failure));
-    await expect(page.load()).rejects.toBe(failure);
+    await expect(page.lazy.load()).rejects.toBe(failure);
     expect(reload).not.toHaveBeenCalled();
   });
 
@@ -45,19 +46,19 @@ describe('lazy page update recovery', () => {
     const storage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
     const page = pageWith(storage);
     let settled = false;
-    page.load().then(() => { settled = true; }, () => { settled = true; });
+    page.lazy.load().then(() => { settled = true; }, () => { settled = true; });
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
     expect(saved.get(marker)).toBe('1000000');
     expect(settled).toBe(false); // Suspense stays pending while the browser reloads.
 
     const afterReload = lazyPage(() => Promise.reject(failure));
-    await expect(afterReload.load()).rejects.toBe(failure);
+    await expect(afterReload.lazy.load()).rejects.toBe(failure);
     expect(reload).toHaveBeenCalledOnce();
   });
 
   it('leaves a manual retry available when automatic recovery cannot run', async () => {
     const page = pageWith(undefined);
-    await expect(page.load()).rejects.toBe(failure);
+    await expect(page.lazy.load()).rejects.toBe(failure);
     const boundary = new PageBoundary({});
     boundary.state = PageBoundary.getDerivedStateFromError(failure);
     const children = boundary.render().props.children.props.children;
@@ -65,5 +66,19 @@ describe('lazy page update recovery', () => {
     expect(retry.props.children).toBe('Try again');
     retry.props.onClick();
     expect(reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe('lazy page first render', () => {
+  it('renders code that has already arrived straight away, without suspending', async () => {
+    const Page = lazyPage(() => Promise.resolve({ default: ({ word }) => <p>{word}</p> }));
+    await Page.ready();
+    expect(renderToString(<Page word='ship' />)).toBe('<p>ship</p>');
+  });
+
+  it('settles ready() even when the code fails, so the app still starts', async () => {
+    vi.stubGlobal('window', { location: { reload } });
+    const page = lazyPage(() => Promise.reject(failure));
+    await expect(page.ready()).resolves.toBeUndefined();
   });
 });

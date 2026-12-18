@@ -1,14 +1,13 @@
 import { Suspense, useEffect } from 'react';
 import { navigate, setPreloader, useRoute } from './router.jsx';
-import LandingPage from './landing/LandingPage.jsx';
 import { PageBoundary, PageLoading, lazyPage } from './lazyPage.jsx';
 import { isRoomCode } from '../shared/whiteboard.js';
 import { isLessonId } from '../shared/lessons.js';
 
 const SITE = 'My Private Teacher';
 
-// Every page but the landing page downloads the first time it is opened, so a first visit
-// only loads what it shows.
+// Every page downloads the first time it is opened, so a first visit only loads what it shows.
+const LandingPage = lazyPage(() => import('./landing/LandingPage.jsx'));
 const GamesPage = lazyPage(() => import('./games/GamesPage.jsx'));
 const ToolsPage = lazyPage(() => import('./site/ToolsPage.jsx'));
 const SoundBoxesPage = lazyPage(() => import('./site/SoundBoxesPage.jsx'));
@@ -111,7 +110,7 @@ function page(path) {
   }
   const code = path.startsWith('/whiteboard/') ? path.slice('/whiteboard/'.length) : '';
   if (isRoomCode(code)) return { title: 'Your lesson', needs: [StudentRoom], element: <StudentRoom key={code} code={code} /> };
-  if (path === '/' || path === '') return { title: null, needs: [], element: <LandingPage /> };
+  if (path === '/' || path === '') return { title: null, needs: [LandingPage], element: <LandingPage /> };
   // Anything else isn't a page here (the server answers it with a 404).
   return one('Page not found', NotFoundPage);
 }
@@ -121,6 +120,12 @@ setPreloader((to) => {
   if (typeof to !== 'string' || !to.startsWith('/')) return; // only this site's pages
   page(new URL(to, window.location.origin).pathname).needs.forEach((Page) => Page.preload());
 });
+
+// Waits for the first page's code, so the app's first render replaces the prerendered page
+// with the same page (no loading screen in between).
+export function firstPageReady(path = window.location.pathname) {
+  return Promise.all(page(path).needs.map((Page) => Page.ready()));
+}
 
 export default function App() {
   const path = useRoute();

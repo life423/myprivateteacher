@@ -25,5 +25,20 @@ export default defineConfig({
       '/ws': { target: 'ws://127.0.0.1:8080', ws: true },
     },
   },
+  // scripts/prerender.mjs reads the manifest to preload each public page's code, then removes it.
+  build: {
+    manifest: true,
+    rolldownOptions: {
+      output: {
+        // Icons and the public site's shared parts (header, footer, landing blocks) in two
+        // files, instead of dozens of tiny ones a page waits on one after another.
+        manualChunks(id) {
+          if (id.includes('/node_modules/lucide-react/')) return 'icons';
+          if (/\/src\/(landing\/(SiteHeader|SiteFooter|ClosingCta|LessonJoinForm|blocks|ui|useCueAudio|facts)|account\/(AccountMenu|account)|games\/catalog)\.jsx?$/.test(id)) return 'site';
+          return undefined;
+        },
+      },
+    },
+  },
   test: { environment: 'node' },
 });
