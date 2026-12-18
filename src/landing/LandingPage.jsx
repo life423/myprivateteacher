@@ -12,7 +12,7 @@ import { Link } from '../router.jsx';
 import SiteHeader from './SiteHeader.jsx';
 import SiteFooter from './SiteFooter.jsx';
 import GamesSpotlight from './GamesSpotlight.jsx';
-import { buttonClass, sectionLabel } from './ui.js';
+import { focusRing, sectionLabel } from './ui.js';
 import './landing.css';
 
 // The public home page: what My Private Teacher is, for the tutors who teach with it, with a
@@ -39,37 +39,37 @@ export default function LandingPage() {
 
       <main>
         {/* Hero: the promise, one main action, then the visitor builds a word the way a student does. */}
-        <section className='desk-dots bg-paper pb-section pt-10 sm:pt-14 lg:pt-16'>
+        <section className='desk-dots bg-paper pb-section pt-12 sm:pt-16 lg:pt-20'>
           <div className='mx-auto max-w-6xl px-4 text-center sm:px-6'>
             <p className={sectionLabel}>Built for dyslexia tutors</p>
-            <h1 className='writing-lines mx-auto mt-3 font-head text-display font-bold'>
+            <h1 className='writing-lines mx-auto mt-4 font-head text-display font-bold'>
               Teach the sounds.{' '}
               <span className='bg-[linear-gradient(transparent_62%,theme(colors.mark.DEFAULT)_62%,theme(colors.mark.DEFAULT)_92%,transparent_92%)] box-decoration-clone px-0.5'>Build the word.</span>
             </h1>
-            <p className='mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-slate-600 sm:text-xl'>
+            <p className='mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600 sm:text-xl'>
               A live lesson space for structured literacy. You and your student share letter tiles, sound boxes, video and reading games, in real time.
             </p>
-            <div className='mt-8 flex flex-col justify-center gap-3 sm:flex-row'>
-              <Link to={START} data-hero-start className={buttonClass('primary')}>
-                Start teaching free <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
+            <div className='mt-10 flex flex-col items-stretch justify-center gap-4 sm:flex-row sm:items-center sm:gap-6'>
+              <Link to={START} data-hero-start className={`tile-go tile-go-md ${focusRing}`}>
+                Start teaching free <ArrowRight className='tile-arrow h-5 w-5 shrink-0' aria-hidden='true' />
               </Link>
-              <button ref={demoTriggerRef} type='button' onClick={() => setDemoOpen(true)} className={buttonClass('neutral')}>
+              <button ref={demoTriggerRef} type='button' onClick={() => setDemoOpen(true)} className={`tile-quiet ${focusRing}`}>
                 <PlayCircle className='h-5 w-5 shrink-0' aria-hidden='true' /> Watch the 30-second demo
               </button>
             </div>
-            <p className='mt-3 text-[13px] leading-5 text-slate-600'>Free for tutors and students during early access · Sign in with Google</p>
+            <p className='mt-6 text-sm leading-5 text-slate-600'>Free for tutors and students during early access · Sign in with Google</p>
             {/* Students: one quiet line under the tutor's actions, next to the header's amber button. */}
-            <p className='mt-4 flex flex-wrap items-center justify-center gap-x-2 text-[15px] text-slate-700'>
+            <p className='mt-3 flex flex-wrap items-center justify-center gap-x-2 text-[15px] text-slate-700'>
               <span>Joining as a student?</span>
               <button type='button' onClick={(event) => openJoin(event.currentTarget)}
                 className='inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 font-semibold text-ink underline decoration-tile-vowel-edge decoration-2 underline-offset-[5px] hover:decoration-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600'>
                 <KeyRound className='h-4 w-4 text-tile-vowel-edge' aria-hidden='true' /> Enter your lesson code
               </button>
             </p>
-            <div className='mx-auto mt-10 max-w-3xl text-left sm:mt-12'>
+            <div className='mx-auto mt-12 max-w-3xl text-left sm:mt-16'>
               <WordBuild />
             </div>
-            <p className='mx-auto mt-6 flex max-w-xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-base text-slate-600'>
+            <p className='mx-auto mt-8 flex max-w-xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-base text-slate-600'>
               <span className='flex items-center gap-1.5 text-slate-500' aria-hidden='true'><Laptop className='h-5 w-5' /><Tablet className='h-5 w-5' /><Smartphone className='h-5 w-5' /></span>
               <span>Any device to any device: laptop, iPad or phone. Nothing to download.</span>
             </p>

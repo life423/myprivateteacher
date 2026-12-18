@@ -42,8 +42,8 @@ export default function ClosingCta({ id = 'start', title = 'Your next lesson sta
         </div>
         <h2 id={`${id}-title`} className='mt-10 font-head text-display font-bold sm:mt-12'>{title}</h2>
         <p className='mt-4 max-w-xl text-lg leading-relaxed text-slate-600 sm:text-xl'>{text}</p>
-        <Link to='/whiteboard/teach' className={`close-go mt-10 ${focusRing}`}>
-          {hasAccess(tutor) ? 'Start teaching' : 'Start teaching free'} <ArrowRight className='close-arrow h-6 w-6 shrink-0' aria-hidden='true' />
+        <Link to='/whiteboard/teach' className={`tile-go mt-10 ${focusRing}`}>
+          {hasAccess(tutor) ? 'Start teaching' : 'Start teaching free'} <ArrowRight className='tile-arrow h-6 w-6 shrink-0' aria-hidden='true' />
         </Link>
         <p className='mt-4 text-sm text-slate-600'>Free during early access · Students join with a code</p>
         <Link to='/whiteboard' className={`${textLink} mt-2 inline-flex min-h-11 items-center gap-1.5 decoration-tile-vowel-edge decoration-2`}>
