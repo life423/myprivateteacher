@@ -76,6 +76,64 @@ export const GAME_PAGES = [
   }),
 ];
 
+// A tool page: one whiteboard tool, with a free demo that works without an account.
+const tool = ({ path, name, title, description, skill }) => ({
+  path,
+  title: `${title} · ${SITE_NAME}`,
+  description,
+  prerender: true,
+  changefreq: 'monthly',
+  priority: 0.8,
+  jsonLd: [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'LearningResource',
+      name,
+      description,
+      url: `${SITE_URL}${path}`,
+      learningResourceType: 'Interactive resource',
+      teaches: skill,
+      educationalUse: ['Instruction', 'Practice'],
+      inLanguage: 'en',
+      isAccessibleForFree: true,
+      audience: { '@type': 'EducationalAudience', educationalRole: ['teacher', 'student'] },
+      provider: { '@id': ORGANIZATION['@id'] },
+    },
+    breadcrumbs([['Tools', '/tools'], [name, path]]),
+  ],
+});
+
+export const TOOL_PAGES = [
+  tool({
+    path: '/sound-boxes',
+    name: 'Sound boxes',
+    title: 'Free online sound boxes (Elkonin boxes) for phonics',
+    description: 'Free online sound boxes, also called Elkonin boxes. Hear a word, push one counter into a box for each sound, then see the letters. Use them on your own or with a student in a live lesson.',
+    skill: 'Phoneme segmentation',
+  }),
+  tool({
+    path: '/letter-tiles',
+    name: 'Letter tiles',
+    title: 'Free online letter tiles for phonics and spelling',
+    description: 'Free digital letter tiles in sound colors: vowels amber, consonants white. Build a word, then change one tile to make the next. Works on a phone, tablet or computer, and in a live lesson.',
+    skill: 'Decoding, encoding and phoneme substitution',
+  }),
+  tool({
+    path: '/mouth-pictures',
+    name: 'Mouth pictures',
+    title: 'Mouth pictures: how each English sound is made',
+    description: 'Free mouth pictures for phonics. Pick a sound to see the mouth from the front and the side, read what the lips and tongue do, and hear the sound.',
+    skill: 'Articulation of English speech sounds',
+  }),
+  tool({
+    path: '/phonics-whiteboard',
+    name: 'Phonics whiteboard',
+    title: 'An online phonics whiteboard for reading tutors',
+    description: 'A shared online whiteboard for reading and spelling lessons: handwriting lines, pens, letter tiles, sound boxes, pages, your own worksheets and video, on any device. Try the writing paper free.',
+    skill: 'Handwriting, reading and spelling instruction',
+  }),
+];
+
 // Public pages, in sitemap order.
 export const PUBLIC_PAGES = [
   {
@@ -103,6 +161,28 @@ export const PUBLIC_PAGES = [
     ],
   },
   {
+    path: '/tools',
+    title: `Free phonics tools for reading tutors · ${SITE_NAME}`,
+    description: 'Free online phonics tools for reading tutors: sound boxes, letter tiles, mouth pictures and a phonics whiteboard. Try each one free, then use them together in a live lesson.',
+    prerender: true,
+    changefreq: 'monthly',
+    priority: 0.9,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Tools',
+        url: `${SITE_URL}/tools`,
+        mainEntity: {
+          '@type': 'ItemList',
+          itemListElement: TOOL_PAGES.map((page, index) => ({ '@type': 'ListItem', position: index + 1, url: `${SITE_URL}${page.path}`, name: page.jsonLd[0].name })),
+        },
+      },
+      breadcrumbs([['Tools', '/tools']]),
+    ],
+  },
+  ...TOOL_PAGES,
+  {
     path: '/games',
     title: `Free reading and phonics games · ${SITE_NAME}`,
     description: 'Free phonics games for reading and spelling practice: Word Ladder, Sound Bingo, Phoneme Pop and Alphabet Bridge. Play on your own, or use them in a live lesson.',
@@ -124,6 +204,24 @@ export const PUBLIC_PAGES = [
     ],
   },
   ...GAME_PAGES,
+  {
+    path: '/how-it-works',
+    title: `How it works: an online reading lesson, start to finish · ${SITE_NAME}`,
+    description: 'How an online reading lesson works on My Private Teacher: plan the words and worksheets, share a four-digit code, teach on one shared board with video, and finish with a game. Works on laptops, iPads and phones.',
+    prerender: true,
+    changefreq: 'monthly',
+    priority: 0.8,
+    jsonLd: [breadcrumbs([['How it works', '/how-it-works']])],
+  },
+  {
+    path: '/about',
+    title: `About · ${SITE_NAME}`,
+    description: 'Why My Private Teacher exists: a lesson space built for structured literacy, so tutors can teach reading online the way they teach at a table.',
+    prerender: true,
+    changefreq: 'yearly',
+    priority: 0.5,
+    jsonLd: [breadcrumbs([['About', '/about']])],
+  },
   {
     path: '/terms',
     title: `Terms of Service · ${SITE_NAME}`,

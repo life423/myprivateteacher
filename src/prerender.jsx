@@ -8,7 +8,14 @@ import { PUBLIC_PAGES } from '../shared/seo.js';
 // (window, audio) falls back to a plain summary instead of breaking the others.
 const PAGES = {
   '/': () => import('./landing/LandingPage.jsx'),
+  '/tools': () => import('./site/ToolsPage.jsx'),
+  '/sound-boxes': () => import('./site/SoundBoxesPage.jsx'),
+  '/letter-tiles': () => import('./site/LetterTilesPage.jsx'),
+  '/mouth-pictures': () => import('./site/MouthPicturesPage.jsx'),
+  '/phonics-whiteboard': () => import('./site/PhonicsWhiteboardPage.jsx'),
   '/games': () => import('./games/GamesPage.jsx'),
+  '/how-it-works': () => import('./site/HowItWorksPage.jsx'),
+  '/about': () => import('./site/AboutPage.jsx'),
   '/word-ladder': () => import('./ladder/LadderSolo.jsx'),
   '/sound-bingo': () => import('./bingo/BingoSolo.jsx'),
   '/phoneme-pop': () => import('./phoneme-pop/components/PhonemeSeparationGame.jsx'),

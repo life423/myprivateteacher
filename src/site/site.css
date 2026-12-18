@@ -1,0 +1,84 @@
+/* The tool pages and their free demos. The demo boards reuse the home page's board (wb-*). */
+
+.site-card { transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.site-card:hover { border-color: #c4b5fd; box-shadow: 0 20px 40px -28px rgba(30, 18, 64, 0.4); transform: translateY(-2px); }
+.site-card:focus-visible { outline: 3px solid #8b5cf6; outline-offset: 3px; }
+
+.site-faq summary::-webkit-details-marker { display: none; }
+.site-faq summary:focus-visible { outline: 3px solid #8b5cf6; outline-offset: 2px; border-radius: 8px; }
+
+/* Small art on the tool cards. */
+.site-art-box { display: grid; place-items: center; width: 1.9em; height: 2em; border: 2px solid #7c8ba1; border-radius: 0.4em; background: #fff; }
+.site-art-dot { width: 0.6em; height: 0.6em; border-radius: 50%; background: #7c3aed; }
+.site-art-lines {
+  border: 1px solid #e7e2d6;
+  background-image:
+    linear-gradient(transparent 22%, #94a3b8 22%, #94a3b8 calc(22% + 1px), transparent 0),
+    linear-gradient(transparent 50%, #fda4af 50%, #fda4af calc(50% + 1px), transparent 0),
+    linear-gradient(transparent 78%, #475569 78%, #475569 calc(78% + 2px), transparent 0);
+}
+
+/* A choice chip: a word, a sound. */
+.site-chip {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px;
+  border: 1.5px solid #cbd5e1; border-radius: 999px; background: #fff;
+  font-weight: 600; font-size: 16px; color: #0f172a; touch-action: manipulation;
+}
+.site-chip:hover { border-color: #0f172a; }
+.site-chip.is-on { border-color: #6d28d9; background: #f5f3ff; color: #4c1d95; }
+.site-chip-note { font-weight: 400; font-size: 14px; color: #475569; }
+.site-chip.is-on .site-chip-note { color: #5b21b6; }
+.site-chip:focus-visible, .site-push:focus-visible, .site-pen:focus-visible, .wb-icon:focus-visible, .wb-hear:focus-visible, .wb-tile-button:focus-visible {
+  outline: 3px solid #8b5cf6; outline-offset: 2px;
+}
+.wb-icon:disabled { opacity: 0.4; cursor: default; }
+.wb-icon:disabled:hover { background: none; color: #475569; }
+
+/* The main action inside a demo. */
+.site-push {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 20px;
+  border-radius: 14px; background: #1e1240; color: #fff; font-weight: 600; font-size: 16px;
+  touch-action: manipulation;
+}
+.site-push:hover { background: #2e1d5e; }
+
+/* Sound boxes: counters drop into the boxes. */
+.site-sbox { width: clamp(64px, 16vw, 96px); height: clamp(72px, 17vw, 104px); }
+.site-counter { width: 44%; aspect-ratio: 1; border-radius: 50%; background: #7c3aed; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.18); animation: site-drop 0.22s ease-out; }
+.site-counter.is-small { width: 18px; animation: none; background: #c4b5fd; }
+@keyframes site-drop { from { transform: translateY(-14px) scale(0.8); opacity: 0; } }
+
+/* Letter tiles: the word being built, the chain and the tray. */
+.site-step { padding: 4px 10px; border-radius: 999px; border: 1px solid #e2e8f0; color: #475569; }
+.site-step.is-now { border-color: #6d28d9; color: #4c1d95; background: #f5f3ff; }
+.site-step.is-done { border-color: #a7f3d0; background: #ecfdf5; color: #065f46; }
+.site-word {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px;
+  min-height: clamp(80px, 13vw, 100px); width: 100%; max-width: 520px; padding: 8px;
+  border-bottom: 3px solid #475569;
+}
+.site-word-empty { color: #64748b; font-size: 16px; }
+.site-picked .wb-tile { outline: 3px solid #7c3aed; outline-offset: 3px; transform: translateY(-4px); }
+.site-tray { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; max-width: 560px; }
+.site-tray-tile.wb-tile { min-width: 52px; height: 56px; font-size: 28px; border-bottom-width: 4px; }
+.wb-tile-button:disabled { cursor: default; opacity: 0.55; }
+.wb-tile-button:disabled:hover .wb-tile { transform: none; }
+
+/* Mouth pictures. */
+.site-mouth { margin: 0; overflow: hidden; border: 1px solid #e7e2d6; border-radius: 16px; background: #fff; }
+.site-mouth img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; }
+.site-mouth figcaption { padding: 6px 10px; font-size: 14px; font-weight: 600; color: #475569; border-top: 1px solid #f1ece2; }
+
+/* Whiteboard: pens and the writing paper. */
+.site-pen { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; }
+.site-pen span { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3px #cbd5e1; }
+.site-pen.is-on span { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #0f172a; }
+.site-paper { display: block; width: 100%; height: clamp(240px, 42vw, 380px); background: #fff; touch-action: none; cursor: crosshair; }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-card, .site-card:hover { transition: none; transform: none; }
+  .site-counter { animation: none; }
+}
+
+/* The lesson board's 16:10 shape (index.css) is for the live whiteboard; demos grow with their content. */
+.wb-board.site-demo { aspect-ratio: auto; height: auto; }

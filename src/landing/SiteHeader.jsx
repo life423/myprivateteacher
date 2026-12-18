@@ -6,39 +6,23 @@ import { hasAccess, signOut, useAccount } from '../account/account.js';
 import { buttonClass, focusRing, studentButton } from './ui.js';
 import '@fontsource-variable/lexend';
 
-// The public site's top bar, shared by the home page and the games page.
-// Home: the section links scroll in place and "Join a lesson" opens the join dialog (onJoin).
-// Other pages: the section links go to the home page and "Join a lesson" opens the join page.
+// The public site's top bar, shared by every public page. Each link is a page of its own.
+// Home: "I'm a student" opens the join dialog (onJoin). Other pages: it opens the join page.
 const LINKS = [
-  { href: '#features', label: 'Features' },
-  { href: '#how-it-works', label: 'How it works' },
+  { to: '/tools', label: 'Tools', id: 'tools' },
   { to: '/games', label: 'Games', id: 'games' },
+  { to: '/how-it-works', label: 'How it works', id: 'how-it-works' },
+  { to: '/about', label: 'About', id: 'about' },
 ];
 
 const modified = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
 export default function SiteHeader({ current = 'home', onJoin }) {
-  const home = current === 'home';
   const [menu, setMenu] = useState(false); // the phone and tablet menu
   const { tutor } = useAccount();
   const headerRef = useRef(null);
   const menuButtonRef = useRef(null);
-  const anchorTimerRef = useRef(null);
   
-  const showSection = (event, selector) => {
-    if (!home || modified(event)) return;
-    event.preventDefault();
-    setMenu(false);
-    window.clearTimeout(anchorTimerRef.current);
-    // Let the collapsing menu settle before scrolling to the section.
-    const delay = menu && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 220 : 0;
-    anchorTimerRef.current = window.setTimeout(() => {
-      const target = document.querySelector(selector);
-      if (!target) return;
-      if (window.location.hash !== selector) window.history.pushState(null, '', selector);
-      requestAnimationFrame(() => target.scrollIntoView({ block: 'start', behavior: 'instant' }));
-    }, delay);
-  };
   const showJoinLesson = (event) => {
     if (!onJoin || modified(event)) return;
     event.preventDefault();
@@ -46,7 +30,6 @@ export default function SiteHeader({ current = 'home', onJoin }) {
     setMenu(false);
     onJoin(returnTo);
   };
-  useEffect(() => () => window.clearTimeout(anchorTimerRef.current), []);
   // The student button shimmers once, on the first page of a visit, then stays still.
   const [shimmer, setShimmer] = useState(false);
   useEffect(() => {
@@ -80,17 +63,10 @@ export default function SiteHeader({ current = 'home', onJoin }) {
     const look = stacked
       ? `rounded-lg px-2 py-3 hover:bg-slate-50 ${active ? 'font-semibold text-ink' : ''} ${focusRing}`
       : `inline-flex min-h-11 items-center border-b-2 ${active ? 'border-ink font-semibold text-ink' : 'border-transparent hover:text-ink'} ${focusRing}`;
-    if (link.to) {
-      return (
-        <Link key={link.label} to={link.to} aria-current={active ? 'page' : undefined} onClick={() => setMenu(false)} className={look}>
-          {link.label}
-        </Link>
-      );
-    }
     return (
-      <a key={link.label} href={home ? link.href : `/${link.href}`} onClick={(event) => showSection(event, link.href)} className={look}>
+      <Link key={link.label} to={link.to} aria-current={active ? 'page' : undefined} onClick={() => setMenu(false)} className={look}>
         {link.label}
-      </a>
+      </Link>
     );
   };
   const joinHref = onJoin ? '#join-lesson' : '/whiteboard';

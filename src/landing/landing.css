@@ -38,6 +38,8 @@
 
 /* ---------- Hero: build "ship" ---------- */
 .wb-desk { padding-inline: 0; }
+/* index.css gives the live lesson board (.wb-board) a 16:10 shape; this demo board grows with its tiles instead. */
+.wb-desk .wb-board { aspect-ratio: auto; height: auto; }
 .wb-board {
   position: relative;
   overflow: hidden;
