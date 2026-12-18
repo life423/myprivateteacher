@@ -62,6 +62,7 @@ export function useWhiteboard(role, send) {
   const libraryGeneration = useRef(0); // discard late copies after reset/reconnect
   const kept = useRef(new Map()); // the tutor's copies of pictures they added, in case the server restarts
   const offers = useRef(new Map()); // parts the tutor gave the student, each theirs to take once
+  const withheld = useRef(new Set()); // pictures the tutor took back from the student
   const pageSession = useRef(null);
   const [pagePending, setPagePending] = useState(false);
   const [pageError, setPageError] = useState(null);
@@ -286,6 +287,23 @@ export function useWhiteboard(role, send) {
     [actionVersion],
   );
 
+  // Tutor only: take whole pictures back from the student's Pictures and Worksheets, or give
+  // them back. Sent straight away (not page-bound): what the student has is the same on every board.
+  const pictureAccess = useMemo(
+    () => {
+      const change = (ids, on) => {
+        const list = (Array.isArray(ids) ? ids : [ids]).filter(isPictureId);
+        if (role !== 'tutor' || !list.length) return false;
+        return sendRef.current({ t: 'pic:withhold', ids: list, on }) !== false;
+      };
+      return {
+        takeBack: (ids) => change(ids, true),
+        giveBack: (ids) => change(ids, false),
+      };
+    },
+    [actionVersion],
+  );
+
 
   // Concurrent face additions share one source image, while each placement remains
   // a separate board piece. Previewing the catalog never calls this function.
@@ -440,7 +458,7 @@ export function useWhiteboard(role, send) {
       for (const piece of [...pagePieces].sort((a, b) => a.z - b.z)) sendRef.current({ t: 'rs-piece', piece, pageId, restoreId });
     }
     if (!current()) return false;
-    sendRef.current({ t: 'restored', restoreId, activePageId: snapshot.activePageId, tools });
+    sendRef.current({ t: 'restored', restoreId, activePageId: snapshot.activePageId, tools, withheld: [...withheld.current] });
     return true;
   }, [role]);
 
@@ -507,6 +525,7 @@ export function useWhiteboard(role, send) {
           for (const id of kept.current.keys()) if (!pictures.current.has(id)) kept.current.delete(id);
           pieces.current = new Map((Array.isArray(msg.pieces) ? msg.pieces : []).map((p) => [p.id, p]));
           offers.current = new Map((Array.isArray(msg.offers) ? msg.offers : []).map((o) => [o.id, o]));
+          if (Array.isArray(msg.withheld)) withheld.current = new Set(msg.withheld);
           writeSettings({
             strip: msg.strip !== false,
             ...cleanSoundBoxState(msg),
@@ -607,6 +626,10 @@ export function useWhiteboard(role, send) {
           offers.current.delete(msg.id);
           renderTiles();
           return true;
+        case 'withheld':
+          withheld.current = new Set(Array.isArray(msg.ids) ? msg.ids : []);
+          renderTiles();
+          return true;
         case 'piece:delete':
           pendingPieces.current.delete(msg.id);
           pieces.current.delete(msg.id);
@@ -660,6 +683,8 @@ export function useWhiteboard(role, send) {
     pieceActions,
     offers: [...offers.current.values()],
     offerActions,
+    withheld: [...withheld.current],
+    pictureAccess,
     addPicture,
     addPreparedPicture,
     cancelPictureWrites,

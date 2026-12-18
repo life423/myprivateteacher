@@ -8,6 +8,7 @@ import { MAX_PICTURES, cleanCrop } from '../../../shared/pieces.js';
 import { defaultPictureCrop, picturePlacement, worksheetPageWidth } from '../objects/picturePlacement.js';
 import { matchingMaterials } from './materialsView.js';
 import { cleanPictureLibraryView, emptyPictureLibraryView, libraryFaceCrop } from './libraryCatalog.js';
+import { TakeBackButton, TakenBackBadge } from './TakeBack.jsx';
 import './pictureLibrary.css';
 
 // The Pictures tab. The tutor adds pictures (a file, or paste), lifts any part out with Magic
@@ -48,6 +49,9 @@ export default function PicturesPanel({
   onOffer,
   onWithdraw,
   onReset,
+  withheld = [], // pictures the tutor took back: the student no longer sees them
+  onTakeBack, // tutor: take pictures back from the student (ids)
+  onGiveBack, // tutor: give them back (ids)
   canTake = false,
   stageApi,
   onShow,
@@ -99,7 +103,10 @@ export default function PicturesPanel({
 
   const worksheet = material === 'worksheet';
   const panelTitle = worksheet ? 'Worksheets' : 'Pictures';
-  const visiblePictures = student ? pictures.filter(picture => picture.material !== 'lesson-source') : pictures;
+  const withheldIds = useMemo(() => new Set(withheld), [withheld.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  const visiblePictures = student ? pictures.filter(picture => picture.material !== 'lesson-source' && !withheldIds.has(picture.id)) : pictures;
+  const access = (p, name, variant) => <TakeBackButton variant={variant} given={!withheldIds.has(p.id)} name={name}
+    onTakeBack={onTakeBack && (() => onTakeBack([p.id]))} onGiveBack={onGiveBack && (() => onGiveBack([p.id]))} />;
   const scopedPictures = student && layout === 'drawer' && searchQuery === undefined ? visiblePictures : matchingMaterials(visiblePictures, material, recent ? '' : catalogQuery);
   const catalogVisible = canAdd && showLibrary && !worksheet;
   const catalogReady = libraryState.status === 'ready';
@@ -247,7 +254,7 @@ export default function PicturesPanel({
   const activity = { busy, busyRef, working };
   if (pic) return <PictureEditor
     source={{ pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode }}
-    sharing={{ guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw }}
+    sharing={{ guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw, access: !student && sessionPic && !preparedPicture ? access(sessionPic, sessionPic.title || 'this picture', 'button') : null }}
     placement={{ stageApi, onAddPreparedBoxes, onAddPreparedLetter, onCropPiece, onPlace, onPlaced, ensureSessionPicture }}
     activity={activity}
     {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked }}
@@ -328,7 +335,7 @@ export default function PicturesPanel({
       )}
       {catalogVisible && <LibraryCatalog
         {...{ library, libraryState, catalogReady, loadLibraryImage, onRetryLibrary, viewCard,
-          pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll,
+          pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll, withheldIds, onTakeBack, access,
           searchQuery, catalogQuery, setCatalogQuery, view, updateView,
           activity, libraryNote, setLibraryNote }}
       />}
@@ -380,6 +387,7 @@ export default function PicturesPanel({
                 // Only the outline pulses: the picture itself stays solid.
                 <span aria-hidden='true' className='pointer-events-none absolute inset-0 z-10 rounded-[10px] ring-4 ring-inset ring-sky-300 motion-safe:animate-pulse' />
               )}
+              {!student && withheldIds.has(p.id) && <TakenBackBadge />}
               {((student && p.id === guidePic) || (!student && p.id === peerPic)) && (
                 <span
                   className={`pointer-events-none absolute left-2 top-2 z-10 rounded-full px-2 py-0.5 text-xs font-bold text-white shadow ${
@@ -439,6 +447,7 @@ export default function PicturesPanel({
                   {p.id === guidePic ? 'Showing · Stop' : 'Show student'}
                 </button>
               )}
+              {!student && access(p, p.title || `picture ${i + 1}`, 'row')}
             </li>
           ))}
         </ul>

@@ -562,7 +562,20 @@ export default function TutorRoom() {
     onRetryLibrary: retryLibrary,
     loadLibraryImage,
     onAddFromLibrary: (card) => wb.addLibraryCard(card, room),
-    onGiveAll: (cards) => wb.addLibraryCards(cards, room),
+    onGiveAll: async (cards) => {
+      // Giving cards again also gives back any the tutor had taken back.
+      const ids = new Set(cards.map((card) => card.id));
+      const back = wb.pictures.filter((p) => p.library && ids.has(p.library) && wb.withheld.includes(p.id)).map((p) => p.id);
+      if (back.length) wb.pictureAccess.giveBack(back);
+      const result = await wb.addLibraryCards(cards, room);
+      return back.length && !result?.error ? { ...result, added: (result?.added || 0) + back.length } : result;
+    },
+    withheld: wb.withheld,
+    onTakeBack: (ids) => {
+      if (!wb.pictureAccess.takeBack(ids)) return;
+      if (ids.includes(guidePic)) { setGuidePic(null); pageSend({ t: 'guide', pic: null }); }
+    },
+    onGiveBack: wb.pictureAccess.giveBack,
     offers: wb.offers,
     onOffer: wb.offerActions.give,
     onWithdraw: wb.offerActions.withdraw,

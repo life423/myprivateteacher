@@ -19,7 +19,7 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
     const pos = clampPiece(size, p.x, p.y);
     if (!pos) return null;
     room.zTop += 1;
-    return { id: p.id, pic: pic?.id ?? null, crop, ...(content && { content }), ...pos, ...size, z: room.zTop, heldBy: null };
+    return { id: p.id, pic: pic?.id ?? null, crop, ...(content && { content }), ...pos, ...size, z: room.zTop, heldBy: null, ...(p.by === 'student' && { by: 'student' }) };
   };
 
   // A part of a picture the tutor gives the student, checked, or null.
@@ -29,7 +29,14 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
     const crop = cleanCrop(o.crop, pic);
     const content = cleanPieceContent(o.content);
     if (o.content !== undefined && !content) return null;
-    return crop ? { id: o.id, pic: pic.id, crop, ...(content && { content }), taken } : null;
+    const piece = taken && isStrokeId(o.piece) ? o.piece : null;
+    return crop ? { id: o.id, pic: pic.id, crop, ...(content && { content }), taken, ...(piece && { piece }) } : null;
+  };
+
+  // Takes a piece off a board; the screens hear about it when that board is the one showing.
+  const removePiece = (room, page, id) => {
+    if (!page.pieces.delete(id)) return;
+    if (page === room.board) broadcast(room, { t: 'piece:delete', id });
   };
 
   // Moves a piece, and resizes it too when a width comes along and this person may resize.
@@ -55,6 +62,7 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
       // with their tools on. The crop always comes from the card, never from the message.
       const region = role === 'student' && !offer && pagePictureIds(room.board).has(msg.piece?.pic) ? room.pictures.get(msg.piece?.pic)?.regions?.find((r) => r.id === msg.piece?.region) : null;
       if (role === 'student' && !region && (!offer || offer.taken)) return;
+      if (role === 'student' && room.withheld.has(offer ? offer.pic : msg.piece?.pic)) return;
       const given = offer
         ? { ...msg.piece, pic: offer.pic, crop: offer.crop, content: offer.content }
         : region
@@ -65,12 +73,13 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
       const newPiece = role === 'student' && isFacePiece(given, room.pictures.get(given?.pic))
         ? { ...given, w: startingWidth(given.crop) }
         : given;
-      const piece = makePiece(room, newPiece);
+      const piece = makePiece(room, { ...newPiece, by: role === 'student' ? 'student' : undefined });
       if (!piece) return;
       rememberPicture(room, piece.pic);
       room.pieces.set(piece.id, piece);
       if (offer) {
         offer.taken = true;
+        offer.piece = piece.id; // so taking the part back also takes it off the board
         broadcast(room, { t: 'offer', offer });
       }
       broadcast(room, { t: 'piece:add', piece });
@@ -79,21 +88,60 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
     'offer:add'(ws, msg) {
       if (!isTutor(ws)) return;
       const offer = makeOffer(ws.room, msg.offer);
+      if (offer && ws.room.withheld.has(offer.pic)) {
+        // Giving a part of a picture that was taken back gives the picture back too.
+        ws.room.withheld.delete(offer.pic);
+        broadcast(ws.room, { t: 'withheld', ids: [...ws.room.withheld] });
+      }
       if (!offer) return;
       rememberPicture(ws.room, offer.pic);
       ws.room.offers.set(offer.id, offer);
       broadcast(ws.room, { t: 'offer', offer });
     },
+    // Tutor only: take a part back. If the student already put it on the board, it leaves the board too.
     'offer:remove'(ws, msg) {
-      if (!isTutor(ws) || !ws.room.offers.delete(msg.id)) return;
-      broadcast(ws.room, { t: 'offer:remove', id: msg.id });
+      const room = ws.room;
+      const offer = isTutor(ws) ? room.offers.get(msg.id) : null;
+      if (!offer) return;
+      room.offers.delete(msg.id);
+      broadcast(room, { t: 'offer:remove', id: msg.id });
+      const piece = offer.piece && room.pieces.get(offer.piece);
+      if (piece && piece.by === 'student') removePiece(room, room.board, piece.id);
     },
     // Tutor only: let the student take a part again.
     'offer:reset'(ws, msg) {
       const offer = isTutor(ws) ? ws.room.offers.get(msg.id) : null;
       if (!offer) return;
       offer.taken = false;
+      delete offer.piece;
       broadcast(ws.room, { t: 'offer', offer });
+    },
+    // Tutor only: take pictures back from the student, or give them back. A picture that is
+    // taken back leaves the student's Pictures and Worksheets, and every part of it the tutor
+    // offered goes too. Pieces already on the board stay: they are board content, and the
+    // tutor removes those like any other piece, except the ones the student took from it.
+    'pic:withhold'(ws, msg) {
+      const room = ws.room;
+      if (!isTutor(ws) || room.restoring || !Array.isArray(msg.ids) || msg.ids.length > 200 || !allow(ws, 'withhold', 10)) return;
+      const ids = msg.ids.filter(id => room.pictures.has(id));
+      if (!ids.length) return;
+      for (const id of ids) {
+        if (msg.on === false) { room.withheld.delete(id); continue; }
+        room.withheld.add(id);
+        for (const page of room.pages.values()) {
+          for (const [offerId, offer] of page.offers) {
+            if (offer.pic !== id) continue;
+            page.offers.delete(offerId);
+            if (page === room.board) broadcast(room, { t: 'offer:remove', id: offerId });
+          }
+          for (const piece of [...page.pieces.values()]) if (piece.pic === id && piece.by === 'student') removePiece(room, page, piece.id);
+        }
+        if (room.sheet?.pic === id) {
+          room.sheet = null;
+          for (const side of [room.tutor, room.student]) send(side, { t: 'sheet', sheet: null });
+        }
+      }
+      broadcast(room, { t: 'withheld', ids: [...room.withheld] });
     },
     // Tutor only, right after a restart: one of the parts they had given the student.
     'rs-offer'(ws, msg) {
@@ -180,6 +228,7 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
         if (!picture || referenced.has(id)) continue;
         releasePicture(picture);
         room.pictures.delete(id);
+        room.withheld.delete(id);
       }
       const pieces = [...room.pieces.values()];
       send(room.tutor, { t: 'pieces', pieces, pictures: [...room.pictures.values()].map(sharedPicture), pictureIds: [], offers: [] });

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Gift, Plus, X } from 'lucide-react';
+import { ChevronDown, Gift, Plus, Undo2, X } from 'lucide-react';
+import { TakenBackBadge } from './TakeBack.jsx';
 import { catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, libraryFaceCrop } from './libraryCatalog.js';
 
 // Catalog previews remain private and do not consume session-picture slots.
@@ -40,7 +41,7 @@ function LibraryPhoto({ card, loadImage, onOpen, disabled }) {
 
 export function LibraryCatalog({
   library, libraryState, catalogReady, loadLibraryImage, onRetryLibrary, viewCard,
-  pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll,
+  pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll, withheldIds = new Set(), onTakeBack, access,
   searchQuery, catalogQuery, setCatalogQuery, view, updateView,
   activity, libraryNote, setLibraryNote,
 }) {
@@ -69,6 +70,15 @@ export function LibraryCatalog({
   };
 
   const inSession = (card) => pictures.some((p) => p.library === card.id);
+  const sessionCard = (card) => pictures.find((p) => p.library === card.id);
+  // The student has a card once it is in the session, until the tutor takes it back.
+  const studentHas = (card) => { const p = sessionCard(card); return Boolean(p && !withheldIds.has(p.id)); };
+  const givenIds = filteredLibrary.filter(studentHas).map((card) => sessionCard(card).id);
+  const takeBackAll = () => {
+    if (!onTakeBack || !givenIds.length) return;
+    onTakeBack(givenIds);
+    setLibraryNote(`${givenIds.length} card${givenIds.length === 1 ? '' : 's'} taken back. Your student no longer sees ${givenIds.length === 1 ? 'it' : 'them'}.`);
+  };
 
   // Share the catalog selection, so a search or collection filter also limits bulk sharing.
   const giveAll = async () => {
@@ -145,12 +155,22 @@ export function LibraryCatalog({
             {onGiveAll && (
               <button
                 type='button'
-                disabled={busy || !catalogReady || !filteredLibrary.length || filteredLibrary.every(inSession)}
+                disabled={busy || !catalogReady || !filteredLibrary.length || filteredLibrary.every(studentHas)}
                 onClick={giveAll}
                 className='inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'
               >
                 <Gift className='h-3.5 w-3.5' aria-hidden='true' />
                 {busy ? 'Adding…' : `Give all ${filteredLibrary.length} to student`}
+              </button>
+            )}
+            {onTakeBack && givenIds.length > 0 && (
+              <button
+                type='button'
+                onClick={takeBackAll}
+                className='inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'
+              >
+                <Undo2 className='h-3.5 w-3.5' aria-hidden='true' />
+                {`Take back ${givenIds.length === filteredLibrary.length ? 'all ' : ''}${givenIds.length} from student`}
               </button>
             )}
             </div>
@@ -168,6 +188,7 @@ export function LibraryCatalog({
           const showing = existing?.id === guidePic;
           return (
             <li key={item.id} data-library-card={item.id} className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border-2 bg-white ${showing ? 'border-sky-400' : existing?.id === peerPic ? 'border-violet-400 ring-2 ring-violet-200' : 'border-slate-200'}`}>
+              {existing && withheldIds.has(existing.id) && <TakenBackBadge />}
               <LibraryPhoto card={item} loadImage={loadLibraryImage} disabled={!catalogReady} onOpen={() => viewCard(item)} />
               <h3 className='border-t border-slate-100 px-2 py-1 text-[13px] font-bold leading-snug text-slate-800'>{item.title}</h3>
               <div data-card-actions className='mt-auto grid grid-cols-1 border-t border-slate-100 min-[420px]:grid-cols-2'>
@@ -176,6 +197,7 @@ export function LibraryCatalog({
                 </button>
                 <button type='button' disabled={!catalogReady} aria-label={`View ${item.title}`} onClick={() => viewCard(item)} className='hidden min-h-11 min-w-0 items-center justify-center border-l border-slate-200 min-[420px]:flex px-1.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'>View card</button>
               </div>
+              {existing && access?.(existing, item.title, 'row')}
             </li>
           );
         })}
