@@ -34,7 +34,7 @@ export default function BingoSolo() {
 
   return <div className="bingo-solo">
     <header className="bingo-top">
-      <Link to="/activities"><ChevronLeft aria-hidden="true" /> Activities</Link>
+      <Link to="/games"><ChevronLeft aria-hidden="true" /> Games</Link>
       <span><Star aria-hidden="true" /> Sound Bingo</span>
       {!setup ? <button type="button" onClick={() => setSetup(true)}><SlidersHorizontal aria-hidden="true" /> Settings</button> : <i />}
     </header>

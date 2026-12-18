@@ -41,8 +41,8 @@ async function playSolo(page, base, out) {
     const match = req.url().match(/ladder-cues\/([a-f0-9]+)\.flac/);
     if (match) calls.push(match[1]);
   });
-  await page.goto(base+'/activities');
-  await page.getByRole('link',{ name:/Sound Bingo/ }).tap();
+  await page.goto(base+'/games');
+  await page.getByRole('link',{ name:/Play free: Sound Bingo/ }).tap();
   await button(page,'Play Sound Bingo').waitFor();
   await page.screenshot({ path: join(out,'bingo-setup.png') });
   await page.getByLabel('Sound group').selectOption('custom');

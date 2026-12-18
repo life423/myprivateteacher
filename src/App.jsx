@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from 'react';
-import { setPreloader, useRoute } from './router.jsx';
+import { navigate, setPreloader, useRoute } from './router.jsx';
 import LandingPage from './landing/LandingPage.jsx';
 import { PageBoundary, PageLoading, lazyPage } from './lazyPage.jsx';
 import { isRoomCode } from '../shared/whiteboard.js';
@@ -9,7 +9,7 @@ const SITE = 'My Private Teacher';
 
 // Every page but the landing page downloads the first time it is opened, so a first visit
 // only loads what it shows.
-const ActivityChooser = lazyPage(() => import('./landing/ActivityChooser.jsx'));
+const GamesPage = lazyPage(() => import('./games/GamesPage.jsx'));
 const LoginPage = lazyPage(() => import('./account/LoginPage.jsx'));
 const PreparationPage = lazyPage(() => import('./lessons/PreparationPage.jsx'));
 const CalendarPage = lazyPage(() => import('./scheduling/CalendarPage.jsx'));
@@ -37,6 +37,20 @@ const WhiteboardLobby = lazyPage(() => import('./whiteboard/WhiteboardLobby.jsx'
 const TutorRoom = lazyPage(() => import('./whiteboard/TutorRoom.jsx'));
 const StudentRoom = lazyPage(() => import('./whiteboard/StudentRoom.jsx'));
 
+// Old addresses and where they moved. A first visit is pointed there before the app starts;
+// MovedTo covers an old link followed from inside the app.
+const MOVED = { '/activities': '/games' };
+const moved = MOVED[window.location.pathname];
+if (moved) window.history.replaceState(window.history.state, '', `${moved}${window.location.search}${window.location.hash}`);
+
+// Replaces an old address with its new one, without adding a history entry.
+function MovedTo({ to }) {
+  useEffect(() => {
+    navigate(`${to}${window.location.search}${window.location.hash}`, { replace: true });
+  }, [to]);
+  return <PageLoading />;
+}
+
 // The page for a path: its title, what to show, and the code it needs (fetched together, not one after another).
 function page(path) {
   const one = (title, Page, props = {}) => ({ title, needs: [Page], element: <Page {...props} /> });
@@ -56,7 +70,9 @@ function page(path) {
   if (path === '/account') return one('Your account', LoginPage);
   if (path === '/trial') return one('Start your free trial', TrialPage);
   if (path === '/billing/done') return one('Welcome', BillingDonePage);
-  if (path === '/activities') return one('Activities', ActivityChooser);
+  if (path === '/games') return one('Reading games', GamesPage);
+  // The old activities page moved to /games; keep its links and bookmarks working.
+  if (path === '/activities') return { title: 'Reading games', needs: [GamesPage], element: <MovedTo to='/games' /> };
   if (path === '/sound-bingo') return one('Sound Bingo', BingoSolo);
   if (path === '/phoneme-pop') return one('Phoneme Pop', PhonemeSeparationGame);
   // Alphabet Bridge is run from the whiteboard; this is solo practice

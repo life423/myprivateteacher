@@ -114,7 +114,7 @@ export default function GameHeader({ showInstructions, onToggleInstructions, lev
     <header className='bg-white shadow-md px-2 py-2 min-[400px]:px-3 sm:px-4 sm:py-3'>
       <div className='max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3'>
         <div className='flex min-w-0 items-center gap-0.5 sm:gap-3'>
-          <Link to='/' aria-label='All activities' className='shrink-0 rounded-full p-2 text-purple-700 hover:bg-purple-100'>
+          <Link to='/games' aria-label='All games' className='shrink-0 rounded-full p-2 text-purple-700 hover:bg-purple-100'>
             <Home className='w-5 h-5' aria-hidden='true' />
           </Link>
           <h1 className='whitespace-nowrap text-base min-[400px]:text-lg sm:text-xl md:text-2xl font-bold text-purple-700'>Phoneme Pop!</h1>

@@ -1,15 +1,15 @@
-import Photo from './Photo.jsx';
 import LessonJoinForm from './LessonJoinForm.jsx';
 import LessonPreview from './LessonPreview.jsx';
 import LessonDemoDialog from './LessonDemoDialog.jsx';
 import LessonWalkthrough from './LessonWalkthrough.jsx';
 import LandingDialog from './LandingDialog.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Check, Gamepad2, Menu, PlayCircle, Users, Volume2, X } from 'lucide-react';
+import { ArrowRight, Check, PlayCircle, Users } from 'lucide-react';
 import { Link } from '../router.jsx';
-import AccountMenu from '../account/AccountMenu.jsx';
+import SiteHeader from './SiteHeader.jsx';
 import SiteFooter from './SiteFooter.jsx';
-import { hasAccess, signOut, useAccount } from '../account/account.js';
+import GamesSpotlight from './GamesSpotlight.jsx';
+import { useAccount } from '../account/account.js';
 
 // The public home page: what My Private Teacher is, for the tutors who subscribe to it, with a
 // quick way in for students who already have a lesson code.
@@ -47,163 +47,23 @@ function Ticks({ items, className = '' }) {
 
 const Eyebrow = ({ children }) => <p className='text-xs font-bold uppercase tracking-[0.14em] text-violet-700'>{children}</p>;
 
-const SECTIONS = [
-  ['#features', 'Features'],
-  ['#how-it-works', 'How it works'],
-  ['#pricing', 'Pricing'],
-];
-
 export default function LandingPage() {
-  const [menu, setMenu] = useState(false); // the phone menu
   const [demoOpen, setDemoOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const demoTriggerRef = useRef(null);
   const joinReturnRef = useRef(null);
-  const { tutor } = useAccount();
-  const headerRef = useRef(null);
-  const menuButtonRef = useRef(null);
-  const anchorTimerRef = useRef(null);
   const joinFormRef = useRef(null);
-  const accountPath = tutor ? '/account' : '/login';
-  const accountLabel = tutor ? 'My account' : 'Sign in';
-  const showSection = (event, selector, reveal) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    setMenu(false);
-    window.clearTimeout(anchorTimerRef.current);
-    // Let the collapsing header settle before scrolling to the selected section.
-    const delay = menu && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 220 : 0;
-    anchorTimerRef.current = window.setTimeout(() => {
-      const target = document.querySelector(selector);
-      if (!target) return;
-      if (window.location.hash !== selector) window.history.pushState(null, '', selector);
-      reveal?.();
-      requestAnimationFrame(() => target.scrollIntoView({ block: 'start', behavior: 'instant' }));
-    }, delay);
-  };
-  const showJoinLesson = (event) => {
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    joinReturnRef.current = menu ? menuButtonRef.current : event.currentTarget;
-    setMenu(false);
+  const { tutor } = useAccount();
+  const openJoin = (returnTo) => {
+    joinReturnRef.current = returnTo;
     setJoinOpen(true);
   };
   useEffect(() => {
     if (window.location.hash === '#join-lesson') setJoinOpen(true);
   }, []);
-  useEffect(() => () => window.clearTimeout(anchorTimerRef.current), []);
-  useEffect(() => {
-    if (!menu) return undefined;
-    const closeOutside = (event) => {
-      if (!headerRef.current?.contains(event.target)) setMenu(false);
-    };
-    const closeWithEscape = (event) => {
-      if (event.key !== 'Escape') return;
-      setMenu(false);
-      menuButtonRef.current?.focus();
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('keydown', closeWithEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('keydown', closeWithEscape);
-    };
-  }, [menu]);
   return (
     <div className='min-h-dvh bg-white text-slate-900'>
-      <header ref={headerRef} className='sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur'>
-        <nav aria-label='Main navigation' className='mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6 lg:gap-6'>
-          <Link to='/' className='flex min-h-11 min-w-0 items-center gap-2 font-bold text-slate-900 lg:gap-2.5'>
-            <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white sm:h-9 sm:w-9'>
-              <BookOpen className='h-5 w-5' aria-hidden='true' />
-            </span>
-            <span className='min-w-0 text-sm leading-tight sm:text-lg'>My Private Teacher</span>
-          </Link>
-          <div className='hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex'>
-            <a href='#features' className='hover:text-violet-700'>Features</a>
-            <a href='#how-it-works' className='hover:text-violet-700'>How it works</a>
-            <a href='#pricing' className='hover:text-violet-700'>Pricing</a>
-          </div>
-          <div className='ml-auto hidden items-center gap-3 lg:flex'>
-            {tutor ? (
-              <AccountMenu tutor={tutor} />
-            ) : (
-              <Link to='/login' className='rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100'>
-                Sign in
-              </Link>
-            )}
-            <a href='#join-lesson' onClick={showJoinLesson} className='inline-flex min-h-11 items-center rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100'>
-              Join a lesson
-            </a>
-            {hasAccess(tutor) && (
-              <Link to='/whiteboard/teach' className='inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-700'>
-                Start teaching <ArrowRight className='h-4 w-4' aria-hidden='true' />
-              </Link>
-            )}
-          </div>
-          <Link
-            to={accountPath}
-            className='ml-auto inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 lg:hidden'
-          >
-            {accountLabel}
-          </Link>
-          <button
-            ref={menuButtonRef}
-            type='button'
-            onClick={() => setMenu((was) => !was)}
-            aria-expanded={menu}
-            aria-controls='mobile-navigation'
-            aria-label={menu ? 'Close menu' : 'Open menu'}
-            className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 lg:hidden'
-          >
-            {menu ? <X className='h-6 w-6' aria-hidden='true' /> : <Menu className='h-6 w-6' aria-hidden='true' />}
-          </button>
-        </nav>
-        <div
-          id='mobile-navigation'
-          aria-hidden={!menu}
-          inert={!menu ? '' : undefined}
-          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none lg:hidden ${menu ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
-        >
-          <div className='min-h-0 overflow-hidden'>
-            <div className='max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-t border-slate-200 bg-white px-4 pb-5 pt-2'>
-              <div className='flex flex-col text-base font-medium text-slate-700'>
-                {SECTIONS.map(([href, label]) => (
-                  <a key={href} href={href} onClick={(event) => showSection(event, href)} className='rounded-lg px-2 py-3 hover:bg-slate-50'>
-                    {label}
-                  </a>
-                ))}
-              </div>
-              <div className='mt-3 grid gap-2'>
-                {tutor ? (
-                  <button
-                    type='button'
-                    onClick={() => {
-                      setMenu(false);
-                      signOut();
-                    }}
-                    className='rounded-xl px-4 py-3 text-center font-semibold text-slate-700 hover:bg-slate-50'
-                  >
-                    Log out ({tutor.name || tutor.email})
-                  </button>
-                ) : (
-                  <Link to='/login' className='rounded-xl px-4 py-3 text-center font-semibold text-slate-700 hover:bg-slate-50'>
-                    Sign in
-                  </Link>
-                )}
-                <a href='#join-lesson' onClick={showJoinLesson} className='rounded-xl border border-slate-300 px-4 py-3 text-center font-semibold text-slate-700'>
-                  Join a lesson
-                </a>
-                {hasAccess(tutor) && (
-                  <Link to='/whiteboard/teach' className='flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 font-semibold text-white'>
-                    Start teaching <ArrowRight className='h-4 w-4' aria-hidden='true' />
-                  </Link>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      </header>
+      <SiteHeader current='home' onJoin={openJoin} />
 
       <main className='bg-[#fcfbfe]'>
         <section className='relative overflow-hidden bg-gradient-to-b from-violet-50 via-[#fcfbfe] to-[#f8f6fc]'>
@@ -219,7 +79,7 @@ export default function LandingPage() {
               </p>
               <Ticks
                 className='mt-6 hidden sm:flex'
-                items={['Live whiteboard with video', 'Letter tiles, sound boxes, and manipulatives', 'Use your own worksheets and pictures', 'Engaging activities like Phoneme Pop']}
+                items={['Live whiteboard with video', 'Letter tiles, sound boxes, and manipulatives', 'Use your own worksheets and pictures', 'Reading games you play together live']}
               />
               <div className='mt-6 flex flex-wrap items-center gap-x-3 gap-y-2'>
                 <Button to={START} compact className='w-full min-w-0 sm:w-auto'>
@@ -246,49 +106,7 @@ export default function LandingPage() {
         <div data-landing-chapters>
           <LessonWalkthrough />
 
-          <section aria-labelledby='activity-title' data-landing-chapter className='bg-gradient-to-b from-[#f2eff9] via-[#faf9fd] to-[#fcfbfe]'>
-            <div className='mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:py-24'>
-              <div className='grid items-center gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14'>
-                <div className='order-2 min-w-0 rounded-[1.75rem] border border-violet-200 bg-white p-3 shadow-lg shadow-violet-950/5 sm:p-5 lg:order-1'>
-                  <div className='mb-3 flex items-center gap-2 px-1 text-xs font-semibold text-slate-600 sm:mb-4'>
-                    <Gamepad2 className='h-4 w-4 text-violet-700' aria-hidden='true' />
-                    Inside the activity
-                  </div>
-                  <div className='overflow-hidden rounded-2xl border border-violet-100 bg-violet-50'>
-                    <Photo
-                      name='phoneme-pop'
-                      width={1200}
-                      height={780}
-                      alt='Phoneme Pop with sound bubbles and c, short a, and t arranged to spell cat'
-                      className='block h-auto w-full'
-                    />
-                  </div>
-                </div>
-                <div className='order-1 min-w-0 lg:order-2'>
-                  <Eyebrow>Practice through play</Eyebrow>
-                  <h2 id='activity-title' className='mt-3 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl'>Phoneme Pop</h2>
-                  <p className='mt-3 text-xl font-semibold leading-snug text-slate-800'>Hear it. Break it apart. Build it again.</p>
-                  <p className='mt-4 max-w-lg text-base leading-relaxed text-slate-600 sm:text-lg'>Help students hear the sounds in a word and put them back in order. Play together in a lesson, or try the activity yourself.</p>
-                  <p className='mt-5 flex items-center gap-2 text-sm text-slate-600'>
-                    <Volume2 className='h-4 w-4 shrink-0 text-violet-700' aria-hidden='true' />
-                    Words read aloud · Choose your practice level
-                  </p>
-                  <div className='mt-7'>
-                    <Button
-                      to='/phoneme-pop'
-                      kind='demo'
-                      className='group min-h-14 w-full sm:w-auto'
-                    >
-                      <PlayCircle className='h-6 w-6 shrink-0' aria-hidden='true' />
-                      Play Phoneme Pop
-                      <ArrowRight className='h-5 w-5 shrink-0 transition-transform motion-safe:group-hover:translate-x-1 motion-reduce:transition-none' aria-hidden='true' />
-                    </Button>
-                    <p className='mt-3 text-center text-xs text-slate-600 sm:text-left'>Free to play. No sign-up needed.</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
+          <GamesSpotlight />
 
           <section id='pricing' aria-labelledby='pricing-title' data-landing-chapter className='scroll-mt-20 bg-gradient-to-b from-[#fcfbfe] to-[#f2eefb]'>
             <div className='mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:py-24'>
@@ -318,7 +136,7 @@ export default function LandingPage() {
                     <p className='text-xs font-bold uppercase tracking-wider text-slate-600'>Included in your plan</p>
                     <Ticks
                       className='mt-4 text-sm'
-                      items={['Unlimited lessons', 'All whiteboard tools', 'Phoneme Pop and Alphabet Bridge', 'Use your own materials', 'Students join with a code, no accounts']}
+                      items={['Unlimited lessons', 'All whiteboard tools', 'Every reading game, including Word Ladder', 'Use your own materials', 'Students join with a code, no accounts']}
                     />
                   </div>
                 </div>

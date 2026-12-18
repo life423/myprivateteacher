@@ -12,9 +12,8 @@ const GROUPS = [
     links: [
       ['Features', '/#features'],
       ['How it works', '/#how-it-works'],
+      ['Games', '/games'],
       ['Pricing', '/#pricing'],
-      ['Phoneme Pop', '/phoneme-pop'],
-      ['Sound Bingo', '/sound-bingo'],
     ],
   },
   {
@@ -23,7 +22,6 @@ const GROUPS = [
       ['Join a lesson', '/whiteboard'],
       ['Start free trial', '/trial'],
       ['Sign in', '/login'],
-      ['All activities', '/activities'],
     ],
   },
   {
