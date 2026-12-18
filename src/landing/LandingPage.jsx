@@ -6,7 +6,7 @@ import StickyStart from './StickyStart.jsx';
 import WordBuild from './WordBuild.jsx';
 import LandingDialog from './LandingDialog.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Laptop, PlayCircle, Smartphone, Tablet } from 'lucide-react';
+import { ArrowRight, Check, KeyRound, Laptop, PlayCircle, Smartphone, Tablet } from 'lucide-react';
 import { Link } from '../router.jsx';
 import SiteHeader from './SiteHeader.jsx';
 import SiteFooter from './SiteFooter.jsx';
@@ -55,8 +55,6 @@ export default function LandingPage() {
         {/* Hero: the promise, one main action, then the visitor builds a word the way a student does. */}
         <section className='desk-dots bg-paper pb-section pt-10 sm:pt-14 lg:pt-16'>
           <div className='mx-auto max-w-6xl px-4 text-center sm:px-6'>
-            {/* Students first: a tutor's code goes straight in, without hunting for a button. */}
-            <div className='mb-8 flex justify-center sm:mb-10'><LessonJoinForm variant='strip' /></div>
             <p className={sectionLabel}>Built for dyslexia tutors</p>
             <h1 className='writing-lines mx-auto mt-3 font-head text-display font-bold'>
               Teach the sounds.{' '}
@@ -74,6 +72,14 @@ export default function LandingPage() {
               </button>
             </div>
             <p className='mt-3 text-[13px] leading-5 text-slate-600'>Free for tutors and students during early access · Sign in with Google</p>
+            {/* Students: one quiet line under the tutor's actions, next to the header's amber button. */}
+            <p className='mt-4 flex flex-wrap items-center justify-center gap-x-2 text-[15px] text-slate-700'>
+              <span>Joining as a student?</span>
+              <button type='button' onClick={(event) => openJoin(event.currentTarget)}
+                className='inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 font-semibold text-ink underline decoration-tile-vowel-edge decoration-2 underline-offset-[5px] hover:decoration-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600'>
+                <KeyRound className='h-4 w-4 text-tile-vowel-edge' aria-hidden='true' /> Enter your lesson code
+              </button>
+            </p>
             <div className='mx-auto mt-10 max-w-3xl text-left sm:mt-12'>
               <WordBuild />
             </div>
