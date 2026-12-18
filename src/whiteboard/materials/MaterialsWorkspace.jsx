@@ -2,10 +2,11 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, BookOpen, Gamepad2, Search, X } from 'lucide-react';
 import { cleanMaterialsView, loadMaterialsView, saveMaterialsView } from './materialsView.js';
+import { useTeachingDock } from '../layout/dock.js';
 
 const destination = 'flex min-h-11 w-full min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-2 text-sm font-bold leading-5 text-violet-900 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-600';
 
-function TeachingNavigation({ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid, slot }) {
+function TeachingNavigation({ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid, slot, compact = false }) {
   const row = useRef(null);
   const [fits, setFits] = useState(false);
   // Measure only the space left by pages, Layers and zoom. Keep the original
@@ -30,11 +31,15 @@ function TeachingNavigation({ lesson, activity, lessonTrigger, activityTrigger, 
             <BookOpen className="h-4 w-4" aria-hidden="true" />{lesson.title}
           </button>
         </section>
-        <button type="button" ref={fits ? activityTrigger : null} aria-controls={uid + '-games'} aria-expanded={false} onClick={onOpenGames} className={shortcut}>
+        {activity && <button type="button" ref={fits ? activityTrigger : null} aria-controls={uid + '-games'} aria-expanded={false} onClick={onOpenGames} className={shortcut}>
           <Gamepad2 className="h-4 w-4" aria-hidden="true" />Games
-        </button>
+        </button>}
       </nav>, slot)}
-    {!inFooter && !activity?.open && <PanelShortcuts {...{ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid }} />}
+    {!inFooter && !activity?.open && (compact
+      ? <button type="button" ref={lessonTrigger} data-dock-lesson aria-label={lesson.title} title={lesson.detail || lesson.title} onClick={lesson.onOpen} className={destination + ' !flex-none !flex-nowrap !justify-start !py-1 text-xs'}>
+        <BookOpen className="h-4 w-4 shrink-0 text-violet-700" aria-hidden="true" /><span className="truncate">{lesson.title}</span>
+      </button>
+      : <PanelShortcuts {...{ lesson, activity, lessonTrigger, activityTrigger, onOpenGames, uid }} />)}
   </>;
 }
 
@@ -76,15 +81,24 @@ function PanelShortcuts({ lesson, activity, lessonTrigger, activityTrigger, onOp
 
 // Search and scroll belong to each materials tab. The content can unmount safely;
 // changing a tab never overwrites another tab's saved browsing position.
-export default function MaterialsWorkspace({ scope, tabs, activity, lesson, shortcutSlot }) {
+// In the tutor's teaching dock (see layout/dock.js) the categories become Letters, Sounds,
+// Pictures, Marks, Sheets and Games, always in view: beside the content when the dock is under
+// the board, above it when the dock is under the video. Games is a category there too.
+export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, lesson, shortcutSlot }) {
+  const dock = useTeachingDock();
+  const tabs = dock ? allTabs : allTabs.filter((tab) => !tab.dockOnly);
   const [view, setView] = useState(() => loadMaterialsView(scope));
   const area = useRef(null), buttons = useRef({}), restoring = useRef(false);
   const frame = useRef(null);
-  const [constrained, setConstrained] = useState(false);
+  const [measuredConstrained, setConstrained] = useState(false);
+  // The dock under the board is short by design: its header stays put and only the results scroll.
+  const constrained = measuredConstrained && dock !== 'bottom';
   const scrollArea = constrained ? frame : area;
   const uid = useId();
   const current = tabs.some((tab) => tab.id === view.active) ? view.active : tabs[0]?.id;
   const selected = tabs.find((tab) => tab.id === current);
+  const gamesTab = dock && activity ? [{ id: 'games', label: 'Games' }] : [];
+  const tabList = [...tabs, ...gamesTab];
   const search = useRef(null);
   const activityTrigger = useRef(null), activityHeading = useRef(null);
   const lessonTrigger = useRef(null), lessonFrame = useRef(null), wasLessonOpen = useRef(false);
@@ -94,6 +108,8 @@ export default function MaterialsWorkspace({ scope, tabs, activity, lesson, shor
   useEffect(() => { saveMaterialsView(scope, view); }, [scope, view]);
   const update = (patch) => setView((old) => cleanMaterialsView({ ...old, ...patch }));
   const choose = (id, focus = false) => {
+    if (id === 'games') { if (!activityOpen) openActivity(); if (focus) buttons.current[id]?.focus({ preventScroll: true }); return; }
+    if (dock && activityOpen) activity.onClose();
     const scrollTop = scrollArea.current?.scrollTop || 0;
     setView((old) => cleanMaterialsView({ ...old, [current]: { ...old[current], scrollTop }, active: id }));
     if (focus) buttons.current[id]?.focus({ preventScroll: true });
@@ -130,7 +146,8 @@ export default function MaterialsWorkspace({ scope, tabs, activity, lesson, shor
   }, [activityOpen]);
   useLayoutEffect(() => {
     if (activityOpen !== wasActivityOpen.current) {
-      (activityOpen ? activityHeading.current : activityTrigger.current)?.focus({ preventScroll: true });
+      // In the dock the Games category keeps focus, like any other category.
+      if (!dock) (activityOpen ? activityHeading.current : activityTrigger.current)?.focus({ preventScroll: true });
       wasActivityOpen.current = activityOpen;
     }
   }, [activityOpen]);
@@ -152,39 +169,54 @@ export default function MaterialsWorkspace({ scope, tabs, activity, lesson, shor
     const scrollTop = scrollArea.current.scrollTop;
     setView((old) => ({ ...old, [current]: { ...old[current], scrollTop } }));
   };
+  const shownTab = dock && activityOpen ? 'games' : current;
+  const tabStrip = (
+    <div role='tablist' aria-label='Materials' aria-orientation={dock === 'bottom' ? 'vertical' : undefined} data-dock-tabs={dock || undefined}
+      className={dock === 'bottom' ? 'grid grid-cols-2 gap-1' : dock ? 'grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1' : 'grid grid-cols-3 gap-1 border-b border-slate-200'}>
+      {tabList.map((tab, index) => <button key={tab.id} ref={(node) => { buttons.current[tab.id] = node; }} id={`${uid}-${tab.id}-tab`} role='tab' type='button' aria-selected={shownTab === tab.id} aria-controls={tab.id === 'games' ? `${uid}-games` : `${uid}-${tab.id}-panel`} tabIndex={shownTab === tab.id ? 0 : -1} aria-haspopup={tab.browse ? 'dialog' : undefined} onClick={() => { choose(tab.id); tab.browse?.(); }} onKeyDown={(event) => {
+        const forward = ['ArrowRight', ...(dock === 'bottom' ? ['ArrowDown'] : [])], back = ['ArrowLeft', ...(dock === 'bottom' ? ['ArrowUp'] : [])];
+        const next = forward.includes(event.key) ? (index + 1) % tabList.length : back.includes(event.key) ? (index + tabList.length - 1) % tabList.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabList.length - 1 : null;
+        if (next === null) return;
+        event.preventDefault(); choose(tabList[next].id, true);
+      }} className={dock
+        ? `min-h-11 min-w-0 rounded-xl px-1 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${shownTab === tab.id ? 'bg-violet-600 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-violet-50'}`
+        : `min-h-11 min-w-0 rounded-t-lg border-b-2 px-1 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${current === tab.id ? 'border-violet-600 bg-violet-50 text-violet-800' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>{dock ? tab.dockLabel || tab.label : tab.label}</button>)}
+    </div>
+  );
+  const navigation = !lessonOpen && (lesson || activity) && (
+    <TeachingNavigation
+      slot={activityOpen && !dock ? null : shortcutSlot}
+      lesson={lesson}
+      activity={dock ? null : activity}
+      lessonTrigger={lesson?.trigger || lessonTrigger}
+      activityTrigger={activityTrigger}
+      onOpenGames={openActivity}
+      uid={uid}
+      compact={Boolean(dock)}
+    />
+  );
   return (
-    <div data-materials-workspace data-workspace-view={activityOpen ? 'games' : 'materials'} className='flex h-full min-h-0 flex-1 flex-col gap-2'>
-      {!lessonOpen && (lesson || activity) && (
-        <TeachingNavigation
-          slot={activityOpen ? null : shortcutSlot}
-          lesson={lesson}
-          activity={activity}
-          lessonTrigger={lesson?.trigger || lessonTrigger}
-          activityTrigger={activityTrigger}
-          onOpenGames={openActivity}
-          uid={uid}
-        />
-      )}
+    <div data-materials-workspace data-workspace-view={activityOpen ? 'games' : 'materials'} className={`flex h-full min-h-0 flex-1 gap-2 ${dock === 'bottom' ? 'flex-row' : 'flex-col'}`}>
+      {dock === 'bottom'
+        ? <div data-dock-rail className='flex w-48 shrink-0 flex-col gap-2 overflow-y-auto'>{tabStrip}{navigation}</div>
+        : <>{dock && tabStrip}{navigation}</>}
       {/* Keep materials mounted while game controls are open, including unsent tile text. */}
-      <section ref={frame} aria-label='Materials' hidden={activityOpen || lessonOpen} data-materials-scroll={constrained || undefined} onWheel={stopRestoring} onPointerDown={stopRestoring} onKeyDownCapture={stopRestoring} onScroll={rememberScroll} className={`${activityOpen || lessonOpen ? 'hidden' : 'flex'} ${constrained ? 'overflow-y-auto' : 'overflow-hidden'} min-h-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white`}>
-        <header className={`shrink-0 border-b border-slate-200 px-3 ${selected?.browse ? 'pt-2' : constrained ? 'py-2' : 'pb-3 pt-2'}`}>
+      <section ref={frame} aria-label='Materials' hidden={activityOpen || lessonOpen} data-materials-scroll={constrained || undefined} onWheel={stopRestoring} onPointerDown={stopRestoring} onKeyDownCapture={stopRestoring} onScroll={rememberScroll} className={`${activityOpen || lessonOpen ? 'hidden' : 'flex'} ${constrained ? 'overflow-y-auto' : 'overflow-hidden'} min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white`}>
+        <header className={`shrink-0 border-b border-slate-200 px-3 ${dock ? 'py-1' : selected?.browse ? 'pt-2' : constrained ? 'py-2' : 'pb-3 pt-2'}`}>
           <h2 data-workspace-heading className={constrained || tabs.some(tab => tab.browse) ? 'sr-only' : 'mb-2 text-sm font-bold text-slate-800'}>Materials</h2>
-          <div role='tablist' aria-label='Materials' className='grid grid-cols-3 gap-1 border-b border-slate-200'>
-            {tabs.map((tab, index) => <button key={tab.id} ref={(node) => { buttons.current[tab.id] = node; }} id={`${uid}-${tab.id}-tab`} role='tab' type='button' aria-selected={current === tab.id} aria-controls={`${uid}-${tab.id}-panel`} tabIndex={current === tab.id ? 0 : -1} aria-haspopup={tab.browse ? 'dialog' : undefined} onClick={() => { choose(tab.id); tab.browse?.(); }} onKeyDown={(event) => {
-              const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : null;
-              if (next === null) return;
-              event.preventDefault(); choose(tabs[next].id, true);
-            }} className={`min-h-11 min-w-0 rounded-t-lg border-b-2 px-1 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${current === tab.id ? 'border-violet-600 bg-violet-50 text-violet-800' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>{tab.label}</button>)}
-          </div>
-          {selected?.browse ? <div className="flex items-center justify-between gap-1 pt-1">
+          {!dock && tabStrip}
+          {selected?.search === false ? <div className={`flex items-center gap-1 ${dock ? 'py-1' : 'mt-3'}`}>
+            <h3 className="text-sm font-semibold text-slate-800">{selected.heading || selected.label}</h3>
+            {selected.actions && <div key={current} data-materials-actions className='ml-auto flex shrink-0 items-center'>{selected.actions}</div>}
+          </div> : selected?.browse ? <div className="flex items-center justify-between gap-1 pt-1">
             <h3 className="text-sm font-semibold text-slate-800">Recent</h3>
             <button type="button" data-browse-all aria-haspopup="dialog" aria-label={`Browse all ${selected.label.toLowerCase()}`} onClick={selected.browse}
               className="ml-auto min-h-11 rounded-lg px-2 text-sm font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline-violet-600">Browse all</button>
             {selected.actions}
-          </div> : <div className={`flex items-center gap-1 ${constrained ? 'mt-2' : 'mt-3'}`}>
+          </div> : <div className={`flex items-center gap-1 ${dock ? 'py-1' : constrained ? 'mt-2' : 'mt-3'}`}>
             <div className='relative min-w-0 flex-1'>
             <Search className='pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-500' aria-hidden='true' />
-            <input ref={search} type='search' aria-label={`Search ${selected?.label.toLowerCase()}`} placeholder={`Search ${selected?.label.toLowerCase()}`} value={view[current]?.query || ''} onChange={(event) => changeQuery(event.target.value)} autoComplete='off' spellCheck={false} className='min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-10 text-sm text-slate-800 placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500' />
+            <input ref={search} type='search' aria-label={`Search ${selected?.label.toLowerCase()}`} placeholder={selected?.placeholder || `Search ${selected?.label.toLowerCase()}`} value={view[current]?.query || ''} onChange={(event) => changeQuery(event.target.value)} autoComplete='off' spellCheck={false} className='min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white py-2 pl-9 pr-10 text-sm text-slate-800 placeholder:text-slate-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500' />
             {view[current]?.query && <button type='button' aria-label={`Clear ${selected?.label.toLowerCase()} search`} onClick={() => { changeQuery(''); search.current?.focus(); }} className='absolute right-0 top-0 inline-flex h-11 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100'><X className='h-4 w-4' aria-hidden='true' /></button>}
             </div>
             {selected?.actions && <div key={current} data-materials-actions className='flex shrink-0 items-center'>{selected.actions}</div>}
@@ -194,14 +226,14 @@ export default function MaterialsWorkspace({ scope, tabs, activity, lesson, shor
           <div key={current} id={`${uid}-${current}-panel`} role='tabpanel' aria-labelledby={`${uid}-${current}-tab`} className='min-w-0'>{selected?.content(view[current]?.query || '')}</div>
         </div>
       </section>
-      {lesson && <div ref={lessonFrame} hidden={!lessonOpen} className={`${lessonOpen ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white`}>{lesson.content}</div>}
+      {lesson && <div ref={lessonFrame} hidden={!lessonOpen} className={`${lessonOpen ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white`}>{lesson.content}</div>}
 
       {activity && <>
-        <section id={`${uid}-games`} aria-label='Games' hidden={!activityOpen || lessonOpen} className={`${activityOpen && !lessonOpen ? 'flex' : 'hidden'} min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white`}>
-          <header className='shrink-0 border-b border-slate-200 px-3 pb-3 pt-2'>
-            <button type='button' onClick={activity.onClose} className='-ml-2 mb-1 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-violet-800 transition-colors duration-150 motion-reduce:transition-none hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>
+        <section id={`${uid}-games`} aria-label='Games' hidden={!activityOpen || lessonOpen} className={`${activityOpen && !lessonOpen ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white`}>
+          <header className={dock ? 'sr-only' : 'shrink-0 border-b border-slate-200 px-3 pb-3 pt-2'}>
+            {!dock && <button type='button' onClick={activity.onClose} className='-ml-2 mb-1 inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-violet-800 transition-colors duration-150 motion-reduce:transition-none hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>
               <ArrowLeft className='h-4 w-4' aria-hidden='true' />Return to materials
-            </button>
+            </button>}
             <h2 ref={activityHeading} tabIndex={-1} data-workspace-heading className='rounded text-base font-bold text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>Games</h2>
             <p className='mt-1 text-xs leading-relaxed text-slate-500'>Choose an activity for your board.</p>
           </header>
