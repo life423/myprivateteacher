@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crosshair, Hand, Maximize2, Minimize2, Wand2, X } from 'lucide-react';
+import WorksheetInk from './WorksheetInk.jsx';
+import { ChevronLeft, ChevronRight, Crosshair, Eraser, Hand, Maximize2, Minimize2, Wand2, X } from 'lucide-react';
 
 // The worksheet page both people read together. The tutor leads: where the page is scrolled to
 // travels as a fraction of the page (screens differ in size, pixels would not line up), and the
@@ -15,7 +16,7 @@ const fraction = (element) => {
   return room > 0 ? element.scrollTop / room : 0;
 };
 
-export default function WorksheetView({ tutor = false, sheet, src, title, pages = [], onChange, onMagicSelect, onClose }) {
+export default function WorksheetView({ tutor = false, sheet, src, title, pages = [], onChange, onMagicSelect, onClose, ink = null }) {
   const scroller = useRef(null);
   const programmatic = useRef(false);
   const timer = useRef(null);
@@ -82,6 +83,9 @@ export default function WorksheetView({ tutor = false, sheet, src, title, pages 
         {onMagicSelect && <button type='button' title='Pull parts of this page onto the board' className={plain} onClick={onMagicSelect}>
           <Wand2 className='h-4 w-4' aria-hidden='true' /><span className='hidden lg:inline'>Magic select</span>
         </button>}
+        {ink?.strokes?.length > 0 && <button type='button' data-clear-ink title='Rub out all the writing on this page, yours and your student’s' className={plain} onClick={ink.onClear}>
+          <Eraser className='h-4 w-4' aria-hidden='true' /><span className='hidden xl:inline'>Clear writing</span>
+        </button>}
         <span className='mx-0.5 h-6 w-px shrink-0 bg-slate-200' aria-hidden='true' />
         {/* One toggle, always labelled: Full view takes the board away on both screens, and
             the same button, in the same place, brings it back. */}
@@ -98,7 +102,9 @@ export default function WorksheetView({ tutor = false, sheet, src, title, pages 
     </div>
     <div ref={scroller} onScroll={scrolled} data-worksheet-scroll
       className={`min-h-0 flex-1 bg-slate-100 p-2 sm:p-3 ${locked ? 'overflow-hidden touch-none' : 'overflow-y-auto overscroll-contain'}`}>
-      {src ? <img src={src} alt={title || 'Worksheet page'} draggable={false} className='mx-auto block w-full max-w-[60rem] select-none bg-white shadow' />
+      {src ? <WorksheetInk {...(ink || {})} me={tutor ? 'tutor' : 'student'} canWrite={Boolean(ink?.canWrite)}>
+        <img src={src} alt={title || 'Worksheet page'} draggable={false} className='block w-full select-none bg-white shadow' />
+      </WorksheetInk>
         : <p role='status' className='p-6 text-center text-sm text-slate-600'>Loading the worksheet…</p>}
     </div>
   </section>;

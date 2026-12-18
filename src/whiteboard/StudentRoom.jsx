@@ -1,5 +1,5 @@
 import { settleReadingFrame } from './stage/readingFocus.js';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Eraser, LayoutGrid, MousePointer2, Pencil, Undo2 } from 'lucide-react';
 import { navigate } from '../router.jsx';
 import { useRealtime } from './useRealtime.js';
@@ -19,6 +19,7 @@ import PicturesPanel from './materials/PicturesPanel.jsx';
 import { MaterialDialog } from './materials/MaterialDialog.jsx';
 import { pictureUrl } from './materials/pictures.js';
 import WorksheetView from './materials/WorksheetView.jsx';
+import { useSheetInk } from './materials/useSheetInk.js';
 import { useVideoCall } from './video/useVideoCall.js';
 import { PopupVideo } from './video/VideoPanel.jsx';
 import { MessageScreen, StageNotice, StatusPill, TopBar } from './ui.jsx';
@@ -89,6 +90,7 @@ export default function StudentRoom({ code }) {
   const [viewingPic, setViewingPic] = useState(null); // the picture open in the slide-out
   const [guidePic, setGuidePic] = useState(null); // the picture the tutor is pointing at
   const [sheet, setSheet] = useState(null); // a worksheet page the tutor shares (WorksheetView)
+  const sheetInk = useSheetInk(useCallback(msg => sendRef.current(msg), []));
   const layout = useRef(null); // the shared layout: open a panel, focus mode
   // Zoom and pan are this screen's own. The tutor sees which part of the board it shows, and
   // can bring it to the part they're teaching (follow tutor).
@@ -164,6 +166,7 @@ export default function StudentRoom({ code }) {
         if (!msg.game || gameKind(msg.game) !== 'bridge' || !msg.game.tray?.includes(selected)) setSelected(null);
         setGame(msg.game || null);
       }
+      if (sheetInk.handle(msg)) return;
       if (hands.handle(msg)) return;
       if (wb.handle(msg)) return;
       if (msg.t === 'sheet') { setSheet(msg.sheet || null); return; }
@@ -349,7 +352,9 @@ export default function StudentRoom({ code }) {
   const sharedWorksheet = sheet && !game ? {
     mode: sheet.mode,
     share: sheet.share,
-    node: <WorksheetView sheet={sheet} src={pictureUrl(code, sheet.pic)} title={sheetPicture?.title} />,
+    node: <WorksheetView sheet={sheet} src={pictureUrl(code, sheet.pic)} title={sheetPicture?.title}
+      ink={{ strokes: [...(sheetInk.ink.get(sheet.pic)?.values() || [])], canWrite: toolsOn, tool, aspect: sheetPicture ? sheetPicture.h / sheetPicture.w : 11 / 8.5,
+        onDraw: (stroke, done) => sheetInk.draw(sheet.pic, stroke, done), onErase: id => sheetInk.erase(sheet.pic, id) }} />,
   } : null;
   return (
     <>

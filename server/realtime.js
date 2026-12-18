@@ -2,6 +2,7 @@ import { clamp, isRoomCode, STAGE } from '../shared/whiteboard.js';
 import { DRAW_PER_SECOND } from './realtime/limits.js';
 import { createPageHandlers, initializePages, pagePictureIds, pageHeader, cachedPage, freshPage } from './realtime/pages.js';
 import { createDrawingHandlers } from './realtime/drawing.js';
+import { createInkHandlers, inkFor } from './realtime/sheetInk.js';
 import { createTileHandlers } from './realtime/tiles.js';
 import { createPointerHandlers, HAND_SIDES, freshHands, letGo, publicHand } from './realtime/pointers.js';
 import { createPieceHandlers } from './realtime/pieces.js';
@@ -252,6 +253,7 @@ export function attachRealtime(server, options = {}) {
     room.pictures.clear();
     room.withheld.clear();
     room.sheet = null;
+    room.ink?.clear();
     for (const page of room.pages.values()) { page.pictureIds.clear(); page.offers.clear(); }
   };
 
@@ -349,6 +351,7 @@ export function attachRealtime(server, options = {}) {
   const handlers = {
     ...createPageHandlers({ ...access, boardMessage, broadcastBoard, cleanGame, pageError, preparePageChange }),
     ...createDrawingHandlers({ ...access, broadcastBoard, finishStroke, preparePageChange, releaseHands, resetBoxTaps }),
+    ...createInkHandlers(access),
     ...createTileHandlers({ ...access, broadcastBoxes, resetBoxTaps }),
     ...createPointerHandlers({ ...access, publicHands, sendHand }),
     ...createPieceHandlers({ ...access, releasePicture, rememberPicture, sharedPicture }),
@@ -448,6 +451,7 @@ export function attachRealtime(server, options = {}) {
       sendPresence(room);
       if (!fresh || (msg.pageProtocol === 1 && !room.restoring)) send(ws, boardMessage(room));
       if (room.sheet && room.pictures.has(room.sheet.pic)) send(ws, { t: 'sheet', sheet: room.sheet });
+      if (room.ink?.size) send(ws, { t: 'ink:all', ink: inkFor(room) });
       if (!fresh && msg.pageProtocol === 1 && !room.restoring) {
         for (const page of room.pages.values()) if (page.id !== room.pageId) {
           send(ws, { t: 'page:cache', pageId: room.pageId, pageEpoch: room.pageEpoch, board: cachedPage(page) });
@@ -490,6 +494,7 @@ export function attachRealtime(server, options = {}) {
         send(ws, { t: 'pic:add', pic: sharedPicture(room.pictures.get(room.sheet.pic)) });
         send(ws, { t: 'sheet', sheet: room.sheet });
       }
+      if (room.ink?.size) send(ws, { t: 'ink:all', ink: inkFor(room) });
       if (room.pointers.tutor) send(ws, { t: 'p', ...room.pointers.tutor });
       if (returning && room.pointers.student) {
         const { x, y, l } = room.pointers.student;

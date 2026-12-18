@@ -278,6 +278,78 @@ try {
       .catch(async () => { throw new Error(`${name}: student place ${await placeOf(student)} vs tutor ${tutorPlace}`); });
   }
   await student.setViewportSize({ width: 1440, height: 900 });
+  // Writing on the shared page, in Full view: the tutor with the rail's Draw, live on the student's page.
+  if ((await toggle.innerText()) !== 'Exit full view') await toggle.click();
+  await student.locator('[data-sheet-area=full]').waitFor();
+  await scrollTo(tutor, 0);
+  await student.waitForTimeout(400);
+  const inkBox = page => page.locator('[data-worksheet-ink]');
+  const scribble = async (page, from, to, steps = 8) => {
+    const b = await inkBox(page).boundingBox();
+    const view = await page.locator('[data-worksheet-scroll]').boundingBox();
+    const y0 = Math.max(view.y + 40, b.y + 40);
+    await page.mouse.move(b.x + b.width * from, y0);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width * to, y0 + 30, { steps });
+    await page.mouse.up();
+  };
+  const strokesOn = (page, by) => page.locator(`[data-worksheet-ink] polyline[data-ink-by=${by}]`).count();
+  await tutor.locator('button', { hasText: /^Draw$/ }).first().click();
+  await scribble(tutor, 0.2, 0.6);
+  await student.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline[data-ink-by=tutor]').length === 1);
+  // Ink sits on the same words on both screens, whatever their size.
+  const placeOnPage = page => page.evaluate(() => {
+    const box = document.querySelector('[data-worksheet-ink]').getBoundingClientRect();
+    const line = document.querySelector('[data-worksheet-ink] polyline').getBoundingClientRect();
+    return [(line.left - box.left) / box.width, (line.top - box.top) / box.width];
+  });
+  const [tx, ty] = await placeOnPage(tutor), [sx, sy] = await placeOnPage(student);
+  assert(Math.abs(tx - sx) < 0.01 && Math.abs(ty - sy) < 0.01, `ink lines up: tutor ${tx},${ty} student ${sx},${sy}`);
+  // The student can't write until the tutor turns their tools on.
+  await scribble(student, 0.3, 0.5);
+  await tutor.waitForTimeout(400);
+  assert.equal(await strokesOn(tutor, 'student'), 0, 'no student writing while their tools are off');
+  await tutor.getByRole('button', { name: /Lesson controls/ }).click();
+  await tutor.getByRole('switch', { name: 'Student tools' }).click();
+  await tutor.keyboard.press('Escape');
+  await student.locator('button', { hasText: /^Draw$/ }).first().waitFor();
+  await student.locator('button', { hasText: /^Draw$/ }).first().click();
+  await scribble(student, 0.3, 0.7);
+  await tutor.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline[data-ink-by=student]').length === 1);
+  await tutor.screenshot({ path: join(out, 'ink-tutor.png') });
+  await student.screenshot({ path: join(out, 'ink-student.png') });
+  // A pen (Apple Pencil) writes even in Select mode; here on an iPad-sized student screen.
+  await student.setViewportSize({ width: 820, height: 1180 });
+  await student.locator('button', { hasText: /^Select$/ }).first().click();
+  await student.waitForTimeout(300);
+  await inkBox(student).evaluate(el => {
+    const r = el.getBoundingClientRect();
+    const fire = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: 'pen', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + r.width * x, clientY: r.top + 120 + y * 40 }));
+    fire('pointerdown', 0.2, 0); for (let i = 1; i <= 6; i++) fire('pointermove', 0.2 + i * 0.08, i / 6); fire('pointerup', 0.7, 1);
+  });
+  await tutor.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline[data-ink-by=student]').length === 2);
+  assert.equal(await inkBox(student).getAttribute('data-worksheet-ink'), 'pen-ready', 'after a pen, fingers scroll instead of writing');
+  await student.screenshot({ path: join(out, 'ink-ipad-student.png') });
+  await student.setViewportSize({ width: 1440, height: 900 });
+  // Writing stays when the tutor scrolls, and turning the page and back keeps it.
+  await scrollTo(tutor, 0.4);
+  await tutor.locator('[data-worksheet-view=tutor]').getByRole('button', { name: 'Next page' }).click();
+  await student.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline').length === 0);
+  await tutor.locator('[data-worksheet-view=tutor]').getByRole('button', { name: 'Previous page' }).click();
+  await student.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline').length === 3);
+  // Erase: the student rubs out only their own writing; the tutor can clear everything.
+  await scrollTo(tutor, 0);
+  await student.waitForTimeout(300);
+  await student.locator('button', { hasText: /^Erase$/ }).first().click();
+  await scribble(student, 0.1, 0.9, 30);
+  await tutor.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline[data-ink-by=student]').length < 2);
+  assert.equal(await strokesOn(tutor, 'tutor'), 1, 'the student cannot rub out the tutor’s writing');
+  await tutor.locator('[data-clear-ink]').click();
+  await student.waitForFunction(() => document.querySelectorAll('[data-worksheet-ink] polyline').length === 0);
+  await tutor.locator('button', { hasText: /^Select$/ }).first().click();
+  await tutor.getByRole('button', { name: /Lesson controls/ }).click();
+  await tutor.getByRole('switch', { name: 'Student tools' }).click();
+  await tutor.keyboard.press('Escape');
   await tutorView.getByRole('button', { name: 'Stop sharing the worksheet' }).click();
   await student.locator('[data-worksheet-view]').waitFor({ state: 'detached' });
   // Deleting an upload: an X on each page, Undo for a few seconds, then it is gone everywhere.
