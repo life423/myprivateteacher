@@ -1,6 +1,6 @@
 
 // The reading games on the public site, in the order they are shown.
-// solo: the page to play on your own, or null while a game only runs in a live lesson.
+// solo: the page to play on your own. Every game has one, so each card leads with Play.
 export const GAMES = [
   {
     id: 'ladder',

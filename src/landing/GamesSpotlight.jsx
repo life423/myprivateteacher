@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react';
-import { ArrowRight, PlayCircle, Presentation, Volume2 } from 'lucide-react';
+import { ArrowRight, PlayCircle, Volume2 } from 'lucide-react';
 import { Link } from '../router.jsx';
-import { useAccount } from '../account/account.js';
 import Photo from './Photo.jsx';
 import GameArt from '../games/GameArt.jsx';
-import { gameById, lessonPath } from '../games/catalog.js';
+import { gameById } from '../games/catalog.js';
 import { buttonClass, focusRing, sectionLabel, textLink } from './ui.js';
 
 // The home page's "Practice through play" section: a section title, then one game at a time,
@@ -45,7 +44,6 @@ export default function GamesSpotlight() {
     setSwitched(true);
   };
   const tabs = useRef([]);
-  const { tutor } = useAccount();
   const shown = SPOTLIGHT[index];
   const game = gameById(shown.id);
 
@@ -121,14 +119,14 @@ export default function GamesSpotlight() {
                 {shown.meta}
               </p>
               <div className='mt-6 flex flex-col gap-3 sm:flex-row'>
-                <Link to={game.solo || lessonPath(tutor)} className={`group ${buttonClass('neutral')}`}>
-                  {game.solo ? <PlayCircle className='h-5 w-5 shrink-0' aria-hidden='true' /> : <Presentation className='h-5 w-5 shrink-0' aria-hidden='true' />}
-                  {game.solo ? `Play ${game.name}` : 'Use it in a lesson'}
+                <Link to={game.solo} className={`group ${buttonClass('neutral')}`}>
+                  <PlayCircle className='h-5 w-5 shrink-0' aria-hidden='true' />
+                  Play {game.name}
                   <ArrowRight className='h-5 w-5 shrink-0 transition-transform motion-safe:group-hover:translate-x-1 motion-reduce:transition-none' aria-hidden='true' />
                 </Link>
               </div>
               <p className='mt-3 text-[13px] text-slate-600'>
-                {game.solo ? 'Free to play. No sign-up needed.' : 'Free for tutors in live lessons. Solo play is coming soon.'}
+                Free to play. No sign-up needed.
               </p>
             </div>
           </div>
