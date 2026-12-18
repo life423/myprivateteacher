@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, BoxSelect, Check, Eye, Gift, Plus, Wand2 } from 'lucide-react';
+import { ArrowLeft, BoxSelect, Check, Eye, Gift, Plus, Undo2, Wand2 } from 'lucide-react';
 import { mergePictureRegions, regionAt } from './regions.js';
 import { pictureRegions } from './pictures.js';
 import { isFacePiece, nativePieceMetrics, pieceSize, startingWidth } from '../../../shared/pieces.js';
@@ -82,7 +82,7 @@ export function PictureEditor({
   mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked = false,
 }) {
   const { pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode } = source;
-  const { guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw } = sharing;
+  const { guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw, access } = sharing;
   const { stageApi, onAddPreparedBoxes, onAddPreparedLetter, onCropPiece, onPlace, onPlaced, ensureSessionPicture } = placement;
   const { busy, busyRef, working } = activity;
   const [selection, setSelection] = useState(null);
@@ -408,6 +408,7 @@ export function PictureEditor({
           {guiding ? 'Showing on your student’s screen · Stop' : 'Show student'}
         </button>
       )}
+      {access}
       </div>
       <div data-editor-preview ref={previewArea} className={layout === 'drawer' ? 'flex min-h-0 flex-1 items-center justify-center' : ''}>
       <div style={layout === 'drawer' && previewSize ? previewSize : undefined} className='relative max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white'>
@@ -497,12 +498,23 @@ export function PictureEditor({
           Let them take it again
         </button>
       )}
-      {offered && (
-        <button type='button' onClick={() => onWithdraw(offered.id)} className='text-xs font-semibold text-slate-500 hover:text-rose-600'>
-          Take it back from your student
-        </button>
-      )}
       </div>
+      {!student && picOffers.length > 0 && onWithdraw && (
+        <section data-editor-control aria-label='Parts given to your student' className='flex shrink-0 flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50/60 p-1.5'>
+          <h4 className='flex items-center gap-1.5 px-1 text-xs font-bold text-amber-900'><Gift className='h-3.5 w-3.5' aria-hidden='true' />Given to your student</h4>
+          <ul className='flex flex-col gap-1'>
+            {picOffers.map((o, i) => (
+              <li key={o.id} className='flex min-w-0 items-center gap-2 rounded-lg bg-white px-2 py-1'>
+                <span className='min-w-0 flex-1 truncate text-xs font-semibold text-slate-700'>Part {i + 1} · {o.taken ? 'taken' : 'not taken yet'}</span>
+                <button type='button' data-take-back='take' aria-label={`Take part ${i + 1} back from your student`} title='Remove it from your student’s screen' onClick={() => { onWithdraw(o.id); if (offered?.id === o.id) setSelection(null); }}
+                  className='inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-slate-600 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>
+                  <Undo2 className='h-4 w-4' aria-hidden='true' />Take back
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {note && (
         <p data-editor-control role='status' className='text-xs font-semibold text-amber-700'>
           {note}

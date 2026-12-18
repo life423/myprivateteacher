@@ -398,7 +398,7 @@ describe('board page authority and retained state', () => {
       expect.objectContaining({ id: 'page-b', restoreId: id, lines: 'off' }),
     ]);
     expect(messages.filter(message => message.t === 'rs-tile').map(message => [message.pageId, message.tile.id])).toEqual([['page-a', 'tile-a'], ['page-b', 'tile-b']]);
-    expect(messages.at(-1)).toEqual({ t: 'restored', restoreId: id, activePageId: 'page-b', tools: true });
+    expect(messages.at(-1)).toEqual({ t: 'restored', restoreId: id, activePageId: 'page-b', tools: true, withheld: [] });
   });
 
   it('stops a pending staged restore after disconnect and allows a new restored authority', async () => {

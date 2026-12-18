@@ -163,6 +163,7 @@ export function attachRealtime(server, options = {}) {
       reason,
       ...pageHeader(room),
       tools: room.tools,
+      withheld: [...room.withheld],
       hands: publicHands(room),
       handSize: room.handSize,
       strip: board.strip,
@@ -249,6 +250,7 @@ export function attachRealtime(server, options = {}) {
     room.pictureGeneration += 1;
     for (const pic of room.pictures.values()) releasePicture(pic);
     room.pictures.clear();
+    room.withheld.clear();
     room.sheet = null;
     for (const page of room.pages.values()) { page.pictureIds.clear(); page.offers.clear(); }
   };
@@ -322,6 +324,10 @@ export function attachRealtime(server, options = {}) {
       free: value.free === true,
       n: Math.round(number(value.n, 0, 1e9, 0)),
     };
+  };
+  // After a restart, the pictures the tutor had taken back stay taken back.
+  const restoreWithheld = (room, ids) => {
+    room.withheld = new Set(Array.isArray(ids) ? ids.filter(id => isPictureId(id) && room.pictures.has(id)).slice(0, 200) : []);
   };
   const rememberPicture = (room, id) => {
     const picture = room.pictures.get(id);
@@ -412,6 +418,7 @@ export function attachRealtime(server, options = {}) {
           hands: freshHands(),
           handSize: DEFAULT_HAND_SIZE,
           pictures: new Map(), // immutable room sources; page placements reference their ids
+          withheld: new Set(), // pictures the tutor took back from the student
           pictureGeneration: 0,
           // After a restart the tutor's browser hands back its copy of the board.
           restoring: reuse,
@@ -505,12 +512,14 @@ export function attachRealtime(server, options = {}) {
         room.restoreTransaction = null;
         room.restoring = false;
         room.tools = Boolean(msg.tools);
+        restoreWithheld(room, msg.withheld);
         broadcastBoard(room, 'page');
         return;
       }
       if (msg.restoreId !== undefined) return;
       room.restoring = false;
       room.tools = Boolean(msg.tools);
+      restoreWithheld(room, msg.withheld);
       room.strip = msg.strip !== false;
       Object.assign(room, cleanSoundBoxState(msg));
       room.lines = isLineSize(msg.lines) ? msg.lines : DEFAULT_LINES;

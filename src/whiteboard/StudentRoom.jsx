@@ -337,6 +337,7 @@ export default function StudentRoom({ code }) {
   const pictureProps = {
     pictures: wb.pictures,
     offers: wb.offers,
+    withheld: wb.withheld,
     canTake: toolsOn,
     guidePic,
     srcFor: (id) => pictureUrl(code, id),

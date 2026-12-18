@@ -963,6 +963,59 @@ describe('pictures and pieces', () => {
     expect((await tutor.take('piece:add')).piece.id).toBe('s4');
   });
 
+  it('takes a given part back, and the piece the student made from it off the board', async () => {
+    const { tutor, code, key } = await openRoom();
+    const { student } = await joinRoom(code);
+    addPicture(code, key);
+    tutor.send({ t: 'tools', on: true });
+    await student.take('tools');
+    tutor.send({ t: 'offer:add', offer: { id: 'o1', pic: PIC, crop: photo } });
+    await student.take('offer');
+    await tutor.take('offer');
+    student.send({ t: 'piece:add', piece: newPiece('s1', { offer: 'o1' }) });
+    expect((await tutor.take('piece:add')).piece).toMatchObject({ id: 's1', by: 'student' });
+    expect((await tutor.take('offer')).offer).toMatchObject({ taken: true, piece: 's1' });
+    student.send({ t: 'offer:remove', id: 'o1' }); // only the tutor takes back
+    await nothing(tutor, 'offer:remove');
+    tutor.send({ t: 'offer:remove', id: 'o1' });
+    expect((await student.take('offer:remove')).id).toBe('o1');
+    expect((await student.take('piece:delete')).id).toBe('s1');
+    // A piece the tutor placed is theirs, and stays.
+    tutor.send({ t: 'piece:add', piece: newPiece('t1') });
+    expect((await tutor.take('piece:add')).piece.by).toBeUndefined();
+  });
+
+  it('takes a whole picture back from the student, and gives it back', async () => {
+    const { tutor, code, key } = await openRoom();
+    const { student, key: studentKey } = await joinRoom(code);
+    addPicture(code, key);
+    tutor.send({ t: 'tools', on: true });
+    await student.take('tools');
+    tutor.send({ t: 'piece:add', piece: newPiece('t1') });
+    await student.take('piece:add');
+    tutor.send({ t: 'offer:add', offer: { id: 'o1', pic: PIC, crop: photo } });
+    await student.take('offer');
+    student.send({ t: 'piece:add', piece: newPiece('s1', { offer: 'o1' }) });
+    await tutor.take('piece:add');
+    student.send({ t: 'pic:withhold', ids: [PIC] });
+    await nothing(tutor, 'withheld');
+    tutor.send({ t: 'pic:withhold', ids: [PIC, 'missing'] });
+    expect((await student.take('offer:remove')).id).toBe('o1');
+    expect((await student.take('piece:delete')).id).toBe('s1');
+    expect((await student.take('withheld')).ids).toEqual([PIC]);
+    await nothing(student, 'piece:delete'); // the tutor's own piece stays on the board
+    tutor.send({ t: 'offer:add', offer: { id: 'o2', pic: PIC, crop: photo } });
+    expect((await student.take('withheld')).ids).toEqual([]); // giving a part gives the picture back
+    await student.take('offer');
+    tutor.send({ t: 'pic:withhold', ids: [PIC] });
+    await student.take('withheld');
+    student.ws.close();
+    const back = await joinRoom(code, studentKey);
+    expect(back.board.withheld).toEqual([PIC]); // a reconnecting student still doesn't have it
+    tutor.send({ t: 'pic:withhold', ids: [PIC], on: false });
+    expect((await back.student.take('withheld')).ids).toEqual([]);
+  });
+
   it('only lets the tutor give parts to the student', async () => {
     const { tutor, code, key } = await openRoom();
     const { student } = await joinRoom(code);
