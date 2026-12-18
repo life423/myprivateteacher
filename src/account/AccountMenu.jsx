@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, CalendarDays, CreditCard, LogOut, PlayCircle, Receipt, ShieldCheck, Sparkles } from 'lucide-react';
+import { BookOpen, CalendarDays, LogOut, PlayCircle, Receipt, ShieldCheck, UserCircle } from 'lucide-react';
 import { Link } from '../router.jsx';
-import { accessLabel, hasAccess, signOut, useAccount } from './account.js';
+import { signOut } from './account.js';
 
 // A tutor's picture (from Google) or the first letter of their name.
 export function Avatar({ tutor, size = 32 }) {
@@ -20,7 +20,6 @@ export function Avatar({ tutor, size = 32 }) {
 export default function AccountMenu({ tutor }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
-  const { trialDays } = useAccount();
   useEffect(() => {
     if (!open) return undefined;
     const close = (event) => {
@@ -51,18 +50,7 @@ export default function AccountMenu({ tutor }) {
           <div className='px-3 py-2'>
             <p className='truncate font-bold text-slate-900'>{tutor.name || 'Tutor'}</p>
             <p className='truncate text-sm text-slate-500'>{tutor.email}</p>
-            {trialDays && (
-              <p className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${hasAccess(tutor) ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
-                {accessLabel(tutor)}
-              </p>
-            )}
           </div>
-          {trialDays && !hasAccess(tutor) && (
-            <Link to='/trial' role='menuitem' className='flex items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-sm font-semibold text-violet-700 hover:bg-violet-100'>
-              <Sparkles className='h-4 w-4' aria-hidden='true' />
-              {tutor.plan ? 'Subscribe to the Tutor plan' : `Start ${trialDays}-day free trial`}
-            </Link>
-          )}
           <Link to='/lessons' role='menuitem' className='flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
             <BookOpen className='h-4 w-4 text-violet-600' aria-hidden='true' />Prepare lesson
           </Link>
@@ -82,12 +70,10 @@ export default function AccountMenu({ tutor }) {
               Admin
             </Link>
           )}
-          {trialDays && (
-            <Link to='/account' role='menuitem' className='flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
-              <CreditCard className='h-4 w-4 text-slate-500' aria-hidden='true' />
-              Account and billing
-            </Link>
-          )}
+          <Link to='/account' role='menuitem' className='flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
+            <UserCircle className='h-4 w-4 text-slate-500' aria-hidden='true' />
+            Account
+          </Link>
           <button
             type='button'
             role='menuitem'

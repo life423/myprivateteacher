@@ -1,4 +1,3 @@
-import { hasAccess } from '../account/account.js';
 
 // The reading games on the public site, in the order they are shown.
 // solo: the page to play on your own, or null while a game only runs in a live lesson.
@@ -48,5 +47,5 @@ export const TONES = {
   amber: { tag: 'bg-amber-100 text-amber-900', art: 'bg-amber-50/70' },
 };
 
-// Where "Use in a lesson" goes: straight to teaching for a subscribed tutor, otherwise the trial.
-export const lessonPath = (tutor) => (hasAccess(tutor) ? '/whiteboard/teach' : '/trial');
+// Where "Use in a lesson" goes: teaching, which asks a signed-out tutor to sign in first.
+export const lessonPath = () => '/whiteboard/teach';

@@ -40,8 +40,9 @@ export default function PrivacyPage() {
         and Google account ID. We keep a sign-in session for up to 30 days, with a cookie that keeps you signed in.
       </P>
       <P>
-        <strong>Subscription billing.</strong> Payments are handled by Stripe. We don’t store full card numbers. We store
-        your Stripe customer ID and your plan’s status, such as your trial and renewal dates.
+        <strong>Billing.</strong> {LEGAL.service} is free, so we don’t ask tutors for a card. If you had a paid plan in the
+        past, we keep your Stripe customer ID and that plan’s status. Payments are handled by Stripe, and we never store
+        full card numbers.
       </P>
       <P>
         <strong>During lessons.</strong> What you do on the whiteboard (drawing, letter tiles, pictures the tutor adds, and
@@ -99,7 +100,7 @@ export default function PrivacyPage() {
       <H2 id='use'>How we use it</H2>
       <List>
         <li>To run lessons and keep both screens in step.</li>
-        <li>To sign tutors in and manage their trial and subscription.</li>
+        <li>To sign tutors in.</li>
         <li>To save teaching preparation and manage the appointments and invoices a tutor creates.</li>
         <li>To connect lesson payments, keep payment records up to date, and handle refunds and payment disputes.</li>
         <li>To keep the service secure and prevent abuse.</li>
@@ -121,7 +122,7 @@ export default function PrivacyPage() {
           <strong>Google</strong> provides sign-in.
         </li>
         <li>
-          <strong>Stripe</strong> processes subscriptions and online lesson payments, provides payment-account onboarding,
+          <strong>Stripe</strong> processes online lesson payments, provides payment-account onboarding,
           and handles payment, refund and dispute information. Its own handling of that information is described in the{' '}
           <a href='https://stripe.com/privacy' className='font-semibold text-violet-700 underline underline-offset-2'>Stripe Privacy Policy</a>.
         </li>
@@ -166,8 +167,8 @@ export default function PrivacyPage() {
 
       <H2 id='rights'>Your choices and rights</H2>
       <P>
-        You can ask to see, correct or delete the information we hold about you by emailing <Mail />. You can cancel your
-        subscription at any time from Account and billing. You can also remove {LEGAL.service}’s access in your Google
+        You can ask to see, correct or delete the information we hold about you by emailing <Mail />. If you had a paid plan in
+        the past, you can manage it from your Account page. You can also remove {LEGAL.service}’s access in your Google
         account settings. Depending on where you live, you may have further rights under local law; we honour these
         requests for everyone, wherever they live.
       </P>

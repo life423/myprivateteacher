@@ -21,7 +21,7 @@ const billing = {
 let server;
 let port;
 beforeAll(async () => {
-  server = http.createServer(createApp({ accounts, billing }));
+  server = http.createServer(createApp({ accounts, billing, requirePlan: true })); // paid plans switched on
   await new Promise((resolve) => server.listen(0, resolve));
   port = server.address().port;
 });
@@ -145,10 +145,46 @@ describe('who can start a lesson', () => {
       ended: { email: 'n@example.com', subscription: { status: 'canceled' } },
     };
     const accounts = { tutorFor: async (token) => tutors[token] || null };
-    const gate = lessonGate({ accounts, billing: {} });
+    const gate = lessonGate({ accounts, billing: {}, requirePlan: true });
     expect(await gate('')).toEqual({ ok: false, reason: 'sign-in' });
     for (const yes of ['owner', 'comp', 'soon', 'trial', 'due']) expect(await gate(`x=1; mpt_session=${yes}`)).toEqual({ ok: true });
     for (const no of ['expired', 'ended']) expect(await gate(`mpt_session=${no}`)).toEqual({ ok: false, reason: 'plan' });
-    expect(await lessonGate({ accounts, billing: null })('')).toEqual({ ok: true }); // no billing: as before
+    expect(await lessonGate({ accounts: null, billing: null })('')).toEqual({ ok: true }); // no accounts (local development)
+  });
+
+  it('while the app is free, needs only a Google sign-in', async () => {
+    const accounts = { tutorFor: async (token) => (token === 'ended' ? { email: 'n@example.com', subscription: { status: 'canceled' } } : null) };
+    for (const billing of [{}, null]) {
+      const gate = lessonGate({ accounts, billing });
+      expect(await gate('')).toEqual({ ok: false, reason: 'sign-in' });
+      expect(await gate('mpt_session=ended')).toEqual({ ok: true }); // no plan needed
+    }
+  });
+});
+
+describe('the app while it is free', () => {
+  it('offers no trial or checkout, but keeps the billing page for anyone with a past plan', async () => {
+    const free = http.createServer(createApp({ accounts, billing }));
+    await new Promise((resolve) => free.listen(0, resolve));
+    const at = free.address().port;
+    const ask = (method, path) =>
+      new Promise((resolve, reject) => {
+        const req = http.request({ port: at, method, path, headers: { host: `localhost:${at}`, cookie: 'mpt_session=tok' } }, (res) => {
+          let text = '';
+          res.on('data', (chunk) => (text += chunk));
+          res.on('end', () => resolve({ status: res.statusCode, text }));
+        });
+        req.on('error', reject);
+        req.end();
+      });
+    try {
+      const me = JSON.parse((await ask('GET', '/api/me')).text);
+      expect(me.billing).toBeNull();
+      expect(me.lesson).toEqual({ ok: true });
+      expect((await ask('POST', '/api/billing/checkout')).status).toBe(404);
+      expect(JSON.parse((await ask('POST', '/api/billing/portal')).text).url).toBe('https://billing.stripe.test/p');
+    } finally {
+      free.close();
+    }
   });
 });

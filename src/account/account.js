@@ -52,37 +52,15 @@ export function useAccount() {
     loading: !state,
     tutor: state?.tutor || null,
     googleClientId: state?.signIn?.google || null,
-    trialDays: state?.billing?.trialDays || null, // null when billing isn't switched on
     lesson: state?.lesson || { ok: true }, // may this person start a lesson now? { ok, reason }
   };
 }
 
-// The tutor plan: whether it lets a tutor teach, and how to describe it.
-export const planActive = (plan) => ['trialing', 'active', 'past_due'].includes(plan?.status);
-
-export function planLabel(plan, now = Date.now()) {
-  if (!plan) return 'No plan yet';
-  const daysLeft = (time) => Math.max(0, Math.ceil((time - now) / 86400000));
-  const day = (n) => `${n} day${n === 1 ? '' : 's'}`;
-  if (plan.status === 'trialing') return `Free trial · ${day(daysLeft(plan.trialEnd))} left`;
-  if (plan.status === 'active') {
-    return plan.cancelAtPeriodEnd ? `Tutor plan · ends ${new Date(plan.periodEnd).toLocaleDateString()}` : 'Tutor plan · active';
-  }
-  if (plan.status === 'past_due') return 'Payment due · update your card';
-  return 'Plan ended';
-}
-
-// Whether a tutor may teach (the owner, free access, or a current plan), and how to say so.
+// Whether a tutor's account has access (the owner, free access, or a past plan still current).
 export const hasAccess = (tutor) => Boolean(tutor?.access?.ok);
-export function accessLabel(tutor, now = Date.now()) {
-  const access = tutor?.access;
-  if (access?.kind === 'owner') return 'Owner · free access';
-  if (access?.kind === 'comp') return access.until ? `Free access until ${new Date(access.until).toLocaleDateString()}` : 'Free access';
-  return planLabel(tutor?.plan, now);
-}
 
-// Stripe's pages: Checkout (the free trial, or the plan) and the billing page. Returns an
-// error message, or navigates away.
+// Stripe's billing page, where a tutor with a past plan sees receipts or cancels. Returns an
+// error message, or navigates away. (The app is free: there's no checkout to open.)
 async function openStripe(path) {
   const res = await fetch(path, { method: 'POST' }).catch(() => null);
   const data = await res?.json().catch(() => null);
@@ -92,5 +70,4 @@ async function openStripe(path) {
   }
   return data?.error || 'Billing is not available right now. Please try again.';
 }
-export const startCheckout = () => openStripe('/api/billing/checkout');
 export const openBilling = () => openStripe('/api/billing/portal');

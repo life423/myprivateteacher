@@ -15,8 +15,6 @@ const PreparationPage = lazyPage(() => import('./lessons/PreparationPage.jsx'));
 const CalendarPage = lazyPage(() => import('./scheduling/CalendarPage.jsx'));
 const ScheduledStart = lazyPage(() => import('./scheduling/ScheduledStart.jsx'));
 const InvoicesPage = lazyPage(() => import('./invoices/InvoicesPage.jsx'));
-const TrialPage = lazyPage(() => import('./account/TrialPage.jsx'));
-const BillingDonePage = lazyPage(() => import('./account/BillingDonePage.jsx'));
 const TeachGate = lazyPage(() => import('./account/TeachGate.jsx'));
 const AdminPage = lazyPage(() => import('./admin/AdminPage.jsx'));
 const TermsPage = lazyPage(() => import('./legal/TermsPage.jsx'));
@@ -68,8 +66,10 @@ function page(path) {
   if (path === '/terms') return one('Terms of Service', TermsPage);
   if (path === '/privacy') return one('Privacy Policy', PrivacyPage);
   if (path === '/account') return one('Your account', LoginPage);
-  if (path === '/trial') return one('Start your free trial', TrialPage);
-  if (path === '/billing/done') return one('Welcome', BillingDonePage);
+  // The app is free: there's no trial or checkout. Old links go straight to teaching (which
+  // asks a signed-out tutor to sign in with Google first) or to the account page.
+  if (path === '/trial') return { title: 'Alphabet Whiteboard', needs: [TeachGate], element: <MovedTo to='/whiteboard/teach' /> };
+  if (path === '/billing/done') return { title: 'Your account', needs: [LoginPage], element: <MovedTo to='/account' /> };
   if (path === '/games') return one('Reading games', GamesPage);
   // The old activities page moved to /games; keep its links and bookmarks working.
   if (path === '/activities') return { title: 'Reading games', needs: [GamesPage], element: <MovedTo to='/games' /> };
