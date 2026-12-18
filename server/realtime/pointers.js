@@ -15,7 +15,7 @@ export const HAND_SIDES = ['r', 'l'];
 const HAND_HOLD_MS = 6000;
 const HAND_HOME = { r: { x: 0.6, y: 0.17 }, l: { x: 0.4, y: 0.17 } };
 export const freshHands = () => ({
-  r: { on: true, ...HAND_HOME.r, letter: null, by: null, timer: null },
+  r: { on: false, ...HAND_HOME.r, letter: null, by: null, timer: null },
   l: { on: false, ...HAND_HOME.l, letter: null, by: null, timer: null },
 });
 export const publicHand = (h) => ({ on: h.on, x: h.x, y: h.y, letter: h.letter, by: h.by });
