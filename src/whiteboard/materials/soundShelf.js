@@ -1,0 +1,51 @@
+import { PHONEME_ARTICULATION_CARDS } from '../../data/phonemeArticulation.js';
+
+// The Sounds tab is sound-first: the tutor picks a sound, then the mouth card for it.
+// Older grouped mouth cards name their sounds with simple spellings; these map them on.
+const LEGACY = {
+  'th-unvoiced': ['th'], 'th-voiced': ['dh', 'th'], 'short-i': ['i'], 'short-e': ['e'], 'short-a': ['a'],
+  'short-o': ['o', 'ah'], 'long-o': ['oh'], 'book-oo': ['oo'], 'moon-oo': ['oo'], ee: ['ee'],
+};
+const clean = (value) => String(value ?? '').normalize('NFKC').toLowerCase().replaceAll('/', '').trim();
+
+const sound = (card) => ({
+  id: card.id, label: card.displaySound || card.id, title: card.title, keyword: card.keyword || '',
+  ipa: card.ipa, tone: card.category === 'vowel' ? 'vowel' : card.category === 'sequence' ? 'team' : 'consonant',
+  // Spellings a card's own sound list may use for this sound. IPA is matched only against a card's IPA,
+  // so the long E (/i/) never picks up a short-i card.
+  spellings: [...new Set([card.displaySound, card.id, ...(LEGACY[card.id] || [])].map(clean).filter(Boolean))],
+  aliases: [...new Set((card.soundAliases || []).map(clean).filter(Boolean))],
+});
+
+const ALL = PHONEME_ARTICULATION_CARDS.map(sound);
+export const SOUND_GROUPS = [
+  { id: 'consonants', label: 'Consonants', sounds: ALL.filter((item) => item.tone === 'consonant') },
+  { id: 'vowels', label: 'Vowels', sounds: ALL.filter((item) => item.tone === 'vowel') },
+  { id: 'teams', label: 'R-controlled and glides', sounds: ALL.filter((item) => item.tone === 'team') },
+];
+export const soundById = (id) => ALL.find((item) => item.id === id) || null;
+
+// Sounds that share a spelling (th, oo) show their keyword so the two stay apart.
+const shared = new Set(ALL.filter((item, _, all) => all.some((other) => other !== item && other.label === item.label)).map((item) => item.id));
+export const needsKeyword = (item) => shared.has(item.id);
+
+// A card in the mouth-card collections, which live in Sounds rather than Pictures.
+const SOUND_COLLECTIONS = new Set(['Mouth Pictures', 'Phoneme Articulation', 'Phoneme Articulation Reference']);
+export const isSoundCard = (card) => SOUND_COLLECTIONS.has(card?.collection) || ['phoneme', 'sequence', 'dialect'].includes(card?.kind);
+
+export function cardMatchesSound(card, item) {
+  if (!card || !item) return false;
+  if (card.id === `phoneme-${item.id}`) return true;
+  if (card.ipa && clean(card.ipa) === clean(item.ipa)) return true;
+  if (clean(card.title) === clean(item.title)) return true;
+  const sounds = (Array.isArray(card.sounds) ? card.sounds : []).map(clean);
+  return sounds.some((value) => item.spellings.includes(value));
+}
+
+export function soundsMatching(query) {
+  const wanted = clean(query);
+  if (!wanted) return ALL;
+  const exact = ALL.filter((item) => item.aliases.includes(wanted) || item.spellings.includes(wanted));
+  if (exact.length) return exact;
+  return ALL.filter((item) => [item.title, item.keyword, ...item.aliases].some((value) => clean(value).includes(wanted)));
+}
