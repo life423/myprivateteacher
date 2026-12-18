@@ -718,10 +718,16 @@ export default function TutorRoom() {
     if (!keepLibrary) closePictureLibrary();
   };
   const sharePic = worksheets && paneOpenPic && wb.pictures.find(p => p.id === paneOpenPic)?.material === 'worksheet' ? paneOpenPic : null;
-  const shareBar = sharePic && <div data-worksheet-share className='mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-2'>
-    <span className='min-w-0 flex-1 basis-32 text-xs font-semibold text-violet-900'>Read it together:</span>
+  const shareBar = sharePic && <div data-worksheet-share className='flex shrink-0 flex-wrap items-center gap-2 rounded-xl bg-violet-50 p-1.5'>
+    <span className='min-w-0 flex-1 basis-24 pl-1 text-xs font-semibold text-violet-900'>Read it together:</span>
     <button type='button' onClick={() => shareSheet(sharePic, 'side')} className='inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-semibold text-violet-800 shadow-sm ring-1 ring-violet-200 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'><Columns className='h-4 w-4' aria-hidden='true' />Side by side</button>
     <button type='button' onClick={() => shareSheet(sharePic, 'full')} className='inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-white px-3 text-sm font-semibold text-violet-800 shadow-sm ring-1 ring-violet-200 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'><Maximize2 className='h-4 w-4' aria-hidden='true' />Full view</button>
+  </div>;
+  // With a page open, the page shrinks to fit so its tools and Add to board are always in view;
+  // only the list of worksheets scrolls.
+  // (One shape either way, so opening a page never remounts the library.)
+  const libraryBody = <div className={sharePic ? 'flex h-full min-h-0 flex-col gap-2' : 'contents'}>
+    {shareBar}<div className={sharePic ? 'min-h-0 flex-1' : 'contents'}>{libraryPanel}</div>
   </div>;
   const sheetPicture = sheet && wb.pictures.find(p => p.id === sheet.pic);
   const sharedWorksheet = sheet && sheetPicture && !gameOn ? {
@@ -744,7 +750,7 @@ export default function TutorRoom() {
       <span data-worksheet-privacy className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${worksheetShown ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}`}>{worksheetShown ? 'Student can see' : 'Only you see this'}</span>
       <button type='button' onClick={closePictureLibrary} aria-label='Close worksheet' className='inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'><X className='h-5 w-5' aria-hidden='true' /></button>
     </header>
-    <div className='min-h-0 flex-1 overflow-y-auto p-3'>{shareBar}{libraryPanel}</div>
+    <div data-worksheet-pane-body className={`min-h-0 flex-1 p-3 ${sharePic ? 'overflow-hidden' : 'overflow-y-auto'}`}>{libraryBody}</div>
   </section>;
   return (
     <>
@@ -918,7 +924,7 @@ export default function TutorRoom() {
           }
           return id;
         }} />
-      </> : <>{shareBar}{libraryPanel}</>}
+      </> : libraryBody}
     </MaterialDialog>
     {gameUndo && !gameOn && undoToast}
     {/* No size: only its progress bar (fixed) and, for a long PDF, its page picker show. */}
