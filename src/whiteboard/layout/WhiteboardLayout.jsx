@@ -2,7 +2,7 @@ import { PanelSheet, shortLandscapePanelWidth, TABLET_SHARE } from './PanelSheet
 import { FloatingTools, FloatingVideo } from './FloatingTools.jsx';
 import SidebarResize, { useSidebarWidth } from './SidebarResize.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Minimize2 } from 'lucide-react';
 import { BOARD_SHAPE } from '../../../shared/whiteboard.js';
 import VideoPanel, { FaceToFace, SelfPreview } from '../video/VideoPanel.jsx';
 import { BoardFit } from '../stage/viewport.js';
@@ -47,19 +47,6 @@ function useArrangement() {
 }
 
 
-
-function BoardFocusButton({ active, onClick }) {
-  const Icon = active ? Minimize2 : Maximize2;
-  return (
-    <button type='button' data-board-focus={active ? 'exit' : 'enter'} onClick={onClick}
-      aria-label={active ? 'Exit focus' : 'Focus mode'}
-      title={active ? 'Exit focus' : 'Focus on the board'}
-      className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-600 ${active ? 'bg-violet-100 text-violet-800 hover:bg-violet-200' : 'text-slate-600 hover:bg-violet-100'}`}>
-      <Icon className='h-4 w-4' aria-hidden='true' />
-      {active ? 'Exit focus' : 'Focus'}
-    </button>
-  );
-}
 
 function ExitFocus({ onClick, inline = false }) {
   return (
@@ -198,10 +185,9 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
     <FaceToFace call={call} preview={preview} peerName={peerName} following={following} sizable={teacher}
       onReturn={teacher ? () => call.leadView(false) : () => setLocalVideo(false)} />
   );
-  // A board with its own focus toggle keeps the exit in the same place, clear of the paper.
-  const board = renderBoard
-    ? renderBoard(<BoardFocusButton active={focus} onClick={() => setFocus(was => !was)} />)
-    : staticBoard;
+  // The student's board has no Focus button: hiding the header, sidebar and
+  // video took the tutor's face away mid-lesson.
+  const board = renderBoard ? renderBoard() : staticBoard;
   const exitOverlay = focus && !renderBoard && !persistentControls && <ExitFocus onClick={() => setFocus(false)} />;
   const panelNodes = useRef({});
   const revealFrame = useRef(null);

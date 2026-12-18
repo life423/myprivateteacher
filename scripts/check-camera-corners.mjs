@@ -15,11 +15,13 @@ async function checkVideoRow(page, out, name, enlarged = false) {
       return r.width >= 44 && r.height >= 44 && b.scrollWidth <= b.clientWidth + 1 &&
         b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
     });
-    return { gap: toggle.left - action.right, top: action.top, left: action.left, reachable,
+    // 0.75rem row gap minus the chevron's 0.375rem reach, so it scales with the text size.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return { gap: toggle.left - action.right, expectedGap: rem * 0.375, top: action.top, left: action.left, reachable,
       clipped: node.scrollWidth > node.clientWidth + 1, height: action.height, count: buttons.length };
   });
   assert(geometry.count === 2 && geometry.reachable && !geometry.clipped &&
-    Math.abs(geometry.gap - 8) <= 1 && (enlarged || geometry.height === 44), JSON.stringify(geometry));
+    Math.abs(geometry.gap - geometry.expectedGap) <= 1 && (enlarged || geometry.height === 44), JSON.stringify(geometry));
   if (name) await panel.screenshot({ path: join(out, name + '.png') });
   return geometry;
 }
@@ -28,8 +30,10 @@ async function checkPlayback(page) {
   await page.waitForFunction(() => {
     const video = document.querySelector('.lesson-self-preview video');
     const peer = document.querySelector('[data-video-media] .camera-frame > video');
-    return video?.videoWidth && peer?.videoWidth && !video.paused && !peer.paused &&
-      video.srcObject !== peer.srcObject && video.muted && !peer.muted && video.playsInline;
+    // The smallest floating tile hides the self-view to keep Expand and Dock clear.
+    const self = video?.getClientRects().length ? video.videoWidth && !video.paused && video.playsInline : video;
+    return self && peer?.videoWidth && !peer.paused &&
+      video.srcObject !== peer.srcObject && video.muted && !peer.muted;
   });
   const read = () => page.evaluate(async () => {
     const stats = [...(await window.connection.getStats()).values()].filter(s => s.type === 'inbound-rtp');
@@ -38,14 +42,14 @@ async function checkPlayback(page) {
       audio: track('audio')?.packetsReceived,
       energy: track('audio')?.totalAudioEnergy,
       frames: track('video')?.framesDecoded,
-      self: document.querySelector('.lesson-self-preview video').currentTime,
+      self: (video => video.getClientRects().length ? video.currentTime : null)(document.querySelector('.lesson-self-preview video')),
       peer: document.querySelector('[data-video-media] .camera-frame > video').currentTime,
     };
   });
   const before = await read();
   await expect.poll(async () => {
     const after = await read();
-    return after.audio > before.audio && after.frames > before.frames && after.self > before.self &&
+    return after.audio > before.audio && after.frames > before.frames && (before.self == null || after.self > before.self) &&
       after.peer > before.peer && (before.energy == null || after.energy > before.energy);
   }).toBe(true);
 }
@@ -99,7 +103,7 @@ export async function checkCameraCorners({ tutor, student }, { out, materials, m
   await checkVideoRow(student, out, 'video-invitation');
   await student.getByRole('button', { name: /Start video|Join .* on video/ }).click();
   await expect(button(tutor, 'Expand video')).toBeVisible();
-  await expect(student.locator('[data-video-media] video')).toBeVisible();
+  await expect(student.locator('[data-video-media] .camera-frame > video')).toBeVisible();
   if (media) await Promise.all(pages.map(checkPlayback));
   await Promise.all(pages.map(p => checkCorner(p, 'right')));
   await button(tutor, 'Move your video to the left').press('Enter');

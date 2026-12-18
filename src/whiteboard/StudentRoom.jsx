@@ -382,7 +382,7 @@ export default function StudentRoom({ code }) {
           </ToolRail>
         )
       }
-      renderBoard={focusControl =>
+      renderBoard={() =>
         game ? (
           <div className='flex h-full min-h-0 flex-col'>
             {gameKind(game) === 'phoneme' ? (
@@ -404,7 +404,6 @@ export default function StudentRoom({ code }) {
             )}
             <div data-board-footer className='flex h-11 shrink-0 items-center justify-between border-t border-slate-200 bg-slate-50 px-1'>
               <BoardPageIndicator pages={wb.pages} pageId={wb.pageId} />
-              {focusControl}
             </div>
           </div>
         ) : (
@@ -412,7 +411,6 @@ export default function StudentRoom({ code }) {
           <Stage
             key={`${wb.pageId}:${wb.pageEpoch}`}
             pageControls={<BoardPageIndicator pages={wb.pages} pageId={wb.pageId} />}
-            focusControl={focusControl}
             board={wb.board}
             me='student'
             strip={wb.strip}

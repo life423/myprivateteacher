@@ -61,18 +61,17 @@ export function useVideoWindow(panel, { teacher, mobile, available, pinned, rati
   const toggle = () => {
     const keyboard = panel.current.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
     save({ ...placement, detached: !placement.detached });
-    if (keyboard) requestAnimationFrame(() => panel.current?.querySelector('[data-video-dock], [data-call-options]')?.focus());
+    if (keyboard) requestAnimationFrame(() => panel.current?.querySelector('[data-video-dock]')?.focus());
   };
   if (!picture || !area.width) return { detached, toggle };
 
   const layout = windowGeometry(area, placement, ratio);
-  const left = drag.current?.left ?? placement.x > 0.5;
   const start = event => {
     if (!event.isPrimary || event.button !== 0 || drag.current) return;
     const resize = event.target.closest('[data-resize-video]');
     if (!resize && event.target.closest('button, input, dialog')) return;
     dragged.current = false;
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, layout, placement, left, resize };
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, layout, placement, resize, corner: resize?.dataset.resizeVideo };
     (resize || event.currentTarget).setPointerCapture(event.pointerId);
   };
   const move = event => {
@@ -82,7 +81,7 @@ export function useVideoWindow(panel, { teacher, mobile, available, pinned, rati
     const dy = event.clientY - current.y;
     if (!dragged.current && Math.hypot(dx, dy) < 4) return;
     dragged.current = true;
-    current.next = current.resize ? resizeWindow(current, dx) : moveWindow(current, dx, dy);
+    current.next = current.resize ? resizeWindow(current, dx, dy) : moveWindow(current, dx, dy);
     setPlacement(current.next);
   };
   const finish = event => {
@@ -93,13 +92,34 @@ export function useVideoWindow(panel, { teacher, mobile, available, pinned, rati
     if (event.type === 'pointerup') save({ ...current.next });
     else setPlacement(current.placement);
   };
+  // Keyboard, with the window itself focused: arrows move it, and Shift with
+  // Up or Right makes it bigger, Down or Left smaller. It grows away from the
+  // nearest board edges, like dragging the inward corner.
+  const STEP = 16;
+  const keys = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const keyDown = event => {
+    const arrow = keys[event.key];
+    if (!arrow || drag.current || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target !== event.currentTarget) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.shiftKey) {
+      save(moveWindow({ layout, placement }, arrow[0] * STEP, arrow[1] * STEP));
+      return;
+    }
+    const left = placement.x > 0.5;
+    const corner = (placement.y > 0.5 ? 'n' : 's') + (left ? 'w' : 'e');
+    const grow = arrow[0] + -arrow[1] > 0 ? STEP : -STEP;
+    save(resizeWindow({ layout, placement, corner }, left ? -grow : grow, 0));
+  };
   return {
-    detached, toggle, layout, placement, left, save, dragged, movable, pinned,
+    detached, toggle, layout, placement, save, dragged, movable, pinned,
     style: {
       left: area.left + (pinned ? layout.dx : layout.x), top: area.top + (pinned ? 0 : layout.y),
       width: layout.width, height: layout.height,
     },
     events: movable && {
+      onKeyDown: keyDown,
       onPointerDown: start, onPointerMove: move, onPointerUp: finish,
       onPointerCancel: finish, onLostPointerCapture: finish,
     },

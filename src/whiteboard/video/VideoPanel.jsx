@@ -1,5 +1,5 @@
 import { useVideoWindow } from './useVideoWindow.js';
-import { DockButton, VideoPosition } from './VideoPosition.jsx';
+import { DockButton, VideoTile } from './VideoPosition.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, ChevronRight, ChevronUp, Maximize, Maximize2, Mic, MicOff, Minimize2, PhoneOff, RefreshCw, Video, VideoOff } from 'lucide-react';
 import '../objects/ObjectSizeControl.css';
@@ -366,6 +366,9 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
       data-video-window={detached ? 'floating' : floating ? 'compact' : 'sidebar'}
       data-free-camera={free ? '' : undefined}
       data-movable={windowState?.movable ? '' : undefined}
+      tabIndex={windowState?.movable ? 0 : undefined}
+      aria-roledescription={windowState?.movable ? 'movable video window' : undefined}
+      aria-description={windowState?.movable ? 'Drag or use the arrow keys to move. Drag a corner or press Shift and an arrow key to resize.' : undefined}
       {...windowState?.events}
       style={windowState?.style || (expandedPicture && Number.isFinite(budget) ? { maxHeight: budget } : undefined)}
       className={`relative w-full min-w-0 shrink-0 self-start rounded-2xl bg-white ${slim ? 'grid grid-cols-[minmax(0,1fr)_auto] gap-2' : folded ? 'flex justify-between' : 'flex flex-col gap-2'} ${size}`}>
@@ -406,13 +409,9 @@ export default function VideoPanel({ ladderActive, activityDock = false, call, p
       </div>
       {open && !active && !call.problem && <p className='break-words text-xs leading-relaxed text-slate-600'>{message}</p>}
       {!on && call.problem && <p role="status" className="break-words text-xs font-semibold text-slate-700">{call.problem}</p>}
-      {free ? <>
-        <div className="camera-toggles">
-          <DeviceToggles call={call} />
-        </div>
-        <VideoPosition windowState={windowState} onExpand={onExpand} onMinimize={() => changeOpen(false)}
-          leave={<LeaveVideo call={call} />} />
-      </> : on ? !(tiny && incoming) && (
+      {free ? <VideoTile windowState={windowState} onExpand={onExpand} onMinimize={() => changeOpen(false)}
+        toggles={<><DeviceToggles call={call} /><LeaveVideo call={call} /></>} />
+      : on ? !(tiny && incoming) && (
         <div className={`col-span-2 flex shrink-0 justify-center ${folded ? '' : 'gap-2'}`}>
           <DeviceToggles call={call} />
           <LeaveVideo call={call} />
