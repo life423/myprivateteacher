@@ -5,10 +5,10 @@ export const SOUND_TARGET_PX = 44;
 
 // Screen-space target sizes stay usable while zoomed out. Nearest-centre
 // resolution avoids choosing the wrong neighbour where expanded edges meet.
-export function soundBoxAt(point, count, scale = 1) {
+export function soundBoxAt(point, count, scale = 1, frame = null) {
   if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.y) || !(scale > 0)) return null;
   const minimum = SOUND_TARGET_PX / scale;
-  return soundBoxes(count).map((box, index) => {
+  return soundBoxes(count, frame).map((box, index) => {
     const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
     const w = Math.max(box.width, minimum), h = Math.max(box.height, minimum);
     return { index, box, cx, cy, w, h };
@@ -26,5 +26,5 @@ export function soundTapCanFinish(tap, event, state) {
   return Boolean(tap && event.type === 'pointerup' && state.canTap && state.tool === 'none' && !state.pinching &&
     tap.count === state.count && tap.epoch === state.epoch &&
     Math.hypot(event.clientX - tap.x, event.clientY - tap.y) <= SOUND_TAP_SLOP &&
-    soundBoxAt(state.point, state.count, state.scale)?.index === tap.index);
+    soundBoxAt(state.point, state.count, state.scale, state.frame)?.index === tap.index);
 }

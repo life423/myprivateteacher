@@ -15,7 +15,7 @@ export const PAGE_MUTATIONS = new Set([
   'tile:add', 'tile:duplicate', 'tile:grab', 'tile:move', 'tile:drop', 'tile:delete', 'tile:edit', 'tiles:reset', 'tiles:clear',
   'piece:add', 'piece:grab', 'piece:move', 'piece:drop', 'piece:crop', 'piece:layer', 'piece:delete', 'pieces:clear',
   'offer:add', 'offer:remove', 'offer:reset',
-  'strip:set', 'lines:set', 'boxes:set', 'boxes:tap', 'boxes:reset',
+  'strip:set', 'lines:set', 'boxes:set', 'boxes:frame', 'boxes:tap', 'boxes:reset',
   'game', 'game:act', 'hands', 'hand', 'p', 'view', 'browse', 'guide', 'focus',
 ]);
 

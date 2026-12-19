@@ -417,6 +417,7 @@ export default function StudentRoom({ code }) {
             boxes={wb.boxes}
             boxTaps={wb.boxTaps}
             boxEpoch={wb.boxEpoch}
+            boxFrame={wb.boxFrame}
             onToggleSoundBox={wb.toggleSoundBox}
             canTapSoundBoxes={toolsOn}
             lines={wb.lines}

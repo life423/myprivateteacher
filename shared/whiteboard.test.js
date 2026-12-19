@@ -29,3 +29,36 @@ describe('alphabet strip sizes', () => {
     expect(letterAt(30, 140, true)).toBe('A');
   });
 });
+
+import { BOX_HOME, cleanBoxFrame, snapTile, soundBoxes } from './tiles.js';
+describe('moving and resizing the sound boxes', () => {
+  it('draws the usual centred row with no frame', () => {
+    expect(soundBoxes(3, null)).toEqual(soundBoxes(3));
+    expect(soundBoxes(3, BOX_HOME)).toEqual(soundBoxes(3));
+  });
+  it('moves and scales the row around its centre', () => {
+    const row = soundBoxes(2, { cx: 500, cy: 400, scale: 1.5 });
+    expect(row[0].width).toBe(300);
+    expect(row[0].height).toBe(225);
+    expect((row[0].x + row[1].x + row[1].width) / 2).toBe(500);
+    expect(row[0].y + row[0].height / 2).toBe(400);
+  });
+  it('keeps the row on the board, shrinking five big boxes to fit', () => {
+    const row = soundBoxes(5, { cx: 1576, cy: 976, scale: 1.8 });
+    expect(row[0].x).toBeGreaterThanOrEqual(24);
+    expect(row[4].x + row[4].width).toBeLessThanOrEqual(1576.001);
+    expect(row[0].y + row[0].height).toBeLessThanOrEqual(976.001);
+  });
+  it('cleans what the server is sent', () => {
+    expect(cleanBoxFrame(null)).toBeNull();
+    expect(cleanBoxFrame({ cx: 'a', cy: 1, scale: 1 })).toBeNull();
+    expect(cleanBoxFrame({ cx: 9999, cy: -5, scale: 9 })).toEqual({ cx: 1576, cy: 24, scale: 1.8 });
+  });
+  it('snaps a tile into a moved box', () => {
+    const frame = { cx: 400, cy: 300, scale: 1 };
+    const [box] = soundBoxes(2, frame);
+    const at = snapTile({ id: 't', text: 'sh', x: box.x + 10, y: box.y + 10 }, 2, [], frame);
+    expect(at).not.toBeNull();
+    expect(snapTile({ id: 't', text: 'sh', x: box.x + 10, y: box.y + 10 }, 2, [])).toBeNull();
+  });
+});

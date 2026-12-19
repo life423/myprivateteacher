@@ -669,7 +669,7 @@ export default function TutorRoom() {
     }) : []),
     ...shelf.map(cardById).filter(Boolean).map((card) => ({ key: `star-${card.id}`, kind: 'card', starred: true, card, label: card.title, aria: `Add ${card.title}`, onClick: () => { void placeCard(card); } })),
   ];
-  const pinned = { items: lessonItems, title: plan?.title, planOpen: Boolean(plan), progress: plan && lessonRunner.index >= 0 ? `${lessonRunner.index + 1} of ${plan.activities.length}` : null, loadImage: loadLibraryImage, note: rowNote };
+  const pinned = { items: lessonItems, title: plan?.title, planOpen: Boolean(plan), onClosePlan: plan ? () => { setLessonOpen(false); lessonRunner.close(); } : null, progress: plan && lessonRunner.index >= 0 ? `${lessonRunner.index + 1} of ${plan.activities.length}` : null, loadImage: loadLibraryImage, note: rowNote };
 
   // The dock's one search box: tiles, sounds with their mouth cards, pictures, worksheets and games.
   const finder = {
@@ -699,9 +699,9 @@ export default function TutorRoom() {
   const showShelf = (value) => { setShelfView(value); try { sessionStorage.setItem('mpt.teacher.library', value); } catch { /* still works */ } };
   const shelfMaterial = shelfView === 'worksheets' ? 'worksheet' : 'picture';
   const libraryShelf = {
-    id: 'library', label: 'Library', dockOnly: true, search: false, heading: 'Library',
+    id: 'library', label: 'Materials', dockOnly: true, search: false, heading: 'Materials',
     content: () => <div data-library-shelf={shelfView}>
-      <div role='radiogroup' aria-label='Library shelf' className='mb-3 flex items-center gap-1'>
+      <div role='radiogroup' aria-label='Materials shelf' className='mb-3 flex items-center gap-1'>
         {[['sounds', 'Sounds'], ['pictures', 'Pictures'], ['worksheets', 'Sheets']].map(([value, label]) => <button key={value} type='button' role='radio' aria-checked={shelfView === value} onClick={() => showShelf(value)}
           className={`min-h-9 rounded-full px-2.5 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${shelfView === value ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-violet-50'}`}>{label}</button>)}
         {shelfView !== 'sounds' && <button type='button' data-browse-all aria-haspopup='dialog' onClick={() => browse(shelfMaterial)} aria-label={`Browse all ${shelfView}`}
@@ -955,6 +955,8 @@ export default function TutorRoom() {
             boxes={wb.boxes}
             boxTaps={wb.boxTaps}
             boxEpoch={wb.boxEpoch}
+            boxFrame={wb.boxFrame}
+            onBoxFrame={gameOn ? null : wb.setBoxFrame}
             onToggleSoundBox={wb.toggleSoundBox}
             canTapSoundBoxes
             lines={wb.lines}

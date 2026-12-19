@@ -4,7 +4,7 @@ import { DEFAULT_LINES, isLineSize } from '../../shared/lines.js';
 import { cleanStrip } from '../../shared/whiteboard.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board, MAX_STROKE_NUMBERS } from './stage/board.js';
-import { BOX_COUNTS, MAX_TILES, TILE_HEIGHT, clampTile, cleanTileText, tileWidth } from '../../shared/tiles.js';
+import { BOX_COUNTS, MAX_TILES, TILE_HEIGHT, cleanBoxFrame, clampTile, cleanTileText, tileWidth } from '../../shared/tiles.js';
 import { cleanBoxTap, cleanSoundBoxState } from '../../shared/soundBoxes.js';
 import { cleanPieceContent, isPictureId } from '../../shared/pieces.js';
 import { newPictureId, pictureUrl, shrinkPicture } from './materials/pictures.js';
@@ -43,7 +43,7 @@ async function sendFromLibrary(room, id, cardId) {
 export function useWhiteboard(role, send) {
   const [board] = useState(() => new Board());
   const [, setVersion] = useState(0);
-  const [settings, setSettings] = useState({ strip: true, ...cleanSoundBoxState(), lines: DEFAULT_LINES });
+  const [settings, setSettings] = useState({ strip: true, ...cleanSoundBoxState(), boxFrame: null, lines: DEFAULT_LINES });
   const [, setTileFrame] = useFrameState(0);
   const sendRef = useRef(send);
   sendRef.current = send;
@@ -424,6 +424,13 @@ export function useWhiteboard(role, send) {
     if (!tap) return false;
     return sendPageMessage({ t: 'boxes:tap', ...tap }, actionScope);
   }, [actionVersion]);
+  // The tutor moves or resizes the row: it shows at once here; `send: false` only previews.
+  const setBoxFrame = useCallback((frame, { send = true } = {}) => {
+    if (role !== 'tutor') return false;
+    const clean = frame === null ? null : cleanBoxFrame(frame);
+    writeSettings((s) => ({ ...s, boxFrame: clean }));
+    return send ? sendPageMessage({ t: 'boxes:frame', frame: clean }, actionScope) : true;
+  }, [role, actionVersion]);
   const resetSoundBoxes = useCallback(() => {
     if (role !== 'tutor') return false;
     return sendPageMessage({ t: 'boxes:reset' }, actionScope);
@@ -533,6 +540,7 @@ export function useWhiteboard(role, send) {
             strip: cleanStrip(msg.strip),
             ...cleanSoundBoxState(msg),
             lines: isLineSize(msg.lines) ? msg.lines : DEFAULT_LINES,
+            boxFrame: cleanBoxFrame(msg.boxFrame),
           });
           pageSession.current.applyBoard(msg);
           renderTiles();
@@ -657,6 +665,9 @@ export function useWhiteboard(role, send) {
         case 'strip:set':
           writeSettings((s) => ({ ...s, strip: msg.size !== undefined ? cleanStrip(msg.size) : Boolean(msg.on) }));
           return true;
+        case 'boxes:frame':
+          writeSettings((s) => ({ ...s, boxFrame: cleanBoxFrame(msg.frame) }));
+          return true;
         case 'boxes:set':
           writeSettings((s) => ({ ...s, ...cleanSoundBoxState({ boxes: msg.count, boxTaps: msg.taps, boxEpoch: msg.epoch }) }));
           return true;
@@ -710,6 +721,8 @@ export function useWhiteboard(role, send) {
     boxes: settings.boxes,
     boxTaps: settings.boxTaps,
     boxEpoch: settings.boxEpoch,
+    boxFrame: settings.boxFrame,
+    setBoxFrame,
     lines: settings.lines,
     setStrip,
     setBoxes,

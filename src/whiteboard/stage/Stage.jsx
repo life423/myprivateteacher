@@ -9,6 +9,7 @@ import Tile from './Tile.jsx';
 import PieceImage from '../objects/PieceImage.jsx';
 import PictureLayers from '../objects/PictureLayers.jsx';
 import { soundBoxAt, soundBoxButtonRect, soundTapCanFinish, SOUND_TAP_SLOP } from './soundBoxInteraction.js';
+import SoundBoxHandles from './SoundBoxHandles.jsx';
 import ObjectToolbar from '../objects/ObjectToolbar.jsx';
 import { HIGHLIGHT_OPACITY, STUDENT_HIGHLIGHTS, STUDENT_LAYER, TUTOR_HIGHLIGHTS, TUTOR_LAYER, insideBoard } from './board.js';
 import { STAGE, boardRect, clamp, letterAt } from '../../../shared/whiteboard.js';
@@ -46,6 +47,8 @@ export default function Stage({
   letters = [], // the letters the hands point at
   strip = true,
   boxes = 0,
+  boxFrame = null, // where the tutor moved the sound boxes, and how big
+  onBoxFrame = null, // tutor: move or resize the sound boxes
   boxTaps = [],
   boxEpoch = 0,
   onToggleSoundBox = null,
@@ -92,11 +95,11 @@ export default function Stage({
   const counterTap = useRef(null);
   const lastPen = useRef(-Infinity); // no Apple Pencil yet, so no touch counts as a palm
   const live = useRef({});
-  live.current = { onPoint, onLeave, onStroke, hands, handActions, canHoldHands, barApi, tiles, tileActions, pieceActions, pieces, canEditPieces, canManageTiles, strip, boxes, boxTaps, boxEpoch, onToggleSoundBox, canTapSoundBoxes, tool };
+  live.current = { onPoint, onLeave, onStroke, hands, handActions, canHoldHands, barApi, tiles, tileActions, pieceActions, pieces, canEditPieces, canManageTiles, strip, boxes, boxFrame, boxTaps, boxEpoch, onToggleSoundBox, canTapSoundBoxes, tool };
   const {
     size, sizeRef, layout, layoutRef, view, viewBox, fillTop, seen, setView, setAutoFill,
     local, boardPoint, zoomTo, zoomAroundCentre, showRect, showSoundBoxes,
-  } = useStageViewport({ me, wrapRef, live, onView, focus, strip, boxes, pieces, tiles, board, drawing });
+  } = useStageViewport({ me, wrapRef, live, onView, focus, strip, boxes, boxFrame, pieces, tiles, board, drawing });
   const gesture = useRef({ touches: new Map(), pinch: null, pan: null });
   const pointers = usePointerLifecycle(event => onPointerMove(event), event => finishPointer(event));
   const handEpoch = handActions?.interactionEpoch;
@@ -344,7 +347,7 @@ export default function Stage({
       return;
     }
     if (movable) clearSelection();
-    const target = event.button === 0 && movable && canTapSoundBoxes && onToggleSoundBox ? soundBoxAt(raw, live.current.boxes, layoutRef.current.scale) : null;
+    const target = event.button === 0 && movable && canTapSoundBoxes && onToggleSoundBox ? soundBoxAt(raw, live.current.boxes, layoutRef.current.scale, live.current.boxFrame) : null;
     if (target && !live.current.hands.some((hand) => overHand(raw, hand))) {
       capture(event);
       counterTap.current = { pointerId: event.pointerId, index: target.index, count: live.current.boxes, epoch: live.current.boxEpoch, pressed: !live.current.boxTaps.includes(target.index), x: event.clientX, y: event.clientY };
@@ -432,7 +435,7 @@ export default function Stage({
       td.x = pos.x;
       td.y = pos.y;
       tileOps?.move(td.id, pos.x, pos.y);
-      const target = soundBoxTarget({ id: td.id, text: td.text, ...pos }, live.current.boxes, live.current.tiles);
+      const target = soundBoxTarget({ id: td.id, text: td.text, ...pos }, live.current.boxes, live.current.tiles, live.current.boxFrame);
       setActiveBox(was => was === (target?.index ?? null) ? was : target?.index ?? null);
       if (tool !== 'none') point?.({ ...raw, letter: null });
       return;
@@ -453,7 +456,7 @@ export default function Stage({
         const picked = tileOps ? pickTile(raw) : null;
         if (picked) next = 'grab';
         else if (pieceActions) next = pieceGrip(raw);
-        if (!next && tool === 'none' && live.current.canTapSoundBoxes && !live.current.hands.some((hand) => overHand(raw, hand)) && soundBoxAt(raw, live.current.boxes, layoutRef.current.scale)) next = 'remove';
+        if (!next && tool === 'none' && live.current.canTapSoundBoxes && !live.current.hands.some((hand) => overHand(raw, hand)) && soundBoxAt(raw, live.current.boxes, layoutRef.current.scale, live.current.boxFrame)) next = 'remove';
       }
       setGrip(next);
     }
@@ -494,7 +497,7 @@ export default function Stage({
         Object.assign(td, clampTile(td.text, released.x + td.dx, Math.max(boardRect(live.current.strip).y, released.y + td.dy)));
       }
       if (!td.moved && manage) tileOps?.select?.(td.id);
-      const at = snapTile(td, live.current.boxes, live.current.tiles) || { x: td.x, y: td.y };
+      const at = snapTile(td, live.current.boxes, live.current.tiles, live.current.boxFrame) || { x: td.x, y: td.y };
       if (event.reason !== 'authority') {
         tileOps?.move(td.id, at.x, at.y);
         tileOps?.drop(td.id, at.x, at.y);
@@ -514,7 +517,7 @@ export default function Stage({
     const tap = counterTap.current;
     if (tap?.pointerId === event.pointerId) {
       counterTap.current = null;
-      if (soundTapCanFinish(tap, event, { canTap: live.current.canTapSoundBoxes, tool: live.current.tool, count: live.current.boxes, epoch: live.current.boxEpoch, pinching, point: toStage(event.clientX, event.clientY), scale: layoutRef.current.scale })) live.current.onToggleSoundBox?.(tap.index, tap.pressed);
+      if (soundTapCanFinish(tap, event, { canTap: live.current.canTapSoundBoxes, tool: live.current.tool, count: live.current.boxes, frame: live.current.boxFrame, epoch: live.current.boxEpoch, pinching, point: toStage(event.clientX, event.clientY), scale: layoutRef.current.scale })) live.current.onToggleSoundBox?.(tap.index, tap.pressed);
     }
     if (g.pan && g.pan.id === event.pointerId) {
       if (event.type === 'pointerup' && Number.isFinite(event.clientX) && Number.isFinite(event.clientY)) {
@@ -585,7 +588,7 @@ export default function Stage({
       pieceActions?.drop(selectedPiece.id, position.x, position.y);
     }}>
       <div ref={wrapRef} data-board-surface className='relative min-h-0 flex-1 select-none overflow-hidden'>
-      <Backdrop pointed={letters.join('')} strip={strip} boxes={boxes} lines={lines} viewBox={viewBox} bar={Boolean(fillTop)} activeBox={activeBox} boxTaps={boxTaps} />
+      <Backdrop pointed={letters.join('')} strip={strip} boxes={boxes} boxFrame={boxFrame} lines={lines} viewBox={viewBox} bar={Boolean(fillTop)} activeBox={activeBox} boxTaps={boxTaps} />
       <svg viewBox={viewBox} preserveAspectRatio='xMidYMid meet' className='pointer-events-none absolute inset-0 h-full w-full' aria-hidden='true'>
         {stackedPieces.filter(piece => !piece.content).map((piece) => (
           <PieceImage key={piece.id} piece={piece} pic={picById.get(piece.pic)} src={pictureSrc(piece.pic)} overlap={overlapState.get(piece.id)} />
@@ -671,7 +674,7 @@ export default function Stage({
           ))}
       </svg>
       {boxes > 0 && <div role='group' aria-label='Sound box counters' className='pointer-events-none absolute inset-0 z-10'>
-        {soundBoxes(boxes).map((box, index) => {
+        {soundBoxes(boxes, boxFrame).map((box, index) => {
           const rect = soundBoxButtonRect(box, layout);
           const visible = rect.x >= 0 && rect.y >= 0 && rect.x + rect.w <= size.width && rect.y + rect.h <= size.height;
           return <button key={index} type='button' data-sound-counter={index} aria-label={`Sound box ${index + 1} counter`} aria-pressed={boxTaps.includes(index)} aria-hidden={!visible || undefined} tabIndex={visible ? 0 : -1} disabled={!canTapSoundBoxes || !movable || !onToggleSoundBox}
@@ -681,6 +684,7 @@ export default function Stage({
             style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }}><span className='sr-only'>Sound {index + 1}</span></button>;
         })}
       </div>}
+      {onBoxFrame && boxes > 0 && tool === 'none' && <SoundBoxHandles boxes={boxes} frame={boxFrame} layout={layout} size={size} onFrame={onBoxFrame} />}
       {resizeHandle && !layersOpen && (!pieceDrag.current || pieceDrag.current.mode === 'resize') && <button
         type='button' data-piece-resize={selectedPiece.content?.kind || 'picture'} aria-label={`Resize ${pieceLabel.toLowerCase()}`} title='Drag to resize'
         disabled={Boolean(selectedPiece.heldBy && selectedPiece.heldBy !== me)}

@@ -14,7 +14,7 @@ function letterTone(letter, pointed) {
 }
 
 // The bottom layer: the alphabet strip (unless hidden), the board, its guide lines and the sound boxes.
-export const Backdrop = memo(function Backdrop({ pointed, strip, boxes, lines, viewBox, bar = false, activeBox = null, boxTaps = [] }) {
+export const Backdrop = memo(function Backdrop({ pointed, strip, boxes, boxFrame = null, lines, viewBox, bar = false, activeBox = null, boxTaps = [] }) {
   const board = boardRect(strip);
   const cells = stripRect(strip);
   return (
@@ -50,10 +50,10 @@ export const Backdrop = memo(function Backdrop({ pointed, strip, boxes, lines, v
           <line x1={board.x + 40} x2={board.x + board.width - 40} y1={row.base} y2={row.base} className='stroke-slate-300' />
         </g>
       ))}
-      {soundBoxes(boxes).map((box, index) => {
+      {soundBoxes(boxes, boxFrame).map((box, index) => {
         const pressed = boxTaps.includes(index);
         const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
-        return <g key={box.x}>
+        return <g key={index}>
           <rect data-sound-box={index} data-sound-pressed={pressed ? 'true' : 'false'} data-drop-target={activeBox === index ? 'true' : undefined}
             x={box.x} y={box.y} width={box.width} height={box.height} rx='16' strokeWidth='4'
             strokeDasharray={activeBox === index || pressed ? undefined : '14 10'}

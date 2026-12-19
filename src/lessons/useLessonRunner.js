@@ -66,6 +66,13 @@ export function useLessonRunner(wb, room, ready, { onLessonOpen } = {}) {
     } catch (failure) { if (live.current && ticket === loadGeneration.current) setError(failure.message); }
     finally { if (live.current && ticket === loadGeneration.current) { setLoading(false); setBusy(false); } }
   };
+  // Close the plan: the board keeps whatever is on it, and a reload doesn't reopen the plan.
+  const close = () => {
+    loadGeneration.current++; generation.current++; running.current = 0; autoStart.current = null;
+    setLesson(null); setActiveId(null); setError(null); setSavedMessage(null); setLoading(false); setBusy(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('lesson')) { url.searchParams.delete('lesson'); window.history.replaceState(window.history.state, '', url); }
+  };
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('lesson');
     if (id) void choose(id, { start: true });
@@ -181,5 +188,5 @@ export function useLessonRunner(wb, room, ready, { onLessonOpen } = {}) {
     finally { if (live.current) setSaving(false); }
   };
   const index = lesson?.activities.findIndex(activity => activity.id === activeId && mapping.current.bindings[activity.id]?.ready && mapping.current.bindings[activity.id]?.pageId === wb.pageId) ?? -1;
-  return { lesson, choices, loading, busy, error, index, activeId, saving, savedMessage, choose, reload: () => lesson && choose(lesson.id), refreshChoices, activate, saveReview, ready: ready && wb.pageReady && !wb.pagePending };
+  return { lesson, choices, loading, busy, error, index, activeId, saving, savedMessage, choose, close, reload: () => lesson && choose(lesson.id), refreshChoices, activate, saveReview, ready: ready && wb.pageReady && !wb.pagePending };
 }

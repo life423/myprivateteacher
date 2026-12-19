@@ -1,4 +1,5 @@
 import { cleanStrip } from '../../shared/whiteboard.js';
+import { cleanBoxFrame } from '../../shared/tiles.js';
 import { DEFAULT_PAGE_ID, MAX_PAGES, cleanPageTitle, isPageId } from '../../shared/pages.js';
 import { randomBytes } from 'node:crypto';
 import { DEFAULT_LINES, isLineSize } from '../../shared/lines.js';
@@ -6,16 +7,16 @@ import { cleanSoundBoxState } from '../../shared/soundBoxes.js';
 import { isPictureId } from '../../shared/pieces.js';
 import { MAX_STROKES, totalStrokes } from './limits.js';
 
-const PAGE_FIELDS = ['game', 'strokes', 'strokeById', 'seq', 'tiles', 'pieces', 'offers', 'zTop', 'order', 'strip', 'boxes', 'boxTaps', 'boxEpoch', 'lines', 'pictureIds'];
+const PAGE_FIELDS = ['game', 'strokes', 'strokeById', 'seq', 'tiles', 'pieces', 'offers', 'zTop', 'order', 'strip', 'boxes', 'boxTaps', 'boxEpoch', 'boxFrame', 'lines', 'pictureIds'];
 
 const isRestoreId = (id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
 export const freshPage = (id = DEFAULT_PAGE_ID, title = 'Board 1') => ({
   id, title, game: null, strokes: [], strokeById: new Map(), seq: 0, tiles: new Map(), pieces: new Map(), offers: new Map(),
-  zTop: 0, order: 0, strip: true, boxes: 0, boxTaps: [], boxEpoch: 0, lines: DEFAULT_LINES, pictureIds: new Set(),
+  zTop: 0, order: 0, strip: true, boxes: 0, boxTaps: [], boxEpoch: 0, boxFrame: null, lines: DEFAULT_LINES, pictureIds: new Set(),
 });
 function copyPage(source, id, title) {
   const page = freshPage(id, title);
-  for (const field of ['seq', 'zTop', 'order', 'strip', 'boxes', 'boxEpoch', 'lines']) page[field] = source[field];
+  for (const field of ['seq', 'zTop', 'order', 'strip', 'boxes', 'boxEpoch', 'boxFrame', 'lines']) page[field] = source[field];
   page.strokes = source.strokes.map(stroke => ({ ...stroke, pts: [...stroke.pts], done: true }));
   page.strokeById = new Map(page.strokes.map(stroke => [stroke.id, stroke]));
   page.tiles = new Map([...source.tiles].map(([key, tile]) => [key, { ...tile, heldBy: null }]));
@@ -29,7 +30,7 @@ function copyPage(source, id, title) {
 const pageList = room => [...room.pages.values()].map(({ id, title }) => ({ id, title }));
 export const pageHeader = room => ({ pageId: room.pageId, pageEpoch: room.pageEpoch, pages: pageList(room) });
 export const cachedPage = page => ({
-  id: page.id, title: page.title, strip: page.strip, lines: page.lines, boxes: page.boxes, boxTaps: page.boxTaps, boxEpoch: page.boxEpoch,
+  id: page.id, title: page.title, strip: page.strip, lines: page.lines, boxes: page.boxes, boxTaps: page.boxTaps, boxEpoch: page.boxEpoch, boxFrame: page.boxFrame ?? null,
   strokes: page.strokes.map(({ id, by, tool, pts, seq }) => ({ id, by, tool, pts, seq })),
   tiles: [...page.tiles.values()], pieces: [...page.pieces.values()], offers: [...page.offers.values()], pictureIds: [...pagePictureIds(page)], game: page.game,
 });
@@ -139,6 +140,7 @@ export function createPageHandlers({ boardMessage, broadcast, broadcastBoard, cl
       const page = transaction.pages.get(msg.id);
       if (!page) return;
       page.strip = cleanStrip(msg.strip);
+      page.boxFrame = cleanBoxFrame(msg.boxFrame);
       page.lines = isLineSize(msg.lines) ? msg.lines : DEFAULT_LINES;
       Object.assign(page, cleanSoundBoxState(msg));
       page.game = msg.game === null || msg.game === undefined ? null : cleanGame(msg.game) ?? null;
