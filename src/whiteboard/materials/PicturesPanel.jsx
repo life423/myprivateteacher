@@ -287,12 +287,17 @@ export default function PicturesPanel({
     prev: pageAt > 0 ? () => { setNote(null); setOpenId(docPages[pageAt - 1].id); } : null,
     next: pageAt < docPages.length - 1 ? () => { setNote(null); setOpenId(docPages[pageAt + 1].id); } : null,
   } : null;
+  // A worksheet scrolls as one long strip of its pages; the page in view is the one being worked on.
+  const pageStrip = worksheet && pic && !preparedPicture ? {
+    pages: (docPages.length ? docPages : [pic]).map(p => ({ id: p.id, w: p.w, h: p.h, src: srcFor(p.id) })),
+    go: (id) => { setNote(null); setOpenId(id); },
+  } : null;
   if (pic) return <>{importer}<PictureEditor
     source={{ pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode }}
     sharing={{ guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw, access: !student && sessionPic && !preparedPicture ? access(sessionPic, sessionPic.title || 'this picture', 'button') : null }}
     placement={{ stageApi, onAddPreparedBoxes, onAddPreparedLetter, onCropPiece, onPlace, onPlaced, ensureSessionPicture }}
     activity={activity}
-    {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked, pageNav }}
+    {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked, pageNav, pageStrip }}
   /></>;
 
   if (recent) {

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import WorksheetInk from './WorksheetInk.jsx';
-import { ChevronLeft, ChevronRight, Crosshair, Eraser, Hand, Maximize2, Minimize2, Wand2, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crosshair, Eraser, Lock, Unlock, Maximize2, Minimize2, Wand2, X } from 'lucide-react';
 
 // The worksheet page both people read together. The tutor leads: where the page is scrolled to
 // travels as a fraction of the page (screens differ in size, pixels would not line up), and the
@@ -74,8 +74,13 @@ export default function WorksheetView({ tutor = false, sheet, src, title, pages 
       <h2 className='min-w-24 flex-1 truncate px-1 text-sm font-bold text-slate-800' title={title}>{title || 'Worksheet'}</h2>
       {tutor && pages.length > 1 && <button type='button' aria-label='Next page' className={plain} disabled={index < 0 || index >= pages.length - 1} onClick={() => turn(1)}><ChevronRight className='h-5 w-5' aria-hidden='true' /></button>}
       {tutor ? <>
-        <button type='button' aria-pressed={sheet.free} title='Let the student scroll on their own' className={sheet.free ? pressed : plain} onClick={() => onChange?.({ free: !sheet.free })}>
-          <Hand className='h-4 w-4' aria-hidden='true' /><span className='hidden xl:inline'>Student scrolls</span>
+        {/* Says what the student's screen does now; pressing switches it. */}
+        <button type='button' data-student-scroll={sheet.free ? 'free' : 'follow'} aria-pressed={sheet.free}
+          aria-label={sheet.free ? 'Student can scroll on their own. Press to make them follow you' : 'Student follows your scrolling. Press to let them scroll on their own'}
+          title={sheet.free ? 'Your student can scroll on their own. Click to make their page follow yours again.' : 'Your student’s page follows yours as you scroll. Click to let them scroll on their own.'}
+          className={sheet.free ? pressed : plain} onClick={() => onChange?.({ free: !sheet.free })}>
+          {sheet.free ? <Unlock className='h-4 w-4' aria-hidden='true' /> : <Lock className='h-4 w-4' aria-hidden='true' />}
+          <span className='hidden lg:inline'>{sheet.free ? 'Student scrolls freely' : 'Student follows you'}</span>
         </button>
         {sheet.free && <button type='button' title='Bring the student to where you are' className={plain} onClick={() => onChange?.({ n: (sheet.n || 0) + 1, y: scroller.current ? fraction(scroller.current) : sheet.y })}>
           <Crosshair className='h-4 w-4' aria-hidden='true' /><span className='hidden xl:inline'>Bring student here</span>
@@ -95,7 +100,10 @@ export default function WorksheetView({ tutor = false, sheet, src, title, pages 
           {sheet.mode === 'full' ? <Minimize2 className='h-4 w-4' aria-hidden='true' /> : <Maximize2 className='h-4 w-4' aria-hidden='true' />}
           <span>{sheet.mode === 'full' ? 'Exit full view' : 'Full view'}</span>
         </button>
-        <button type='button' aria-label='Stop sharing the worksheet' title='Stop sharing (back to only you)' className={plain} onClick={onClose}><X className='h-5 w-5' aria-hidden='true' /></button>
+        <button type='button' aria-label='Stop sharing the worksheet' title='Close the worksheet on both screens. It stays in your Sheets.'
+          className={`${button} text-rose-700 hover:bg-rose-50 hover:text-rose-800`} onClick={onClose}>
+          <X className='h-4 w-4' aria-hidden='true' /><span className='hidden sm:inline'>Stop sharing</span>
+        </button>
       </> : following
         ? <span data-worksheet-following className='shrink-0 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-800'>Following your tutor</span>
         : <button type='button' data-worksheet-back className={`${button} bg-sky-600 text-white hover:bg-sky-700`} onClick={() => setFollowing(true)}>Back to tutor</button>}

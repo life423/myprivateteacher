@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, BoxSelect, Check, ChevronLeft, ChevronRight, Eye, Gift, Plus, Undo2, Wand2 } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, BoxSelect, Check, ChevronLeft, ChevronRight, Eye, Gift, Plus, Undo2, Wand2, X } from 'lucide-react';
 import { mergePictureRegions, regionAt } from './regions.js';
 import { pictureRegions } from './pictures.js';
 import { isFacePiece, nativePieceMetrics, pieceSize, startingWidth } from '../../../shared/pieces.js';
@@ -79,7 +80,7 @@ function Badge({ offer, pic, children }) {
 
 export function PictureEditor({
   source, sharing, placement, activity, worksheet, student, layout, view,
-  mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked = false, pageNav = null,
+  mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked = false, pageNav = null, pageStrip = null,
 }) {
   const { pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode } = source;
   const { guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw, access } = sharing;
@@ -120,18 +121,63 @@ export function PictureEditor({
 
   const previewArea = useRef(null);
   const [previewSize, setPreviewSize] = useState(null);
+  // In the side panel a worksheet is a scrolling strip of full-width pages with a gap between
+  // them, instead of one page shrunk to fit with empty space above and below it.
+  // A worksheet page is too small to pick parts from in the side panel, so choosing Magic select
+  // or Draw a box there opens the page big, in a window of its own.
+  const canEnlarge = layout === 'drawer' && worksheet && !student && !cropMode && !preparedPicture;
+  const [big, setBig] = useState(false);
+  const fitted = layout === 'drawer' || big;
+  const strip = layout === 'drawer' && pageStrip && !big ? pageStrip : null;
+  useEffect(() => {
+    if (!big) return undefined;
+    const close = (event) => { if (event.key === 'Escape') { event.stopPropagation(); setBig(false); } };
+    window.addEventListener('keydown', close, true);
+    return () => window.removeEventListener('keydown', close, true);
+  }, [big]);
   useLayoutEffect(() => {
-    if (!pic || layout !== 'drawer' || !previewArea.current) return undefined;
+    if (!pic || !fitted || !previewArea.current) return undefined;
     const area = previewArea.current;
     const fit = () => {
-      const width = Math.min(area.clientWidth, area.clientHeight * pic.w / pic.h);
+      const width = strip ? Math.min(area.clientWidth - 8, 768) : Math.min(area.clientWidth, area.clientHeight * pic.w / pic.h);
       setPreviewSize({ width: Math.max(1, width), height: Math.max(1, width * pic.h / pic.w) });
     };
     const observer = new ResizeObserver(fit);
     observer.observe(area);
     fit();
     return () => observer.disconnect();
-  }, [pic?.id, pic?.w, pic?.h, layout]);
+  }, [pic?.id, pic?.w, pic?.h, fitted, Boolean(strip)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Turning the page with the arrows (or opening one) scrolls it into view; scrolling to a
+  // page makes it the one being worked on once the scroll settles.
+  const scrolledTo = useRef(null);
+  const firstScroll = useRef(true);
+  useLayoutEffect(() => {
+    if (!strip || !pic || !previewSize) return;
+    if (scrolledTo.current === pic.id) { scrolledTo.current = null; return; }
+    const area = previewArea.current;
+    const page = area?.querySelector(`[data-page-id="${CSS.escape(String(pic.id))}"]`);
+    if (page) area.scrollTo({ top: area.scrollTop + page.getBoundingClientRect().top - area.getBoundingClientRect().top - 4, behavior: firstScroll.current ? 'auto' : 'smooth' });
+    firstScroll.current = false;
+  }, [pic?.id, Boolean(strip), Boolean(previewSize)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const area = previewArea.current;
+    if (!strip || !area) return undefined;
+    let timer = 0;
+    const settle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (press.current) return; // never switch pages under a drag
+        const line = area.getBoundingClientRect().top + area.clientHeight * 0.4;
+        const pages = [...area.querySelectorAll('[data-page-id]')];
+        const inView = pages.find(el => { const r = el.getBoundingClientRect(); return r.top <= line && r.bottom >= line; });
+        const id = inView?.getAttribute('data-page-id');
+        if (id && id !== String(pic?.id)) { scrolledTo.current = strip.pages.find(p => String(p.id) === id)?.id ?? null; strip.go(scrolledTo.current); }
+      }, 160);
+    };
+    area.addEventListener('scroll', settle, { passive: true });
+    return () => { area.removeEventListener('scroll', settle); clearTimeout(timer); };
+  }, [strip, pic?.id]);
 
 
   // Each picture's parts are found once, when the tutor first opens it.
@@ -302,7 +348,7 @@ export function PictureEditor({
     }
     if (part) {
       setSelection(part);
-      pickUp(event, part);
+      if (!big) pickUp(event, part); // the big window covers the board: add with the button
     } else {
       press.current = { kind: 'box', start: p };
       setBox(boxFrom(p, p));
@@ -357,7 +403,8 @@ export function PictureEditor({
   if (mode === 'magic') hint = findingRegions
     ? 'Finding selectable parts… You can still draw a box.'
     : 'Tap a photo, heading, diagram or text to select it. Draw a box for any other area.';
-  if (selection) hint = 'Drag the selected part onto the board, or use the buttons below.';
+  if (selection) hint = big ? 'Add it to the board, or give it to your student. Then pick another part.' : 'Drag the selected part onto the board, or use the buttons below.';
+  if (canEnlarge && !big && !selection) hint = 'Choose Magic select or Draw a box to open the page big and pick parts from it.';
   if (offered) hint = offered.taken ? 'Your student has taken this part.' : 'Your student can take this part once, while their tools are on.';
   if (student && takeable.length) {
     const what = takeable[0].label.toLowerCase();
@@ -372,56 +419,13 @@ export function PictureEditor({
   if (preparedPicture) hint = selectedTeachingPart?.content?.kind === 'breve' ? 'Breve selected. Adds a clean mark that you can place above a vowel.' : selectedTeachingPart?.letter ? `${selectedTeachingPart.letter} selected. Adds a letter tile in the board’s font and style.` : selectedTeachingPart?.content?.kind === 'text' ? `${selectedTeachingPart.label} selected. Adds board text with no image background.` : selection ? 'Add this piece, then choose another. The complete sheet is not placed on the board.' : 'Tap an individual letter or breve. Choose a word below, or draw a box around another picture.';
   const bright = [...available.map((o) => o.crop), ...takeable];
   const dim = `M0 0H${pic.w}V${pic.h}H0Z${bright.map((c) => `M${c.x} ${c.y}h${c.w}v${c.h}h${-c.w}Z`).join('')}`;
-  return (
-    <section aria-label='Pictures' data-library-view='preview' className={`${card} ${layout === 'drawer' ? 'picture-editor h-full min-h-0 gap-2 overflow-hidden' : ''}`}>
-      <div data-editor-control className='flex shrink-0 items-center justify-between gap-2'>
-      <button
-        type='button'
-        onClick={backToCatalog}
-        className='flex min-h-11 items-center gap-1 self-start rounded-lg px-2 text-sm font-semibold text-violet-700 hover:bg-violet-50'
-      >
-        <ArrowLeft className='h-4 w-4' aria-hidden='true' />
-        {preparedPicture ? 'Back to tutor guide' : worksheet ? 'All worksheets' : 'All pictures'}
-      </button>
-      {pageNav && <div data-page-nav className='flex shrink-0 items-center'>
-        <button type='button' aria-label='Previous page' disabled={!pageNav.prev} onClick={pageNav.prev || undefined} className='inline-flex h-11 w-11 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 disabled:opacity-30'><ChevronLeft className='h-5 w-5' aria-hidden='true' /></button>
-        <span className='whitespace-nowrap px-1 text-xs font-bold text-slate-700'>{pageNav.label}</span>
-        <button type='button' aria-label='Next page' disabled={!pageNav.next} onClick={pageNav.next || undefined} className='inline-flex h-11 w-11 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 disabled:opacity-30'><ChevronRight className='h-5 w-5' aria-hidden='true' /></button>
-      </div>}
-      {student && guidePic && guidePic !== pic.id && (
-        <div role='status' className='flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800'>
-          <span className='h-2 w-2 shrink-0 rounded-full bg-sky-500' aria-hidden='true' />
-          <span className='min-w-0 flex-1'>Your tutor picked a different picture.</span>
-          <button type='button' onClick={() => setOpenId(guidePic)} className='rounded-full bg-white px-2.5 py-0.5 text-xs font-bold shadow-sm ring-1 ring-sky-200 hover:bg-sky-50'>
-            Show me
-          </button>
-        </div>
-      )}
-      {student && guidePic === pic.id && <p className='text-sm font-semibold text-sky-700'>Your tutor picked this one.</p>}
-      {!student && peerPic === sessionPic?.id && <p className='text-sm font-semibold text-violet-700'>Your student is looking at this too.</p>}
-      {onGuide && !preparedPicture && (
-        <button
-          type='button'
-          aria-pressed={guiding}
-          disabled={busy || !src}
-          onClick={showCurrentPicture}
-          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold ${
-            guiding ? 'bg-sky-500 text-white hover:bg-sky-600' : 'bg-sky-50 text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100'
-          }`}
-        >
-          <Eye className='h-4 w-4' aria-hidden='true' />
-          {guiding ? 'Showing on your student’s screen · Stop' : 'Show student'}
-        </button>
-      )}
-      {access}
-      </div>
-      <div data-editor-preview ref={previewArea} className={layout === 'drawer' ? 'flex min-h-0 flex-1 items-center justify-center' : ''}>
-      <div style={layout === 'drawer' && previewSize ? previewSize : undefined} className='relative max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white'>
+  const currentPage = (
+      <div style={fitted && previewSize ? previewSize : undefined} className='relative max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white'>
         {src ? <img
           src={src}
           alt=''
           draggable={false}
-          className={layout === 'drawer' ? 'block h-full w-full select-none object-contain' : 'block w-full select-none'}
+          className={fitted ? 'block h-full w-full select-none object-contain' : 'block w-full select-none'}
         /> : <div role='status' className='flex h-full min-h-32 items-center justify-center p-4 text-center text-sm text-slate-600'>
           {preview.status === 'error' ? <div><p>This card could not be loaded.</p><button type='button' onClick={() => setPreviewAttempt((attempt) => attempt + 1)} className={`${secondary} mt-2`}>Retry card</button></div> : 'Loading card…'}
         </div>}
@@ -454,6 +458,64 @@ export function PictureEditor({
             </Badge>
           ))}
       </div>
+  );
+  const editor = (
+    <section aria-label={big ? 'Pick parts of the worksheet' : 'Pictures'} data-library-view='preview' data-big-page={big ? '' : undefined} role={big ? 'dialog' : undefined} aria-modal={big || undefined}
+      className={`${card} ${big ? 'picture-editor fixed inset-2 z-[81] mx-auto flex max-w-6xl flex-col gap-2 overflow-hidden shadow-2xl sm:inset-6' : layout === 'drawer' ? 'picture-editor h-full min-h-0 gap-2 overflow-hidden' : ''}`}>
+      {/* Wraps as whole buttons, never squeezing a label onto two lines. */}
+      <div data-editor-control data-editor-header className='flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 [&_button]:whitespace-nowrap'>
+      {big ? <button type='button' data-big-page-done onClick={() => setBig(false)} className='order-last ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700 hover:bg-slate-200'>
+        <X className='h-4 w-4' aria-hidden='true' />Done
+      </button> : <button
+        type='button'
+        onClick={backToCatalog}
+        className='flex min-h-11 items-center gap-1 self-start rounded-lg px-2 text-sm font-semibold text-violet-700 hover:bg-violet-50'
+      >
+        <ArrowLeft className='h-4 w-4' aria-hidden='true' />
+        {preparedPicture ? 'Back to tutor guide' : worksheet ? 'All worksheets' : 'All pictures'}
+      </button>}
+      {pageNav && <div data-page-nav className='flex shrink-0 items-center'>
+        <button type='button' aria-label='Previous page' disabled={!pageNav.prev} onClick={pageNav.prev || undefined} className='inline-flex h-11 w-11 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 disabled:opacity-30'><ChevronLeft className='h-5 w-5' aria-hidden='true' /></button>
+        <span className='whitespace-nowrap px-1 text-xs font-bold text-slate-700'>{pageNav.label}</span>
+        <button type='button' aria-label='Next page' disabled={!pageNav.next} onClick={pageNav.next || undefined} className='inline-flex h-11 w-11 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 disabled:opacity-30'><ChevronRight className='h-5 w-5' aria-hidden='true' /></button>
+      </div>}
+      {student && guidePic && guidePic !== pic.id && (
+        <div role='status' className='flex flex-wrap items-center gap-2 rounded-xl bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800'>
+          <span className='h-2 w-2 shrink-0 rounded-full bg-sky-500' aria-hidden='true' />
+          <span className='min-w-0 flex-1'>Your tutor picked a different picture.</span>
+          <button type='button' onClick={() => setOpenId(guidePic)} className='rounded-full bg-white px-2.5 py-0.5 text-xs font-bold shadow-sm ring-1 ring-sky-200 hover:bg-sky-50'>
+            Show me
+          </button>
+        </div>
+      )}
+      {student && guidePic === pic.id && <p className='text-sm font-semibold text-sky-700'>Your tutor picked this one.</p>}
+      {!student && peerPic === sessionPic?.id && <p className='text-sm font-semibold text-violet-700'>Your student is looking at this too.</p>}
+      {onGuide && !preparedPicture && (
+        <button
+          type='button'
+          aria-pressed={guiding}
+          disabled={busy || !src}
+          onClick={showCurrentPicture}
+          className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold ${
+            guiding ? 'bg-sky-500 text-white hover:bg-sky-600' : 'bg-sky-50 text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100'
+          }`}
+        >
+          <Eye className='h-4 w-4' aria-hidden='true' />
+          {guiding ? 'Showing on your student’s screen · Stop' : 'Show student'}
+        </button>
+      )}
+      {access}
+      </div>
+      <div data-editor-preview ref={previewArea} className={strip ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-xl bg-slate-100 p-1' : fitted ? 'flex min-h-0 flex-1 items-center justify-center' : ''}>
+      {strip ? <div data-page-strip className='flex flex-col items-center gap-3'>
+        {strip.pages.map((p, i) => p.id === pic.id
+          ? <div key={p.id} data-page-id={p.id} data-current-page=''>{currentPage}</div>
+          : <button key={p.id} type='button' data-page-id={p.id} aria-label={`Open page ${i + 1}`} onClick={() => strip.go(p.id)}
+            style={previewSize ? { width: previewSize.width, height: previewSize.width * p.h / p.w } : undefined}
+            className='block max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>
+            <img src={p.src} alt='' loading='lazy' draggable={false} className='block h-full w-full select-none object-contain' />
+          </button>)}
+      </div> : currentPage}
       </div>
       {!student && (
         <div data-editor-control role='group' aria-label='How to select' className='grid shrink-0 grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1'>
@@ -465,7 +527,7 @@ export function PictureEditor({
               key={value}
               type='button'
               aria-pressed={mode === value}
-              onClick={() => { setMode(value); setSelection(null); setHover(null); }}
+              onClick={() => { setMode(value); setSelection(null); setHover(null); if (canEnlarge) setBig(true); }}
               className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-bold ${
                 mode === value ? 'bg-white text-violet-700 shadow' : 'text-slate-600 hover:text-violet-700'
               }`}
@@ -488,7 +550,7 @@ export function PictureEditor({
       {!cropMode && (!student || (selection && (chosen || chosenRegion) && canTake)) && (
         <button type='button' disabled={busy || !src || (preparedPicture && !selection)} onClick={(event) => place(selection || (!student && face) || defaultPictureCrop(pic), undefined, undefined, chosen?.id, chosenRegion?.id, { keepOpen: !student && keepPictureLibraryOpen(event, view.keepOpen) })} className={primary}>
           <Plus className='h-4 w-4' aria-hidden='true' />
-          {preparedPicture && busy ? 'Adding piece…' : selection || preparedPicture ? 'Add selected part to board' : face ? 'Add face' : 'Add picture to board'}
+          {preparedPicture && busy ? 'Adding piece…' : selection || preparedPicture ? 'Add selected part to board' : face ? 'Add face' : worksheet ? 'Add worksheet to board' : 'Add picture to board'}
         </button>
       )}
       {!cropMode && !student && face && !preparedPicture && <button type='button' disabled={busy || !src} onClick={(event) => place(defaultPictureCrop(pic), undefined, undefined, undefined, undefined, { keepOpen: keepPictureLibraryOpen(event, view.keepOpen) })} className={secondary}>Add whole card</button>}
@@ -535,4 +597,9 @@ export function PictureEditor({
       )}
     </section>
   );
+  if (!big) return editor;
+  return createPortal(<>
+    <div aria-hidden='true' className='fixed inset-0 z-[80] bg-slate-900/50' onClick={() => setBig(false)} />
+    {editor}
+  </>, document.body);
 }
