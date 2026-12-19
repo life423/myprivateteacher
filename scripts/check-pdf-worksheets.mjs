@@ -50,7 +50,7 @@ try {
 
   // The worksheet list: the teaching dock's Library, then Sheets.
   const openSheets = async (page) => {
-    await page.getByRole('tab', { name: 'Library' }).first().click();
+    await page.getByRole('tab', { name: 'Materials' }).first().click();
     await page.getByRole('radio', { name: 'Sheets' }).first().click();
     await page.locator('[data-browse-all]').first().click();
   };
