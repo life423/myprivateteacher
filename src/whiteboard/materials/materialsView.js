@@ -1,5 +1,6 @@
 // Library appears only in the tutor's teaching dock; Pictures and Worksheets only outside it.
-const MATERIAL_TABS = ['letters', 'library', 'pictures', 'worksheets'];
+// Helper is the tutor's private lesson helper, shown only when it is set up.
+const MATERIAL_TABS = ['letters', 'library', 'pictures', 'worksheets', 'helper'];
 export const emptyMaterialsView = () => cleanMaterialsView({});
 export function cleanMaterialsView(input) {
   const value = input && typeof input === 'object' ? input : {};

@@ -1,5 +1,5 @@
 import { TutorLessonControls } from './controls/TutorLessonControls.jsx';
-import LessonHelper, { LessonHelperButton, useLessonHelperAvailable } from './controls/LessonHelper.jsx';
+import LessonHelper, { HelperTabLabel, useLessonHelperAvailable, useLessonHelperChat } from './controls/LessonHelper.jsx';
 import { usePictureLibrary } from './materials/usePictureLibrary.js';
 import LessonPanel from '../lessons/LessonPanel.jsx';
 import { lessonAssetUrl } from '../lessons/api.js';
@@ -299,7 +299,6 @@ export default function TutorRoom() {
   const gameName = GAMES.find(game => game.id === gameView?.id)?.name;
   // The tutor's private lesson helper, and what it is told about the lesson on screen.
   const helperAvailable = useLessonHelperAvailable();
-  const [helperOpen, setHelperOpen] = useState(false);
   const [helperStudent, setHelperStudent] = useState(() => lessonStudent(sessionStorage));
   const helperContext = () => {
     const onPage = new Set((wb.pieces || []).map(piece => piece.pic));
@@ -314,6 +313,7 @@ export default function TutorRoom() {
       score: typeof gameView?.score === 'string' ? gameView.score : '',
     };
   };
+  const helperChat = useLessonHelperChat({ context: helperContext });
   // For the wrap-up after End lesson: which games this lesson played.
   const gamesPlayed = useRef([]);
   useEffect(() => {
@@ -941,7 +941,6 @@ export default function TutorRoom() {
           {worksheetShortcut(true)}
           {(!activePanel || gamesOpen || lessonOpen) && pictureLibraryShortcut(true)}
           {guideShortcut()}
-          {helperAvailable && <LessonHelperButton open={helperOpen} onToggle={() => setHelperOpen(open => !open)} />}
         </TopBar>
         {joinHelp.hintVisible && <StudentJoinHint code={room.code} site={window.location.host} onDismiss={joinHelp.dismissHint} />}
         </div>
@@ -1047,6 +1046,10 @@ export default function TutorRoom() {
           libraryShelf,
           { ...libraryTab('picture', 'Pictures'), dockHidden: true },
           { ...libraryTab('worksheet', 'Worksheets'), dockHidden: true },
+          ...(helperAvailable ? [{ id: 'helper', label: 'Helper', dockLabel: <HelperTabLabel />, heading: 'Lesson helper', search: false, fill: true, last: true,
+            content: () => <LessonHelper chat={helperChat} student={helperStudent} context={helperContext} wordsDisabled={status !== 'open'}
+              onStudent={(name) => { rememberLessonStudent(sessionStorage, name); setHelperStudent(lessonStudent(sessionStorage)); }}
+              onWord={(tiles) => { wb.clearTiles(); wb.addTiles(tiles.join(' ')); layout.current?.closeSheet(); }} /> }] : []),
         ]} lesson={{ trigger: plansTrigger, open: false, onOpen: () => setLessonOpen(true), title: lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans', detail: lessonRunner.lesson ? `${lessonRunner.lesson.title}${lessonRunner.index >= 0 ? ` · ${lessonRunner.index + 1}/${lessonRunner.lesson.activities.length}` : ''}` : null, content: null }} activity={{
           open: gamesOpen,
           onOpen: () => setGamesOpen(true),
@@ -1090,7 +1093,6 @@ export default function TutorRoom() {
         }} />
       </> : libraryBody}
     </MaterialDialog>
-    {helperAvailable && <LessonHelper open={helperOpen} onClose={() => setHelperOpen(false)} student={helperStudent} onStudent={(name) => { rememberLessonStudent(sessionStorage, name); setHelperStudent(lessonStudent(sessionStorage)); }} context={helperContext} />}
     {gameUndo && !gameOn && undoToast}
     {/* No size: only its progress bar (fixed) and, for a long PDF, its page picker show. */}
     {backgroundImport && <div data-background-import className='h-0 w-0 overflow-hidden'>

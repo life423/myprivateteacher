@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import express from 'express';
-import { cleanLessonContext, createLessonChat, lessonBrief, lessonChatRoutes } from './lessonChat.js';
+import { cleanLessonContext, cleanWords, createLessonChat, lessonBrief, lessonChatRoutes, studentProfile, unnamed } from './lessonChat.js';
 import { createLessonNotes } from './lessonNotes.js';
 import { memoryLessonCollection } from './lessonFixtures.js';
 
@@ -14,7 +14,7 @@ beforeEach(async () => {
   calls = [];
   const notes = createLessonNotes({ collection: memoryLessonCollection() });
   await notes.save(OWNER, '33333333-3333-4333-8333-333333333331', { note: 'Maya Lopez mixed up ch and sh.', student: 'Maya Lopez', endedAt: Date.parse('2026-12-10T16:00:00Z'), sounds: [{ sound: 'sh', status: 'working' }] });
-  chat = createLessonChat({ notes, writer: { write: async (request) => { calls.push(request); return 'Try shop, fish and wish with [Student].'; } } });
+  chat = createLessonChat({ notes, writer: { write: async (request) => { calls.push(request); return { reply: 'Try shop, fish and wish with [Student].', words: [{ word: 'shop', tiles: ['sh', 'o', 'p'] }, { word: 'Fish', tiles: ['f', 'i', 's'] }] }; } } });
   const app = express();
   app.use('/api/lesson-chat', lessonChatRoutes({ chat, currentTutor: async (req) => (req.get('x-fixture-owner') ? { id: req.get('x-fixture-owner') } : null), sameSite: (req) => !req.get('origin') || req.get('origin') === origin }));
   server = http.createServer(app);
@@ -32,7 +32,10 @@ describe('lesson helper', () => {
   it('answers with the lesson and recent notes, never sending the name', async () => {
     const res = await post({ student: 'Maya Lopez', context, messages: [{ role: 'user', text: 'More words for Maya?' }, { role: 'assistant', text: 'ship' }, { role: 'user', text: 'Five more please' }] });
     expect(res.status).toBe(200);
-    expect((await res.json()).reply).toBe('Try shop, fish and wish with Maya.');
+    const body = await res.json();
+    expect(body.reply).toBe('Try shop, fish and wish with Maya.');
+    expect(body.words).toEqual([{ word: 'shop', tiles: ['sh', 'o', 'p'] }, { word: 'fish', tiles: ['f', 'i', 's', 'h'] }]);
+    expect(calls[0].schema.name).toBe('lesson_helper_reply');
     const sent = JSON.stringify(calls[0]);
     expect(sent).not.toMatch(/maya|lopez/i);
     expect(calls[0].instructions).toContain('> Step 2: Blend sh. Targets: ship, shop');
@@ -56,7 +59,23 @@ describe('lesson helper', () => {
     for (let i = 0; i < 40; i += 1) await busy.ask(OWNER, { messages: [{ role: 'user', text: 'q' }] });
     await expect(busy.ask(OWNER, { messages: [{ role: 'user', text: 'q' }] })).rejects.toMatchObject({ status: 429 });
     time = 11 * 60_000;
-    await expect(busy.ask(OWNER, { messages: [{ role: 'user', text: 'q' }] })).resolves.toBe('ok');
+    await expect(busy.ask(OWNER, { messages: [{ role: 'user', text: 'q' }] })).resolves.toEqual({ reply: 'ok', words: [] });
+  });
+  it('writes "your student" with a capital where a sentence or line starts', () => {
+    expect(unnamed('[Student] is ready. Ask [Student] to read.\n- [Student] blends well')).toBe('Your student is ready. Ask your student to read.\n- Your student blends well');
+  });
+  it('keeps only real words, with tiles that spell them', () => {
+    expect(cleanWords([{ word: 'ship', tiles: ['sh', 'i', 'p'] }, { word: 'ship', tiles: [] }, { word: 'no way', tiles: [] }, { word: 'rain', tiles: ['ra', 'n'] }])).toEqual([{ word: 'ship', tiles: ['sh', 'i', 'p'] }, { word: 'rain', tiles: ['r', 'a', 'i', 'n'] }]);
+  });
+  it('finds sound marks and mix-ups for the chips', async () => {
+    expect(studentProfile([{ note: 'Drew confused e and i in pen. Mixed up b with d.', sounds: [{ sound: 'e', status: 'working' }] }])).toEqual({ sounds: [{ sound: 'e', status: 'working' }], mixups: [['e', 'i'], ['b', 'd']] });
+    const res = await fetch(`${origin}/api/lesson-chat/student`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-fixture-owner': OWNER }, body: JSON.stringify({ student: 'Maya Lopez' }) });
+    expect(await res.json()).toEqual({ sounds: [{ sound: 'sh', status: 'working' }], mixups: [['ch', 'sh']] });
+  });
+  it('keeps to the lesson and to taught sounds', () => {
+    const brief = lessonBrief({ student: 'Maya', context: cleanLessonContext({}), notes: [{ note: '', sounds: [{ sound: 'sh', status: 'secure' }], endedAt: 0 }] });
+    expect(brief).toContain('Stay on this lesson');
+    expect(brief).toContain('only sounds [Student] has been taught');
   });
   it('says when it is not set up', async () => {
     await expect(createLessonChat({}).ask(OWNER, { messages: [{ role: 'user', text: 'q' }] })).rejects.toMatchObject({ status: 503 });
