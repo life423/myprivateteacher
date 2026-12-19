@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import '@fontsource-variable/lexend';
 import { Maximize2 } from 'lucide-react';
 import { matchingLetters } from './materialsView.js';
 import { BOX_COUNTS, MAX_TILES, tileKind } from '../../../shared/tiles.js';

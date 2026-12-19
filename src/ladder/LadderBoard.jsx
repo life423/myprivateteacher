@@ -2,7 +2,6 @@ import { useLayoutEffect } from 'react';
 import { Check, MoveHorizontal, Volume2, X } from 'lucide-react';
 import { useLadderSpace } from './useLadderSpace.js';
 import './ladder.css';
-import '@fontsource-variable/lexend';
 import { tileKind } from '../../shared/tiles.js';
 import { useTileDrag } from '../useTileDrag.js';
 

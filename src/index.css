@@ -1,3 +1,4 @@
+/* Lexend for every page, in the one stylesheet (components don't import it again). */
 @import '@fontsource-variable/lexend';
 @tailwind base;
 @tailwind components;

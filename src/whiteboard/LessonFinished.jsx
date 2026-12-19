@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { Link } from '../router.jsx';
-import '@fontsource-variable/lexend';
 
 const dots = { backgroundImage: 'radial-gradient(#f3e3b5 1px, transparent 1.2px)', backgroundSize: '22px 22px' };
 

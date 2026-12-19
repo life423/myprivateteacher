@@ -11,6 +11,7 @@ const PHOTOS = import.meta.glob('../assets/articulation/photos/*.{jpg,jpeg,png,w
 // 640px-wide copies for small pictures (the public mouth pictures page), so a phone doesn't
 // download the full card photo to show it at a quarter of the screen.
 const SMALL_PHOTOS = import.meta.glob('../assets/articulation/photos/small/*.webp', { eager: true, query: '?url', import: 'default' });
+const PHONE_PHOTOS = import.meta.glob('../assets/articulation/photos/small-360/*.webp', { eager: true, query: '?url', import: 'default' });
 
 const diagramFor = (id) => DIAGRAMS[`../assets/articulation/${id}.svg`] || null;
 // The photo file for a photo key: src/assets/articulation/photos/<key>.webp (or .jpg, .png).
@@ -25,9 +26,21 @@ export const photoFor = (key) => fileFor(key) || fileFor(FRONT_PHOTO_STAND_INS[k
 
 // The small copy of the same photo as photoFor, or null if it has none.
 export function smallPhotoFor(key) {
-  const full = photoFor(key);
-  const name = full && Object.keys(PHOTOS).find((file) => PHOTOS[file] === full)?.split('/').pop().replace(/\.\w+$/, '');
+  const name = photoName(key);
   return (name && SMALL_PHOTOS[`../assets/articulation/photos/small/${name}.webp`]) || null;
+}
+
+// A srcset of the 360px and 640px copies, so a phone downloads the smaller one; or undefined.
+export function smallPhotoSrcSet(key) {
+  const name = photoName(key);
+  const phone = name && PHONE_PHOTOS[`../assets/articulation/photos/small-360/${name}.webp`];
+  const small = smallPhotoFor(key);
+  return phone && small ? `${phone} 360w, ${small} 640w` : undefined;
+}
+
+function photoName(key) {
+  const full = photoFor(key);
+  return full && Object.keys(PHOTOS).find((file) => PHOTOS[file] === full)?.split('/').pop().replace(/\.\w+$/, '');
 }
 
 // 'photo' (its own), 'stand-in' (the closest group's) or 'missing'.
