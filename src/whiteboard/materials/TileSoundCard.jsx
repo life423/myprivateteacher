@@ -4,7 +4,6 @@ import { photoFor } from '../../articulation/ArticulationCard.jsx';
 import { phonemeDiagramUrl } from '../../articulation/phonemeDiagrams.js';
 import { TILE_COLORS } from '../../../shared/tileColors.js';
 import { tileKind } from '../../../shared/tiles.js';
-import { PLACE_AS, PLACE_AS_LABEL } from './libraryCatalog.js';
 import { cardMatchesSound, soundsForTile } from './soundShelf.js';
 import { tilesFor } from './dockFinder.js';
 
@@ -13,7 +12,7 @@ const action = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded
 
 // What a letter tile on the board says: its mouth photo and diagram, how to make the sound,
 // and one tap to put the mouth card, the keyword's tiles or its sound boxes on the board.
-export default function TileSoundCard({ text, library = [], placeAs = 'mouth', onPlaceAs, onPlace, onBuildWord, disabled = false }) {
+export default function TileSoundCard({ text, library = [], onPlace, onBuildWord, disabled = false }) {
   const sounds = soundsForTile(text);
   const [chosen, setChosen] = useState(sounds[0]?.id || null);
   const sound = sounds.find((item) => item.id === chosen) || sounds[0];
@@ -48,11 +47,8 @@ export default function TileSoundCard({ text, library = [], placeAs = 'mouth', o
     </div>
     <p className='text-sm leading-6 text-slate-700'>{card.instruction}</p>
     {libraryCard && <div className='space-y-2 rounded-xl bg-violet-50/60 p-2'>
-      <div role='radiogroup' aria-label='Place as' className='flex flex-wrap gap-1'>
-        {PLACE_AS.map((option) => <button key={option} type='button' role='radio' aria-checked={placeAs === option} onClick={() => onPlaceAs(option)} className={chip(placeAs === option)}>{PLACE_AS_LABEL[option]}</button>)}
-      </div>
-      <button type='button' disabled={disabled} onClick={() => onPlace(libraryCard, placeAs)} className={`${action} w-full bg-violet-600 text-white hover:bg-violet-700`}>
-        <Plus className='h-4 w-4' aria-hidden='true' />Add {PLACE_AS_LABEL[placeAs].toLowerCase()} to the board</button>
+      <button type='button' disabled={disabled} onClick={() => onPlace(libraryCard, 'card')} className={`${action} w-full bg-violet-600 text-white hover:bg-violet-700`}>
+        <Plus className='h-4 w-4' aria-hidden='true' />Add the mouth card to the board</button>
     </div>}
     {word.length > 0 && <div className='flex flex-wrap gap-2'>
       <button type='button' disabled={disabled} onClick={() => onBuildWord(word, false)} className={`${action} flex-1 bg-white text-violet-800 ring-1 ring-inset ring-violet-200 hover:bg-violet-50`}>Add “{sound.keyword}” as tiles</button>

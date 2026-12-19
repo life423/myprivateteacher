@@ -91,9 +91,14 @@ try {
     await shelf.locator('[data-library-card="mouth-1"]').waitFor();
     let shown = await ids();
     assert.deepEqual(shown, ['mouth-1', 'mouth-2', 'mouth-3', 'mouth-4'], `mouth view: ${shown}`);
+    // One Add per mouth card, for the whole card: no Mouth / Diagram / Both / Card row.
+    assert.equal(await shelf.getByRole('radiogroup', { name: 'Place as' }).count(), 0);
+    assert.equal((await shelf.getByRole('button', { name: 'Add Lip Popper', exact: true }).textContent()).trim(), 'Add');
     await tutor.screenshot({ path: join(out, `${name}-mouth.png`) });
+    await tap(shelf.getByRole('button', { name: 'Add Lip Popper', exact: true }));
+    await student.waitForFunction(() => window.smokeReceived.some((m) => m.t === 'pic:add' && m.pic?.library === 'mouth-1'));
 
-    // Word pictures: only the drawings, with a chip for each teaching set and no Place as.
+    // Word pictures: only the drawings, with a chip for each teaching set.
     await tap(kinds.getByRole('radio', { name: 'Word pictures' }));
     await shelf.locator('[data-library-card="sound-apple"]').waitFor();
     shown = await ids();

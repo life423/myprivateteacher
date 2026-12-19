@@ -125,7 +125,7 @@ export async function checkCameraCorners({ tutor, student }, { out, materials, m
   await button(tutor, 'Turn camera on').click();
   await checkCorner(tutor, 'right');
   await materials(tutor, 'Pictures');
-  await button(tutor.locator('#tutor-picture-library'), 'Add face from Smoke card 01').click();
+  await button(tutor.locator('#tutor-picture-library'), 'Add Smoke card 01').click();
   await expect(student.locator('[data-picture-piece]')).toHaveCount(1);
   const footer = tutor.locator('[data-board-footer]');
   const layouts = [];

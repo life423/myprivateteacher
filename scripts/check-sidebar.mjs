@@ -113,15 +113,15 @@ export async function checkSidebar(room, { out, drag, activate, materials, sizes
   }
   await layout(tutor, 1440, 900);
   await materials(tutor, 'Pictures');
-  await button(library, 'Add face from Smoke card 01').click();
+  await button(library, 'Add Smoke card 01').click();
   await expect(student.locator('[data-picture-piece]')).toHaveCount(1);
   await expect(tutor.getByRole('list', { name: 'Recent pictures' })).toBeVisible();
   await shot(mobile ? 'touch-recent' : 'recent');
-  await button(sidebar, 'Add face from Smoke card 01').click();
+  await button(sidebar, 'Add Smoke card 01').click();
   await expect(student.locator('[data-picture-piece]')).toHaveCount(2);
   await button(sidebar, 'Browse all pictures').click();
   await library.getByRole('checkbox', { name: 'Keep library open' }).check();
-  await button(library, 'Add face from Smoke card 02').click();
+  await button(library, 'Add Smoke card 02').click();
   await expect(student.locator('[data-picture-piece]')).toHaveCount(3);
   await expect(library).toBeInViewport();
   await library.getByRole('checkbox', { name: 'Keep library open' }).uncheck();
