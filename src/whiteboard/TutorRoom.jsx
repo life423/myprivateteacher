@@ -11,7 +11,9 @@ import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
 import SoundShelf from './materials/SoundShelf.jsx';
-import { placeLibraryCard } from './materials/placeLibraryCard.js';
+import { placeLibraryCard, placeSessionPicture } from './materials/placeLibraryCard.js';
+import { findInDock } from './materials/dockFinder.js';
+import DockResults from './materials/DockResults.jsx';
 import { SHELF_EVENT, loadLessonShelf } from './materials/libraryCatalog.js';
 import { tileKind } from '../../shared/tiles.js';
 import { isSoundCard } from './materials/soundShelf.js';
@@ -662,6 +664,18 @@ export default function TutorRoom() {
   ];
   const pinned = { items: lessonItems, title: plan?.title, planOpen: Boolean(plan), progress: plan && lessonRunner.index >= 0 ? `${lessonRunner.index + 1} of ${plan.activities.length}` : null, loadImage: loadLibraryImage, note: rowNote };
 
+  // The dock's one search box: tiles, sounds with their mouth cards, pictures, worksheets and games.
+  const finder = {
+    placeholder: 'Search, or type a word like ship',
+    render: (query) => <DockResults query={query} found={findInDock(query, { library, pictures: wb.pictures, games: GAMES })} loadImage={loadLibraryImage}
+      srcFor={(id) => pictureUrl(room.code, id)} disabled={status !== 'open'} note={rowNote}
+      onAddTiles={(tiles) => wb.addTiles(tiles.join(' '))}
+      onPlaceCard={(card) => { void placeCard(card); }}
+      onPlacePicture={(picture) => { const result = placeSessionPicture({ picture, place: wb.pieceActions.add, stageApi }); if (result.placed?.length) rememberMaterial(picture.id); setRowNote(result.error || null); }}
+      onOpenSheet={(sheet) => openPicture({ id: sheet.id })}
+      onOpenGame={(game) => { if (game.id === 'ladder' || game.id === 'bingo') setSetup(game.id); else startGame(game.id); }} />,
+  };
+
   const libraryTab = (material, label) => ({
     id: material + 's', label, browse: () => browse(material),
     actions: <SessionImageActions popupVideo={popupVideo} key={`${wb.pageId}:${wb.pageEpoch}:${material}`}
@@ -931,7 +945,7 @@ export default function TutorRoom() {
       onPanelChange={setPanelState}
       panels={[{
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
-        content: <MaterialsWorkspace pinned={pinned} shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
+        content: <MaterialsWorkspace pinned={pinned} finder={finder} shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
           { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} onBrowseMarks={() => browse('marks')} marksDisabled={marksDisabled} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!gameOn ? () => stageApi.current?.showSoundBoxes() : null} /> },
           { id: 'sounds', label: 'Sounds', dockOnly: true, placeholder: 'Find a sound, like sh',
             content: (query) => <SoundShelf query={query}

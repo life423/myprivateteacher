@@ -12,7 +12,15 @@ export async function placeLibraryCard({ card, placeAs, pictures = [], addFromLi
     picture = { ...card, ...result, library: card.id };
   }
   const chosen = placeAs ? placeAsCrops(card, placeAs) : [];
-  const crops = chosen.length ? chosen : [libraryFaceCrop(card) || defaultPictureCrop(card)];
+  return placeCrops(picture, chosen.length ? chosen : [libraryFaceCrop(card) || defaultPictureCrop(card)], { place, stageApi });
+}
+
+// A picture already in this lesson (an upload) goes on the board whole.
+export const placeSessionPicture = ({ picture, place, stageApi }) => picture && place
+  ? placeCrops(picture, [defaultPictureCrop(picture)], { place, stageApi })
+  : { error: 'This picture could not be added.' };
+
+function placeCrops(picture, crops, { place, stageApi }) {
   const placed = [];
   for (const crop of crops) {
     const stage = stageApi?.current;
