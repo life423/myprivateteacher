@@ -6,7 +6,10 @@ import { isLessonId } from './lessons.js';
 
 export const SITE_NAME = 'My Private Teacher';
 export const SITE_URL = 'https://myprivateteacher.com';
-export const OG_IMAGE = `${SITE_URL}/og-image.jpg`;
+export const OG_IMAGE = `${SITE_URL}/og-site.jpg`; // a new name, so sites that cached the old picture fetch this one
+// The link-preview picture for the games pages (scripts/make-share-images.mjs makes both).
+export const OG_GAMES_IMAGE = `${SITE_URL}/og-games.jpg`;
+const shareImage = (page) => page.image || (page.path === '/games' || GAME_PAGES.some(game => game.path === page.path) ? OG_GAMES_IMAGE : OG_IMAGE);
 
 const ORGANIZATION = { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: SITE_NAME, url: `${SITE_URL}/`, logo: `${SITE_URL}/icon-512.png` };
 
@@ -295,6 +298,8 @@ export function headTags(page) {
       `<meta property='og:url' content='${escapeHtml(url)}' />`,
       `<meta property='og:title' content='${escapeHtml(page.title)}' />`,
       `<meta property='og:description' content='${escapeHtml(page.description)}' />`,
+      `<meta property='og:image' content='${escapeHtml(shareImage(page))}' />`,
+      `<meta name='twitter:image' content='${escapeHtml(shareImage(page))}' />`,
     );
     for (const data of page.jsonLd || []) tags.push(`<script type='application/ld+json'>${jsonForScript(data)}</script>`);
   } else {
@@ -310,6 +315,8 @@ const GENERIC = [
   /<meta property='og:url'[^>]*>\s*/,
   /<meta property='og:title'[^>]*>\s*/,
   /<meta property='og:description'[^>]*>\s*/,
+  /<meta property='og:image' [^>]*>\s*/,
+  /<meta name='twitter:image'[^>]*>\s*/,
 ];
 
 // index.html (as built) with this page's head tags, and its prerendered body if there is one.
