@@ -750,10 +750,10 @@ export default function TutorRoom() {
   );
 
   const worksheetShortcut = (compact = false) => <>
-    <button type='button' data-share-worksheet title='Open a PDF or picture and read it together' onClick={() => worksheetInput.current?.click()}
+    <button type='button' data-share-worksheet aria-label='Upload a worksheet' title='Upload a worksheet (PDF or picture) and read it together with your student' onClick={() => worksheetInput.current?.click()}
       className={`inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-violet-200 bg-violet-50 text-sm font-bold text-violet-800 hover:border-violet-400 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 ${compact ? 'gap-1.5 px-2' : 'gap-2 px-3'}`}>
-      <FileText className='h-5 w-5' aria-hidden='true' />
-      <span className={compact ? lessonRunner.lesson ? 'hidden xl:inline' : 'hidden md:inline' : ''}>Worksheet</span>
+      <Upload className='h-5 w-5' aria-hidden='true' />
+      <span className={compact ? lessonRunner.lesson ? 'hidden xl:inline' : 'hidden md:inline' : ''}>Upload worksheet</span>
     </button>
     <input ref={worksheetInput} type='file' aria-label='Choose a worksheet to share' accept='application/pdf,.pdf,image/*' className='hidden'
       onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) takeFile(file, true, true); }} />
