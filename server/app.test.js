@@ -73,6 +73,17 @@ describe('web server', () => {
     expect((await get('/word-ladder')).body).toContain('"@type":"LearningResource"');
   });
 
+  it('gives link previews one picture each: the games picture on games pages, the site picture elsewhere', async () => {
+    const image = (body) => [...body.matchAll(/<meta property='og:image' content='([^']*)'/g)].map(m => m[1]);
+    const twitter = (body) => [...body.matchAll(/<meta name='twitter:image' content='([^']*)'/g)].map(m => m[1]);
+    for (const [path, file] of [['/games', 'og-games.jpg'], ['/word-ladder', 'og-games.jpg'], ['/', 'og-site.jpg'], ['/how-it-works', 'og-site.jpg']]) {
+      const { body } = await get(path);
+      expect(image(body)).toEqual([`https://myprivateteacher.com/${file}`]);
+      expect(twitter(body)).toEqual([`https://myprivateteacher.com/${file}`]);
+      expect(body).toContain("<meta property='og:image:width' content='1200' />");
+    }
+  });
+
   it('keeps signed-in pages and lesson rooms out of search results', async () => {
     for (const path of ['/whiteboard', '/whiteboard/4827', '/whiteboard/teach', '/lessons', '/invoices', '/account', '/login']) {
       const res = await get(path);
