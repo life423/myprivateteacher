@@ -53,6 +53,7 @@ export default function Stage({
   lines = DEFAULT_LINES,
   tiles = [],
   selectedTile = null,
+  onTileInfo,
   canManageTiles = false,
   tileActions,
   pieces = [],
@@ -708,6 +709,7 @@ export default function Stage({
         locked={Boolean((selectedPiece || selectedLetter).heldBy && (selectedPiece || selectedLetter).heldBy !== me)}
         resizeLocked={me === 'student' && selectedFace}
         placementNotice={selectedPiece ? placementNotice : ''}
+        onInfo={!selectedPiece && onTileInfo ? () => onTileInfo(selectedLetter) : null}
         onCrop={selectedPiece && !selectedPiece.content && me === 'tutor' && onCropPiece ? () => onCropPiece(selectedPiece) : null}
         onDuplicate={selectedPiece ? canDuplicatePieces ? () => duplicatePiece(selectedPiece.id) : null : canManageTiles && tileActions?.duplicate ? () => { const copy = tileActions.duplicate(selectedLetter.id); if (copy) selectLetter(copy); } : null}
         onDelete={selectedPiece ? canDeletePieces ? () => { pieceActions.remove(selectedPiece.id); clearSelection(); } : null : canManageTiles ? () => { tileActions.remove(selectedLetter.id); clearSelection(); } : null}

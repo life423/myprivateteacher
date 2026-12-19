@@ -6,7 +6,7 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid, Maximize2, MousePointer2, Pencil, Stamp, Trash2, Undo2, X } from 'lucide-react';
+import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid, Maximize2, MousePointer2, Pencil, Smile, Stamp, Trash2, Undo2, X } from 'lucide-react';
 import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
@@ -14,6 +14,7 @@ import SoundShelf from './materials/SoundShelf.jsx';
 import { placeLibraryCard, placeSessionPicture } from './materials/placeLibraryCard.js';
 import { findInDock } from './materials/dockFinder.js';
 import DockResults from './materials/DockResults.jsx';
+import TileSoundCard from './materials/TileSoundCard.jsx';
 import { SHELF_EVENT, loadLessonShelf } from './materials/libraryCatalog.js';
 import { tileKind } from '../../shared/tiles.js';
 import { isSoundCard } from './materials/soundShelf.js';
@@ -639,8 +640,9 @@ export default function TutorRoom() {
     return () => window.removeEventListener(SHELF_EVENT, sync);
   }, []);
   const [rowNote, setRowNote] = useState(null);
-  const placeCard = async (card) => {
-    const result = await placeLibraryCard({ card, placeAs: loadPictureLibraryView().placeAs, pictures: wb.pictures, addFromLibrary: (item) => wb.addLibraryCard(item, room), place: wb.pieceActions.add, stageApi });
+  const [tileCard, setTileCard] = useState(null);
+  const placeCard = async (card, placeAs = loadPictureLibraryView().placeAs) => {
+    const result = await placeLibraryCard({ card, placeAs, pictures: wb.pictures, addFromLibrary: (item) => wb.addLibraryCard(item, room), place: wb.pieceActions.add, stageApi });
     if (result.placed?.length) rememberMaterial(wb.pictures.find((p) => p.library === card.id)?.id);
     setRowNote(result.error || null);
     return result;
@@ -939,6 +941,7 @@ export default function TutorRoom() {
             lines={wb.lines}
             tiles={wb.tiles}
             selectedTile={selectedTileId}
+            onTileInfo={(tile) => setTileCard(tile.text)}
             canManageTiles
             tileActions={{ ...wb.tileActions, select: (id) => { setSelectedTileId(id); if (id) chooseTool('none'); } }}
             pieces={wb.pieces}
@@ -992,6 +995,11 @@ export default function TutorRoom() {
       }]}
 
     />
+    {tileCard && <MaterialDialog centered compact open id='tile-sound' title={`Sound for ${tileCard}`} icon={Smile} popupVideo={popupVideo} onClose={() => setTileCard(null)}>
+      <TileSoundCard key={tileCard} text={tileCard} library={library} placeAs={pictureLibraryView.placeAs || 'mouth'} onPlaceAs={(placeAs) => updatePictureLibraryView({ placeAs })} disabled={status !== 'open'}
+        onPlace={async (card, placeAs) => { const result = await placeCard(card, placeAs); if (result.placed?.length) setTileCard(null); }}
+        onBuildWord={(tiles, boxes) => { if (boxes) wb.setBoxes(tiles.length); wb.addTiles(tiles.join(' ')); setTileCard(null); }} />
+    </MaterialDialog>}
     {setup && <MaterialDialog centered compact open id={`${setup}-start`} title={GAMES.find(game => game.id === setup).name} icon={Gamepad2}
       popupVideo={popupVideo} onClose={() => setSetup(null)}>
       {setup === 'bingo'

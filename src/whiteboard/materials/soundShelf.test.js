@@ -32,3 +32,15 @@ describe('the sound-first shelf', () => {
     expect(isSoundCard({ collection: 'Animals' })).toBe(false);
   });
 });
+
+describe('the sound a letter tile stands for', async () => {
+  const { soundsForTile } = await import('./soundShelf.js');
+  it('reads its own spelling first, then the sounds that list it as another spelling', () => {
+    expect(soundsForTile('sh').map((item) => item.id)).toEqual(['sh']);
+    expect(soundsForTile('c').map((item) => item.id)).toEqual(['k', 's']);
+    expect(soundsForTile('igh').map((item) => item.id)).toEqual(['long-i']);
+    expect(soundsForTile('a')[0].id).toBe('short-a');
+    expect(soundsForTile('th').map((item) => item.id)).toEqual(['th-unvoiced', 'th-voiced']);
+    expect(soundsForTile('x')).toEqual([]);
+  });
+});

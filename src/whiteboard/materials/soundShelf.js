@@ -15,6 +15,8 @@ const sound = (card) => ({
   // so the long E (/i/) never picks up a short-i card.
   spellings: [...new Set([card.displaySound, card.id, ...(LEGACY[card.id] || [])].map(clean).filter(Boolean))],
   aliases: [...new Set((card.soundAliases || []).map(clean).filter(Boolean))],
+  graphemes: [...new Set((card.graphemes || []).map(clean).filter(Boolean))],
+  card,
 });
 
 const ALL = PHONEME_ARTICULATION_CARDS.map(sound);
@@ -48,4 +50,14 @@ export function soundsMatching(query) {
   const exact = ALL.filter((item) => item.aliases.includes(wanted) || item.spellings.includes(wanted));
   if (exact.length) return exact;
   return ALL.filter((item) => [item.title, item.keyword, ...item.aliases].some((value) => clean(value).includes(wanted)));
+}
+
+// The sounds a letter tile can stand for: its own spelling first (sh, a), then the sounds that
+// list it as another spelling (c is also /s/, ti is /sh/). Split digraphs (a_e) read as their vowel.
+export function soundsForTile(text) {
+  const wanted = clean(text);
+  if (!wanted) return [];
+  const own = ALL.filter((item) => item.spellings.includes(wanted) || item.aliases.includes(wanted));
+  const also = ALL.filter((item) => !own.includes(item) && item.graphemes.includes(wanted));
+  return [...own, ...also];
 }
