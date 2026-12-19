@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   catalogCollections, cleanPictureLibraryView, collectionLabel, emptyPictureLibraryView,
   filterLibraryCards, keepPictureLibraryOpen, libraryFaceCrop, loadPictureLibraryView,
-  savePictureLibraryView, articulationParts, placeAsCrops, placeAsAction, cleanLessonShelf, loadLessonShelf, saveLessonShelf, toggleLessonShelf
+  savePictureLibraryView, articulationParts, placeAsCrops, placeAsAction, cleanLessonShelf, loadLessonShelf, saveLessonShelf, toggleLessonShelf,
+  pictureKindOf, loadPictureKind, savePictureKind, wordSetLabel
 } from './libraryCatalog.js';
 
 const cards = [
@@ -145,5 +146,27 @@ describe('This lesson', () => {
     saveLessonShelf(['p', 'sh'], storage);
     expect(loadLessonShelf(storage)).toEqual(['p', 'sh']);
     expect(loadLessonShelf({ getItem: () => '{bad' })).toEqual([]);
+  });
+});
+
+describe('picture kind switch', () => {
+  const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
+  it('splits mouth cards from word pictures', () => {
+    expect(pictureKindOf({ id: 'family', collection: 'Mouth Pictures' })).toBe('mouth');
+    expect(pictureKindOf({ id: 'sound-fish', kind: 'sound-picture' })).toBe('words');
+    expect(pictureKindOf({ id: 'mine', collection: 'My uploads' })).toBe('mouth');
+  });
+  it('remembers the last kind, and starts on mouth cards', () => {
+    const store = memory();
+    expect(loadPictureKind(store)).toBe('mouth');
+    savePictureKind('words', store);
+    expect(loadPictureKind(store)).toBe('words');
+    savePictureKind('nonsense', store);
+    expect(loadPictureKind(store)).toBe('mouth');
+    expect(loadPictureKind({ getItem: () => { throw new Error('blocked'); } })).toBe('mouth');
+  });
+  it('labels each word set without the shared prefix', () => {
+    expect(wordSetLabel('Sound pictures: short vowel words')).toBe('Short vowel words');
+    expect(wordSetLabel('Sound pictures: r-controlled vowels')).toBe('R-controlled vowels');
   });
 });

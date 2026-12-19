@@ -3,7 +3,7 @@ import { ChevronDown, ArrowBigRight, Plus, Star, ArrowBigLeft, X } from 'lucide-
 import { TakenBackBadge } from './TakeBack.jsx';
 import WordTiles from './WordTiles.jsx';
 import { useTeachingDock } from '../layout/dock.js';
-import { PLACE_AS, PLACE_AS_LABEL, SHELF_EVENT, articulationParts, loadLessonShelf, saveLessonShelf, toggleLessonShelf, catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, placeAsAction } from './libraryCatalog.js';
+import { PLACE_AS, PLACE_AS_LABEL, SHELF_EVENT, articulationParts, loadLessonShelf, saveLessonShelf, toggleLessonShelf, catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, placeAsAction, isSoundPicture, pictureKindOf, loadPictureKind, savePictureKind, PICTURE_KINDS, PICTURE_KIND_LABEL, wordSetLabel } from './libraryCatalog.js';
 
 // Catalog previews remain private and do not consume session-picture slots.
 export function LibraryPhoto({ card, loadImage, onOpen, disabled }) {
@@ -75,9 +75,21 @@ export function LibraryCatalog({
     const own = cardFilter ? library.filter(cardFilter) : library;
     return dock && dockFilter ? own.filter(dockFilter) : own;
   }, [library, dock, dockFilter, cardFilter]);
-  const collections = useMemo(() => catalogCollections(scoped), [scoped]);
+  // Mouth cards or word pictures: a switch picks one kind when the library holds both.
+  const [kind, setKindState] = useState(() => loadPictureKind());
+  const bothKinds = useMemo(() => !(dock && dockFilter) && scoped.some(isSoundPicture) && scoped.some((item) => !isSoundPicture(item)), [scoped, dock, dockFilter]);
+  const shown = useMemo(() => bothKinds ? scoped.filter((item) => pictureKindOf(item) === kind) : scoped, [scoped, bothKinds, kind]);
+  const setKind = (next) => {
+    if (next === kind) return;
+    setKindState(next);
+    savePictureKind(next);
+    updateView({ collection: '', scrollTop: 0 });
+    setLibraryNote(null);
+  };
+  const collections = useMemo(() => catalogCollections(shown), [shown]);
   const activeCollection = collections.includes(catalogCollection) ? catalogCollection : '';
-  const filteredLibrary = useMemo(() => filterLibraryCards(scoped, { collection: activeCollection, query: catalogQuery }), [scoped, activeCollection, catalogQuery]);
+  const filteredLibrary = useMemo(() => filterLibraryCards(shown, { collection: activeCollection, query: catalogQuery }), [shown, activeCollection, catalogQuery]);
+  const wordSets = bothKinds && kind === 'words' ? collections.filter((name) => shown.some((item) => item.collection === name && isSoundPicture(item))) : [];
   const filtersActive = Boolean(catalogQuery.trim() || activeCollection);
   const toggleFilters = () => {
     updateView({ filtersOpen: !filtersOpen });
@@ -186,6 +198,10 @@ export function LibraryCatalog({
           <button type='button' onClick={onRetryLibrary} className='mt-2 inline-flex min-h-11 items-center rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-bold hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700'>Retry picture library</button>
         </div>
       )}
+      {bothKinds && <div role='radiogroup' aria-label='Picture kind' data-picture-kind={kind} className='flex min-w-0 gap-1 rounded-xl bg-violet-50 p-1 ring-1 ring-inset ring-violet-200'>
+        {PICTURE_KINDS.map((option) => <button key={option} type='button' role='radio' aria-checked={kind === option} onClick={() => setKind(option)}
+          className={`min-h-10 min-w-0 flex-1 rounded-lg px-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${kind === option ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-700 hover:bg-white'}`}>{PICTURE_KIND_LABEL[option]}</button>)}
+      </div>}
       {searchQuery === undefined && <div data-catalog-filters className='min-w-0'>
         <div className='flex min-h-11 flex-wrap items-center gap-1.5'>
           <input ref={catalogSearch} type='search' aria-label='Search picture library'
@@ -198,7 +214,7 @@ export function LibraryCatalog({
             <span className='truncate'>{activeCollection ? collectionLabel(activeCollection) : 'Filter & share'}</span>
             <ChevronDown className={`h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:duration-200 ${filtersOpen ? 'rotate-180' : ''}`} aria-hidden='true' />
           </button>
-          {catalogReady && <p role='status' aria-label={`${filteredLibrary.length} of ${scoped.length} cards`} className='ml-auto shrink-0 text-xs text-slate-600 max-sm:sr-only'>{filtersActive ? `${filteredLibrary.length}/${scoped.length}` : scoped.length} cards</p>}
+          {catalogReady && <p role='status' aria-label={`${filteredLibrary.length} of ${shown.length} cards`} className='ml-auto shrink-0 text-xs text-slate-600 max-sm:sr-only'>{filtersActive ? `${filteredLibrary.length}/${shown.length}` : shown.length} cards</p>}
           {filtersActive && <button type='button' onClick={clearFilters} aria-label='Clear filters' title='Clear filters' className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'><X className='h-4 w-4' aria-hidden='true' /></button>}
         </div>
         <div id={filtersId} aria-hidden={!filtersOpen} inert={filtersOpen ? undefined : ''} className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none ${filtersOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
@@ -247,7 +263,11 @@ export function LibraryCatalog({
           {libraryNote}
         </p>
       )}
-      {hasParts && <div role='radiogroup' aria-label='Place as' data-place-as={placeAs} className='flex min-w-0 flex-wrap items-center gap-1'>
+      {wordSets.length > 1 && <div role='radiogroup' aria-label='Word picture sets' data-word-sets className='flex min-w-0 flex-wrap items-center gap-1'>
+        {['', ...wordSets].map((name) => <button key={name || 'all'} type='button' role='radio' aria-checked={activeCollection === name} onClick={() => { setCatalogCollection(name); setLibraryNote(null); }}
+          className={`min-h-9 rounded-full px-3 text-xs font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${activeCollection === name ? 'bg-violet-600 text-white' : 'bg-white text-slate-700 ring-1 ring-inset ring-slate-200 hover:bg-violet-50'}`}>{name ? wordSetLabel(name) : 'All'}</button>)}
+      </div>}
+      {hasParts && !(bothKinds && kind === 'words') && <div role='radiogroup' aria-label='Place as' data-place-as={placeAs} className='flex min-w-0 flex-wrap items-center gap-1'>
         <span aria-hidden='true' className={dock ? 'sr-only' : 'mr-1 text-xs font-semibold text-slate-600'}>Place as</span>
         {PLACE_AS.map((option) => <button key={option} type='button' role='radio' aria-checked={placeAs === option} onClick={() => updateView({ placeAs: option })}
           title={{ mouth: 'Add the mouth photo', diagram: 'Add the mouth diagram', both: 'Add the photo and the diagram, as two pieces', card: 'Add the whole card' }[option]}
@@ -266,7 +286,7 @@ export function LibraryCatalog({
       <ul aria-label='Library cards' className={dock ? 'grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2' : 'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4'}>
         {filteredLibrary.map((item) => card(item, false))}
       </ul>
-      {catalogReady && !filteredLibrary.length && <p className='rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600'>{scoped.length ? 'No cards match. Try another sound or keyword, or clear the filters.' : emptyText || 'No library cards are available yet.'}</p>}
+      {catalogReady && !filteredLibrary.length && <p className='rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600'>{shown.length ? 'No cards match. Try another sound or keyword, or clear the filters.' : emptyText || 'No library cards are available yet.'}</p>}
     </section>
   );
 }
