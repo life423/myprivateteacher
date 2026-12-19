@@ -221,7 +221,7 @@
 }
 
 /* ---------- Students' way in ---------- */
-/* One gold sweep around the student button on the first page of a visit, then it stays still. */
+/* One gold sweep around the student button (masked to a thin ring, so it never shows inside) on the first page of a visit, then it stays still. */
 @property --sweep { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 @media (prefers-reduced-motion: no-preference) {
   .student-shimmer { position: relative; isolation: isolate; }
@@ -229,8 +229,35 @@
     content: ''; position: absolute; inset: -4px; z-index: -1; border-radius: 18px;
     background: conic-gradient(from var(--sweep), transparent 0deg, #f59e0b 50deg, #fde68a 90deg, transparent 140deg);
     opacity: 0; animation: student-sweep 1.6s 900ms ease-in-out 2 both;
+    padding: 3px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   }
 }
+/* The same sweep, kept for a few places that need the eye drawn to them once (games tabs). */
+@media (prefers-reduced-motion: no-preference) {
+  .attention-sweep { position: relative; isolation: isolate; --sweep-a: #f59e0b; --sweep-b: #fde68a; }
+  .attention-violet { --sweep-a: #7c3aed; --sweep-b: #c4b5fd; }
+  .attention-sweep::before {
+    content: ''; position: absolute; inset: -5px; z-index: -1; border-radius: 21px;
+    background: conic-gradient(from var(--sweep), transparent 0deg, var(--sweep-a) 50deg, var(--sweep-b) 90deg, transparent 140deg);
+    opacity: 0; animation: student-sweep 1.6s 300ms ease-in-out 1 both; pointer-events: none;
+    padding: 3px; -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+}
+
+/* Games tabs: each one a small raised tile like the student button, so it reads as something to
+   press. The open game is white with a purple outline. Hover lifts only where there is a mouse;
+   on touch, a tap presses the tile down. */
+.games-tab {
+  color: #334155; background: rgba(255, 255, 255, 0.55); border-color: #d9d2f3; border-bottom-width: 3px;
+  transition: transform 0.15s, background-color 0.15s, border-color 0.15s, color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) {
+  .games-tab:not(.is-selected):hover { transform: translateY(-1px); background: #fff; border-color: #a78bfa; color: #0f172a; }
+}
+.games-tab:active { transform: translateY(1px); border-bottom-width: 1px; margin-top: 2px; }
+.games-tab.is-selected { color: #4c1d95; background: #fff; border-color: #7c3aed; box-shadow: 0 0 0 1px #7c3aed, 0 2px 6px rgba(124, 58, 237, 0.18); }
+
 @keyframes student-sweep {
   0% { --sweep: 0deg; opacity: 0; }
   15%, 85% { opacity: 1; }

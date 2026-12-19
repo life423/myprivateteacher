@@ -27,4 +27,4 @@ export const sectionLabel = 'text-sm font-semibold text-slate-600';
 // The students' way in: amber like a vowel tile and the student video tile, so it never reads as
 // a tutor button. Same height as the small buttons beside it, with a tile's thicker bottom edge.
 export const studentButton =
-  `inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-tile-vowel-edge border-b-[3px] bg-tile-vowel px-3.5 text-sm font-semibold text-ink transition-transform hover:-translate-y-px active:translate-y-px active:border-b ${focusRing}`;
+  `inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-tile-vowel-edge border-b-[3px] bg-tile-vowel px-3.5 text-sm font-semibold text-ink transition-transform [-webkit-tap-highlight-color:transparent] [@media(hover:hover)]:hover:-translate-y-px active:translate-y-px active:border-b active:brightness-95 ${focusRing}`;
