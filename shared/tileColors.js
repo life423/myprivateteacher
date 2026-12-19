@@ -10,4 +10,4 @@ export const TILE_COLORS = {
 // One tile shape everywhere, as fractions of the tile's height: corner radius, side edge and
 // the deeper bottom edge. The home page's .letter-tile uses the same proportions in em.
 export const TILE_SHAPE = { radius: 0.185, edge: 0.027, bottom: 0.1 };
-export const TILE_FONT = { family: "'Lexend Variable', ui-sans-serif, system-ui, sans-serif", weight: 600, ink: '#0f172a' };
+export const TILE_FONT = { family: "'Lexend Variable', 'Lexend Fallback', ui-sans-serif, system-ui, sans-serif", weight: 600, ink: '#0f172a' };

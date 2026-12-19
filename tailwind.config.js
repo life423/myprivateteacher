@@ -29,7 +29,7 @@ export default {
         },
       },
       fontFamily: {
-        head: ['"Lexend Variable"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
+        head: ['"Lexend Variable"', '"Lexend Fallback"', 'ui-sans-serif', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif'],
       },
       // One type scale: fluid at the top so headings grow with the screen, not per device.
       fontSize: {
