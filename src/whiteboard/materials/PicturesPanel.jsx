@@ -303,7 +303,7 @@ export default function PicturesPanel({
       first ??= result.id;
     }
     setNote(null);
-    if (onViewPicture) onViewPicture({ id: first });
+    if (onViewPicture) onViewPicture({ id: first, material: 'worksheet' });
     else { onPlaced?.({ keepOpen: true, id: first }); setOpenId(first); }
   };
   const starters = worksheet && !student && canAdd && <StarterWorksheets library={library} loadLibraryImage={loadLibraryImage} ready={catalogReady}
@@ -343,13 +343,13 @@ export default function PicturesPanel({
           const many = item.docPages?.length > 1;
           return <li key={item.id} className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-white ${guidePic === item.id ? 'border-sky-500' : 'border-slate-200'}`}>
             {worksheet && hidden(item) && <TakenBackBadge text="Not given" />}
-            <button type="button" aria-label={`Choose a part of ${name}`} title={name} onClick={() => onViewPicture({ id: item.id })}
+            <button type="button" aria-label={`Choose a part of ${name}`} title={name} onClick={() => onViewPicture({ id: item.id, material: item.material })}
               className="hover:bg-slate-50 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
               <img src={srcFor(item.id)} alt="" loading="lazy" className="aspect-square w-full object-contain p-1" />
               <span className="block truncate px-2 text-left text-xs font-bold text-slate-800">{name}</span>
               <span className="block px-2 pb-2 text-left text-xs text-slate-500">{pagesNote(item) || '\u00a0'}</span>
             </button>
-            {many ? <button type="button" aria-label={`Open ${name}`} onClick={() => onViewPicture({ id: item.id })}
+            {many ? <button type="button" aria-label={`Open ${name}`} onClick={() => onViewPicture({ id: item.id, material: item.material })}
               className="flex min-h-11 items-center justify-center gap-1 border-t border-violet-100 bg-violet-50 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
               <Eye size={14} aria-hidden="true" />Open
             </button> : <button type="button" aria-label={crop ? `Add face from ${name}` : `Add ${name} to board`}
@@ -397,7 +397,7 @@ export default function PicturesPanel({
       {placedNote && !catalogVisible && (
         <div role='status' className='rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900'>
           <p className='flex items-start gap-2'><Check className='mt-0.5 h-4 w-4 shrink-0' aria-hidden='true' />{placedNote.text}</p>
-          <button type='button' onClick={() => onViewPicture ? onViewPicture({ id: placedNote.id }) : setOpenId(placedNote.id)} className='mt-1 min-h-10 rounded-lg px-2 text-xs font-bold underline underline-offset-2 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700'>
+          <button type='button' onClick={() => onViewPicture ? onViewPicture({ id: placedNote.id, ...(worksheet ? { material: 'worksheet' } : {}) }) : setOpenId(placedNote.id)} className='mt-1 min-h-10 rounded-lg px-2 text-xs font-bold underline underline-offset-2 hover:bg-emerald-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700'>
             Choose a part of this picture
           </button>
         </div>
@@ -482,7 +482,7 @@ export default function PicturesPanel({
                 type='button'
                 aria-label={student || p.docPages?.length > 1 ? `Open ${nameOf(p, `picture ${i + 1}`)}` : `Choose a part of ${nameOf(p, `picture ${i + 1}`)}`}
                 onClick={() => {
-                  if (onViewPicture) { onViewPicture({ id: p.id }); return; }
+                  if (onViewPicture) { onViewPicture({ id: p.id, material: p.material }); return; }
                   setNote(null);
                   setOpenId(p.id);
                 }}
