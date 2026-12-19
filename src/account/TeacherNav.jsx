@@ -1,10 +1,11 @@
-import { BookOpen, CalendarDays, Receipt, UserCircle } from 'lucide-react';
+import { BookOpen, CalendarDays, FileText, Receipt, UserCircle } from 'lucide-react';
 import { Link } from '../router.jsx';
 
 const pages = [
   { to: '/lessons', key: 'lessons', label: 'Your lessons', Icon: BookOpen },
   { to: '/calendar', key: 'calendar', label: 'Calendar', Icon: CalendarDays },
   { to: '/invoices', key: 'invoices', label: 'Invoices', Icon: Receipt },
+  { to: '/reports', key: 'reports', label: 'Reports', Icon: FileText },
 ];
 
 // Every tutor page, in one place, so the home menu, the start page and the lesson all offer the same set.
@@ -12,6 +13,7 @@ export const TUTOR_PAGES = [
   { to: '/lessons', key: 'lessons', label: 'Lesson plans', detail: 'Prepare and open saved lessons', Icon: BookOpen },
   { to: '/calendar', key: 'calendar', label: 'Calendar', detail: 'Schedule lessons and students', Icon: CalendarDays },
   { to: '/invoices', key: 'invoices', label: 'Invoices', detail: 'Bill for lessons and take payments', Icon: Receipt },
+  { to: '/reports', key: 'reports', label: 'Progress reports', detail: 'Write reports for families', Icon: FileText },
   { to: '/account', key: 'account', label: 'Account', detail: 'Your sign-in and settings', Icon: UserCircle },
 ];
 

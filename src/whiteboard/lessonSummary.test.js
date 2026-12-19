@@ -17,7 +17,7 @@ describe('lesson summary', () => {
   it('saves and cleans the wrap-up', () => {
     const s = memory();
     saveLessonSummary(s, { id: 'lesson-1', note: 'Good', code: '4821', key: 'a'.repeat(32), startedAt: 0, endedAt: 42 * 60_000, student: ' Maya ', lesson: { title: 'Short a', reached: 4, total: 5 }, games: ['Word Ladder', 7, ''], pictures: 6 });
-    expect(loadLessonSummary(s)).toEqual({ id: 'lesson-1', note: 'Good', code: '4821', key: 'a'.repeat(32), startedAt: 0, endedAt: 42 * 60_000, student: 'Maya', lesson: { title: 'Short a', reached: 4, total: 5 }, games: ['Word Ladder'], pictures: 6 });
+    expect(loadLessonSummary(s)).toEqual({ id: 'lesson-1', note: 'Good', sounds: [], code: '4821', key: 'a'.repeat(32), startedAt: 0, endedAt: 42 * 60_000, student: 'Maya', lesson: { title: 'Short a', reached: 4, total: 5 }, games: ['Word Ladder'], pictures: 6 });
     clearLessonSummary(s);
     expect(loadLessonSummary(s)).toBeNull();
   });

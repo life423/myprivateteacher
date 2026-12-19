@@ -16,32 +16,49 @@ const nextLink = `flex min-h-[52px] items-center justify-between gap-3 rounded-[
 
 const NOTE_MAX = 2000;
 
+const SOUND_STATES = [['new', 'New'], ['working', 'Working on'], ['secure', 'Secure']];
+const soundTone = { new: 'border-sky-500 bg-sky-50 text-sky-800', working: 'border-amber-500 bg-amber-50 text-amber-900', secure: 'border-emerald-600 bg-emerald-50 text-emerald-800' };
+
 // A private note about the lesson, saved to the tutor's account as they type.
 function NoteCard({ summary }) {
   const { loading, tutor } = useAccount();
   const [text, setText] = useState(summary.note || '');
-  const [state, setState] = useState(summary.note ? 'saved' : 'idle'); // idle | saving | saved | error
-  const latest = useRef(text), sent = useRef(summary.note || ''), timer = useRef(null);
-  const payload = (note) => ({ note, student: summary.student, lessonTitle: summary.lesson?.title || null, startedAt: summary.startedAt, endedAt: summary.endedAt, games: summary.games });
+  const [sounds, setSounds] = useState(summary.sounds || []);
+  const [newSound, setNewSound] = useState('');
+  const [state, setState] = useState(summary.note || summary.sounds?.length ? 'saved' : 'idle'); // idle | saving | saved | error
+  const key = (note, marks) => JSON.stringify([note, marks]);
+  const latest = useRef({ note: text, sounds }), sent = useRef(key(summary.note || '', summary.sounds || [])), timer = useRef(null);
+  const payload = ({ note, sounds: marks }) => ({ note, sounds: marks, student: summary.student, lessonTitle: summary.lesson?.title || null, startedAt: summary.startedAt, endedAt: summary.endedAt, games: summary.games });
   const flush = async (options) => {
     clearTimeout(timer.current); timer.current = null;
-    const note = latest.current;
-    if (!summary.id || note === sent.current) return;
+    const current = latest.current, currentKey = key(current.note, current.sounds);
+    if (!summary.id || currentKey === sent.current) return;
     setState('saving');
     try {
-      await saveLessonNote(summary.id, payload(note), options);
-      sent.current = note;
-      if (latest.current === note) setState(note.trim() ? 'saved' : 'idle');
+      await saveLessonNote(summary.id, payload(current), options);
+      sent.current = currentKey;
+      if (key(latest.current.note, latest.current.sounds) === currentKey) setState(current.note.trim() || current.sounds.length ? 'saved' : 'idle');
     } catch { setState('error'); }
   };
   // Leaving the page before the pause still saves what was typed.
   useEffect(() => () => { if (timer.current) flush({ keepalive: true }); }, []);
-  const change = (value) => {
-    latest.current = value; setText(value);
-    saveLessonSummary(sessionStorage, { ...summary, note: value });
+  const update = (next) => {
+    latest.current = { ...latest.current, ...next };
+    if ('note' in next) setText(next.note);
+    if ('sounds' in next) setSounds(next.sounds);
+    saveLessonSummary(sessionStorage, { ...summary, note: latest.current.note, sounds: latest.current.sounds });
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 800);
   };
+  const change = (value) => update({ note: value });
+  const addSound = () => {
+    const sound = newSound.trim().toLowerCase().slice(0, 12);
+    setNewSound('');
+    if (!sound || sounds.some((item) => item.sound === sound) || sounds.length >= 20) return;
+    update({ sounds: [...sounds, { sound, status: 'working' }] });
+  };
+  const setStatus = (sound, status) => update({ sounds: sounds.map((item) => (item.sound === sound ? { ...item, status } : item)) });
+  const removeSound = (sound) => update({ sounds: sounds.filter((item) => item.sound !== sound) });
   if (loading) return null;
   return (
     <section className={`${card} flex min-w-0 flex-col gap-2.5 px-6 py-5`} aria-labelledby='note-title'>
@@ -52,6 +69,19 @@ function NoteCard({ summary }) {
           <textarea id='lesson-note' rows={4} maxLength={NOTE_MAX} value={text} onChange={(event) => change(event.target.value)} onBlur={() => flush()}
             placeholder='What went well, what to try next time…'
             className='w-full resize-y rounded-xl border border-slate-300 px-3 py-2.5 text-base leading-relaxed text-ink placeholder:text-slate-400 focus:border-violet-500 focus:outline focus:outline-2 focus:outline-violet-200' />
+          <div className='mt-1 flex flex-col gap-2'>
+            <h3 className='text-sm font-semibold text-slate-700'>Sounds <span className='font-normal text-slate-500'>Mark each one for progress reports</span></h3>
+            {sounds.length > 0 && <ul className='flex flex-col gap-1.5'>{sounds.map(({ sound, status }) => (
+              <li key={sound} className='flex flex-wrap items-center gap-1.5'>
+                <span className='min-w-12 font-semibold'>{sound}</span>
+                {SOUND_STATES.map(([id, name]) => <button key={id} type='button' aria-pressed={status === id} onClick={() => setStatus(sound, id)} className={`min-h-9 rounded-full border px-2.5 text-sm font-semibold ${status === id ? soundTone[id] : 'border-slate-300 text-slate-600 hover:border-slate-400'} ${focusRing}`}>{name}</button>)}
+                <button type='button' onClick={() => removeSound(sound)} aria-label={`Remove ${sound}`} className={`min-h-9 rounded-full px-2 text-sm text-slate-500 hover:text-ink ${focusRing}`}>Remove</button>
+              </li>))}</ul>}
+            <div className='flex gap-2'>
+              <input aria-label='Add a sound' value={newSound} maxLength={12} onChange={(event) => setNewSound(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addSound(); } }} placeholder='Add a sound, like sh' className='min-h-10 w-44 rounded-xl border border-slate-300 px-3 text-base focus:border-violet-500 focus:outline focus:outline-2 focus:outline-violet-200' />
+              <button type='button' onClick={addSound} className={`min-h-10 rounded-xl border border-slate-300 px-3 text-sm font-semibold hover:border-slate-400 ${focusRing}`}>Add</button>
+            </div>
+          </div>
           <p aria-live='polite' className={`text-sm ${state === 'error' ? 'font-semibold text-rose-700' : state === 'saved' ? 'text-good' : 'text-slate-500'}`}>
             {state === 'saving' ? 'Saving…' : state === 'saved' ? 'Saved. Your recent notes are on your start page.' : state === 'error' ? <>Couldn’t save the note. <button type='button' onClick={() => { sent.current = null; flush(); }} className='underline underline-offset-2'>Try again</button></> : 'Saved to your account as you type.'}
           </p>

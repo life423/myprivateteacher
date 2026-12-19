@@ -258,6 +258,7 @@ const PRIVATE_TITLES = {
   '/calendar': 'Calendar',
   '/invoices': 'Invoices',
   '/invoices/new': 'Invoices',
+  '/reports': 'Progress reports',
   '/trial': 'Lesson',
   '/billing/done': 'Your account',
 };

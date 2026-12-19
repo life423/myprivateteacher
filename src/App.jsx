@@ -21,6 +21,7 @@ const PreparationPage = lazyPage(() => import('./lessons/PreparationPage.jsx'));
 const CalendarPage = lazyPage(() => import('./scheduling/CalendarPage.jsx'));
 const ScheduledStart = lazyPage(() => import('./scheduling/ScheduledStart.jsx'));
 const InvoicesPage = lazyPage(() => import('./invoices/InvoicesPage.jsx'));
+const ReportsPage = lazyPage(() => import('./reports/ReportsPage.jsx'));
 const TeachGate = lazyPage(() => import('./account/TeachGate.jsx'));
 const AdminPage = lazyPage(() => import('./admin/AdminPage.jsx'));
 const TermsPage = lazyPage(() => import('./legal/TermsPage.jsx'));
@@ -68,6 +69,7 @@ function page(path) {
   if (path === '/dev/articulation') return one('Articulation gallery', ArticulationGallery);
   if (path === '/lessons') return one('Prepare lesson', PreparationPage);
   if (path === '/calendar') return one('Calendar', CalendarPage);
+  if (path === '/reports') return one('Progress reports', ReportsPage);
   if (path === '/invoices' || path === '/invoices/new' || (path.startsWith('/invoices/') && isLessonId(path.slice('/invoices/'.length)))) return one('Invoices', InvoicesPage, { id: path === '/invoices' ? null : path.slice('/invoices/'.length) });
   if (path.startsWith('/lessons/') && isLessonId(path.slice('/lessons/'.length))) return one('Prepare lesson', PreparationPage, { id: path.slice('/lessons/'.length) });
   if (path === '/login') return one('Sign in', LoginPage);
