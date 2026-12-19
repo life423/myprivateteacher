@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { STARTER_WORKSHEETS } from './starterWorksheets/catalog.js';
 import { starterCards, starterImage, withStarterWorksheets } from './starterWorksheets/index.js';
+import { soundPictureCards } from './starterPictures/index.js';
 
 const pngSize = (bytes) => ({ w: bytes.readUInt32BE(16), h: bytes.readUInt32BE(20) });
 
@@ -33,17 +34,18 @@ describe('starter worksheets', () => {
 
   it('puts the starter worksheets in front of the picture library, and works without one', async () => {
     const alone = withStarterWorksheets(null);
-    expect((await alone.list()).length).toBe(starterCards().length);
+    expect((await alone.list()).length).toBe(starterCards().length + soundPictureCards().length);
     expect(await alone.image('64b000000000000000000000')).toBeNull();
     const cloud = { list: async () => [{ id: 'c1', title: 'Lip Biter' }], image: async (id) => (id === 'c1' ? { bytes: Buffer.from('x') } : null), close: () => {} };
     const both = withStarterWorksheets(cloud);
     const list = await both.list();
-    expect(list.at(-1).id).toBe('c1');
+    expect(list[starterCards().length].id).toBe('c1'); // cloud cards before the sound pictures
+    expect(list.at(-1).kind).toBe('sound-picture');
     expect(list[0].kind).toBe('worksheet');
     expect((await both.image('c1')).bytes.toString()).toBe('x');
     expect((await both.image(starterCards()[0].id)).material).toBe('worksheet');
     // A cloud library that is down still leaves the starter worksheets.
     const down = withStarterWorksheets({ list: async () => { throw new Error('offline'); }, image: async () => null });
-    expect((await down.list()).length).toBe(starterCards().length);
+    expect((await down.list()).length).toBe(starterCards().length + soundPictureCards().length);
   });
 });

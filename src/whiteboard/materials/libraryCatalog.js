@@ -7,11 +7,17 @@ const soundsOf = (card) => [...(Array.isArray(card.sounds) ? card.sounds : []), 
 
 export const collectionLabel = (name) => name === 'Mouth Pictures' ? 'Articulation cards' : name;
 
+// The sound pictures that ship with the app (server/starterPictures): their sets stay in
+// teaching order, after every other collection.
+export const isSoundPicture = (card) => card?.kind === 'sound-picture';
+
 export function catalogCollections(cards) {
   const priority = ['Phoneme Articulation', 'Mouth Pictures'];
+  const teaching = new Map();
+  for (const card of cards) if (isSoundPicture(card) && card.collection && !teaching.has(card.collection)) teaching.set(card.collection, card.order ?? 0);
   return [...new Set(cards.map((card) => card.collection).filter(Boolean))].sort((a, b) => {
-    const rank = (name) => priority.includes(name) ? priority.indexOf(name) : priority.length;
-    return rank(a) - rank(b) || a.localeCompare(b);
+    const rank = (name) => priority.includes(name) ? priority.indexOf(name) : teaching.has(name) ? priority.length + 1 : priority.length;
+    return rank(a) - rank(b) || (teaching.get(a) ?? 0) - (teaching.get(b) ?? 0) || a.localeCompare(b);
   });
 }
 

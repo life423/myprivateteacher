@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { STARTER_WORKSHEETS } from './catalog.js';
+import { soundPictureCards, soundPictureImage } from '../starterPictures/index.js';
 
 // The starter worksheets ship with the app, so every tutor has them on any server, with or
 // without the cloud picture library, and they survive every deploy. Each page is a library
@@ -34,15 +35,16 @@ export function starterImage(id) {
   return { bytes: readFileSync(pages + card.file), w: card.w, h: card.h, title: card.title, regions: [], material: 'worksheet' };
 }
 
-// The picture library with the starter worksheets in front. Works with no library at all.
+// The picture library with the starter worksheets in front and the sound pictures after the
+// cloud cards, so the curated cards stay where tutors know them. Works with no library at all.
 export function withStarterWorksheets(library) {
   return {
     async list() {
       const rest = library ? await library.list().catch((error) => { console.warn(`Library list failed: ${error.message}`); return []; }) : [];
-      return [...starterCards(), ...rest];
+      return [...starterCards(), ...rest, ...soundPictureCards()];
     },
     async image(id) {
-      return starterImage(id) || (library ? library.image(id) : null);
+      return starterImage(id) || soundPictureImage(id) || (library ? library.image(id) : null);
     },
     close: () => library?.close?.(),
   };

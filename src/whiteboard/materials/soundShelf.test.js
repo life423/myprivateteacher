@@ -43,4 +43,9 @@ describe('the sound a letter tile stands for', async () => {
     expect(soundsForTile('th').map((item) => item.id)).toEqual(['th-unvoiced', 'th-voiced']);
     expect(soundsForTile('x')).toEqual([]);
   });
+
+  it('leaves the word pictures out of the mouth cards for a sound', () => {
+    const sh = soundsMatching('sh')[0];
+    expect(cardMatchesSound({ id: 'sound-ship', kind: 'sound-picture', sounds: ['sh'], title: 'ship' }, sh)).toBe(false);
+  });
 });
