@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Copy, Crop, Trash2, X } from 'lucide-react';
+import { Copy, Crop, Smile, Trash2, X } from 'lucide-react';
 import { objectToolbarPosition } from './objectToolbarPosition.js';
 import ObjectSizeControl from './ObjectSizeControl.jsx';
 
 const action = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-slate-700 hover:bg-violet-50 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500';
 
-export default function ObjectToolbar({ object, piece, kind, label, layout, viewport, topInset, reserved, locked, resizeLocked, placementNotice, onCrop, onDuplicate, onDelete, onClear, onPointerInput, canResize, resizeCorner, onSizeStart, onSizeChange, onSizeEnd }) {
+export default function ObjectToolbar({ object, piece, kind, label, layout, viewport, topInset, reserved, locked, resizeLocked, placementNotice, onInfo, onCrop, onDuplicate, onDelete, onClear, onPointerInput, canResize, resizeCorner, onSizeStart, onSizeChange, onSizeEnd }) {
   const ref = useRef(null);
   const [size, setSize] = useState({ width: 260, height: 54 });
   const [measuredReserved, setMeasuredReserved] = useState([]);
@@ -45,6 +45,7 @@ export default function ObjectToolbar({ object, piece, kind, label, layout, view
       {canResize && <ObjectSizeControl piece={piece} label={kind === 'mark' ? label : kind === 'text' ? 'Text' : 'Picture'} disabled={locked} buttonClassName={action} panelLayout='inset' corner={resizeCorner} dismissRef={dismissSize}
         onStart={onSizeStart} onChange={onSizeChange} onEnd={onSizeEnd}
         onOpenChange={open => { if (open) sizeAnchor.current = { object: { ...object }, reserved: reservations }; setSizeOpen(open); }} />}
+      {onInfo && <button type='button' data-tile-info aria-label={`Show the sound for ${label.replace(/^Letter /, '')}`} title='Mouth picture and how to say it' onClick={onInfo} className={`${action} text-violet-800`}><Smile className='h-4 w-4' aria-hidden='true' />Sound</button>}
       {onCrop && <button type='button' aria-label='Crop picture' title='Crop picture' disabled={locked} onClick={onCrop} className={action}><Crop className='h-4 w-4' aria-hidden='true' /><span className={compact ? 'sr-only' : undefined}>Crop</span></button>}
       {onDuplicate && <button type='button' aria-label={`Duplicate ${kind}`} disabled={locked} onClick={onDuplicate} className={action}>{!compact && <Copy className='h-4 w-4' aria-hidden='true' />}Duplicate</button>}
       {onDelete && <button type='button' aria-label={`Delete ${kind}`} title={`Delete ${kind}`} disabled={locked} onClick={onDelete} className={`${action} text-rose-700 hover:bg-rose-50`}><Trash2 className='h-4 w-4' aria-hidden='true' /><span className={compact ? 'sr-only' : undefined}>Delete</span></button>}
