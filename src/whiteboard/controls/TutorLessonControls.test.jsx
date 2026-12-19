@@ -77,7 +77,7 @@ describe('the tutor workspace links in a lesson', () => {
     const tree = TutorLessonControls({ studentTools: false, onStudentTools() {}, lines: 0, onLines() {}, strip: true, onStrip() {}, showStudentView: false, onStudentView() {}, studentHere: false, onShareView() {}, onFocus() {} });
     const walk = (node) => Array.isArray(node) ? node.flatMap(walk) : node && typeof node === 'object' ? [node, ...walk(node.props?.children)] : [];
     const links = walk(tree).filter((node) => node.type === 'a');
-    expect(links.map((node) => node.props.href)).toEqual(['/lessons', '/calendar', '/invoices', '/account']);
+    expect(links.map((node) => node.props.href)).toEqual(['/lessons', '/calendar', '/invoices', '/reports', '/account']);
     expect(links.every((node) => node.props.target === '_blank' && node.props.rel === 'noopener')).toBe(true);
   });
 });

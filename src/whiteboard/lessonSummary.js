@@ -54,6 +54,7 @@ export function loadLessonSummary(storage) {
   return {
     id: typeof saved.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(saved.id) ? saved.id : null,
     note: typeof saved.note === 'string' ? saved.note.slice(0, 2000) : '',
+    sounds: Array.isArray(saved.sounds) ? saved.sounds.filter((item) => typeof item?.sound === 'string' && ['new', 'working', 'secure'].includes(item.status)).slice(0, 20).map(({ sound, status }) => ({ sound: sound.slice(0, 12), status })) : [],
     code: isRoomCode(saved.code) ? saved.code : null,
     key: typeof saved.key === 'string' && /^[0-9a-f]{32}$/.test(saved.key) ? saved.key : null,
     startedAt,
