@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
+import { withStarterWorksheets } from '../server/starterWorksheets/index.js';
 
 let browserName = 'chrome', output;
 const args = process.argv.slice(2);
@@ -28,7 +29,7 @@ const PDF_PAGES = 12; // more than the old 8-upload limit for the whole lesson
 
 let realtime;
 const pictures = Object.fromEntries(['beginWrite', 'add', 'get', 'isTutor'].map(m => [m, (...a) => realtime.pictures[m](...a)]));
-const app = createApp({ pictures, library: { list: async () => [], image: async () => null }, words: { bank: async () => ({ levels: [], words: {} }) } });
+const app = createApp({ pictures, library: withStarterWorksheets(null), words: { bank: async () => ({ levels: [], words: {} }) } });
 const server = http.createServer(app);
 const allowedOrigins = new Set();
 realtime = attachRealtime(server, { allowedOrigins, maxRoomsPerIp: 100, canStartLesson: async () => ({ ok: true }) });
@@ -440,6 +441,33 @@ try {
   await student.waitForFunction(() => window.smokeReceived.some(m => m.t === 'pic:remove'), null, { timeout: 5_000 });
   await tutor.locator('[data-remove-undo]').waitFor({ state: 'detached' });
   assert.equal(await pane.getByRole('button', { name: `Delete ${last}` }).count(), 0, 'the page stays deleted');
+  // Starter worksheets: in every tutor's worksheet library, one tap opens page 1 with all its pages.
+  const starters = pane.locator('[data-starter-worksheets]');
+  await starters.scrollIntoViewIfNeeded();
+  assert((await starters.locator('[data-open-starter]').count()) >= 8, 'every starter worksheet is listed');
+  await tutor.screenshot({ path: join(out, 'starter-list.png') });
+  const uploads = await pane.getByText(/^\d+\/24/).first().innerText();
+  await starters.getByRole('button', { name: 'Open Short a words' }).click();
+  await pane.locator('[data-page-strip] [data-page-id]').nth(1).waitFor({ timeout: 20_000 });
+  assert.equal(await pane.locator('[data-page-strip] [data-page-id]').count(), 2, 'both pages of the starter worksheet, and only those');
+  await pane.locator('[data-page-strip] img').first().evaluate((img) => img.decode());
+  await tutor.screenshot({ path: join(out, 'starter-open.png') });
+  await pane.locator('[data-worksheet-share]').getByRole('button', { name: /Side by side/ }).click();
+  await student.locator('[data-worksheet-view=student] img').first().waitFor({ timeout: 20_000 });
+  await student.waitForFunction(() => [...document.querySelectorAll('[data-worksheet-view=student] img')].some((img) => img.complete && img.naturalWidth === 1275));
+  await student.screenshot({ path: join(out, 'starter-student.png') });
+  await tutor.locator('[data-worksheet-view=tutor]').getByRole('button', { name: 'Stop sharing the worksheet' }).click();
+  await student.locator('[data-worksheet-view]').waitFor({ state: 'detached' });
+  // Opening it again reuses the same pages, and they never count as uploads.
+  if (await pane.isVisible()) { await pane.getByRole('button', { name: 'Close worksheet' }).click(); await pane.waitFor({ state: 'detached' }); }
+  await openSheets(tutor);
+  await pane.waitFor();
+  assert.equal(await pane.getByText(/^\d+\/24/).first().innerText(), uploads, 'starter pages are not uploads');
+  const added = await tutor.evaluate(() => window.smokeReceived.filter(m => m.t === 'pic:add' && m.pic?.library?.startsWith('starter-')).length);
+  await starters.getByRole('button', { name: 'Open Short a words' }).click();
+  await pane.locator('[data-page-strip] [data-page-id]').nth(1).waitFor();
+  await tutor.waitForTimeout(500);
+  assert.equal(await tutor.evaluate(() => window.smokeReceived.filter(m => m.t === 'pic:add' && m.pic?.library?.startsWith('starter-')).length), added, 'no second copy');
   // The header's Worksheet button: choose a file and it is shared, one click plus the file window.
   if (await pane.isVisible()) { await pane.getByRole('button', { name: 'Close worksheet' }).click(); await pane.waitFor({ state: 'detached' }); }
   await tutor.locator('[data-share-worksheet]:visible').first().waitFor();

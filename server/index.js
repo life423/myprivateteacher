@@ -8,6 +8,7 @@ import { attachRealtime } from './realtime.js';
 import { MAX_PICTURE_BYTES } from '../shared/pieces.js';
 import { cleanPictureMetadata } from '../shared/pictureMetadata.js';
 import { connectLibrary } from './library.js';
+import { withStarterWorksheets } from './starterWorksheets/index.js';
 import { SESSION_COOKIE, SESSION_DAYS, connectAccounts, publicTutor, tutorAccess } from './accounts.js';
 import { connectWords } from './words.js';
 import { adminRoutes } from './admin.js';
@@ -225,7 +226,7 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
         const type = imageType(card.bytes);
         if (!type) return res.sendStatus(415);
         const key = req.get('x-room-key');
-        const { status } = pictures.add({ code: req.params.code, key, id: req.params.id, w: card.w, h: card.h, type, bytes: card.bytes, regions: card.regions, library: req.params.card, title: card.title, writeToken: req.pictureWriteToken });
+        const { status } = pictures.add({ code: req.params.code, key, id: req.params.id, w: card.w, h: card.h, type, bytes: card.bytes, regions: card.regions, library: req.params.card, title: card.title, material: card.material, writeToken: req.pictureWriteToken });
         res.status(status).json({ ok: status < 300 });
       } catch (error) {
         console.warn(`Library copy failed: ${error.message}`);
@@ -408,7 +409,8 @@ export function start(port = PORT) {
     isTutor: (code, key) => realtime.pictures.isTutor(code, key),
   };
   warmDatabase(process.env.MONGODB_URI); // connect now, not on the first visitor's request
-  const library = connectLibrary();
+  const cloudLibrary = connectLibrary();
+  const library = withStarterWorksheets(cloudLibrary); // the starter worksheets, plus the cloud cards when connected
   const templates = connectLessonTemplates();
   let lessons = null, scheduling = null, invoices = null, lessonNotes = null;
   const accounts = connectAccounts({ beforeDelete: async id => {
@@ -432,7 +434,7 @@ export function start(port = PORT) {
   // The app is free: no trial, plan or checkout. SUBSCRIPTIONS_REQUIRED=true switches paid plans back on.
   const requirePlan = process.env.SUBSCRIPTIONS_REQUIRED === 'true';
   if (billing && requirePlan) console.log('Paid plans required to teach');
-  if (library) console.log('Picture library connected');
+  if (cloudLibrary) console.log('Picture library connected');
   if (lessons) console.log('Saved lesson storage configured');
   // Lessons running now, for the admin panel (the realtime server starts just below).
   const liveLessons = () => (realtime ? { lessons: realtime.rooms.size, withStudent: [...realtime.rooms.values()].filter((r) => r.student).length } : null);

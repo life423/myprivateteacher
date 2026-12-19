@@ -1215,6 +1215,18 @@ describe('library cards in a session', () => {
     const upload = { code, key, id: 'd'.repeat(32), w: 100, h: 100, type: 'image/jpeg', bytes: Buffer.alloc(10) };
     expect(realtime.pictures.add(upload).status).toBe(201); // nine library cards, and an upload still fits
   });
+
+  it('keeps a starter worksheet page a worksheet, outside the 24 worksheet uploads', async () => {
+    const { code, key } = await openRoom();
+    const { student } = await joinRoom(code);
+    const page = { code, key, id: 'f'.repeat(32), w: 1275, h: 1650, type: 'image/png', bytes: Buffer.alloc(10), library: 'starter-short-a-1', title: 'Short a words (Page 1)', material: 'worksheet' };
+    expect(realtime.pictures.add(page).status).toBe(201);
+    expect((await student.take('pic:add')).pic).toMatchObject({ library: 'starter-short-a-1', material: 'worksheet', title: 'Short a words (Page 1)' });
+    // Other materials still never ride on a library card.
+    const odd = { ...page, id: 'f'.repeat(31) + 'e', library: 'card-x', material: 'lesson-source' };
+    expect(realtime.pictures.add(odd).status).toBe(201);
+    expect((await student.take('pic:add')).pic.material).toBeUndefined();
+  });
 });
 
 describe('the shared picture library', () => {

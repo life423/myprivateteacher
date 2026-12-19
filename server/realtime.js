@@ -691,7 +691,8 @@ export function attachRealtime(server, options = {}) {
       // Uploads and library cards have separate limits (library cards are first-party).
       const card = typeof library === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(library) ? library : null;
       // Library cards, worksheet pages and other uploads each have their own allowance.
-      const metadata = cleanPictureMetadata({ title, material: card ? undefined : material });
+      // A library card may be a worksheet page (the starter worksheets); nothing else.
+      const metadata = cleanPictureMetadata({ title, material: card && material !== 'worksheet' ? undefined : material });
       const kind = uploadKind({ library: card, material: metadata.material });
       const alike = [...room.pictures.values()].filter((p) => uploadKind(p) === kind).length;
       if (alike >= (card ? MAX_LIBRARY_PICTURES : uploadLimit(kind === 'worksheet'))) return { status: 409 };

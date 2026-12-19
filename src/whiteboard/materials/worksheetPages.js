@@ -9,6 +9,7 @@ export function documentPages(pictures, id) {
   const here = pictures.find(p => p.id === id);
   if (!here || here.material !== 'worksheet') return [];
   const { doc } = pageOf(here.title);
-  return pictures.filter(p => p.material === 'worksheet' && !p.library && pageOf(p.title).doc === doc)
+  // A starter worksheet's pages (library cards) and an upload's pages never mix, even with one name.
+  return pictures.filter(p => p.material === 'worksheet' && Boolean(p.library) === Boolean(here.library) && pageOf(p.title).doc === doc)
     .sort((a, b) => pageOf(a.title).n - pageOf(b.title).n);
 }

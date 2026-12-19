@@ -323,7 +323,7 @@ export function useWhiteboard(role, send) {
       if (generation !== libraryGeneration.current) return { error: 'The lesson changed. Please try adding the picture again.' };
       pageSession.current.notePicture(id);
       kept.current.set(id, { library: card.id });
-      const picture = { id, w: card.w, h: card.h, regions: card.regions || [], library: card.id, title: card.title };
+      const picture = { id, w: card.w, h: card.h, regions: card.regions || [], library: card.id, title: card.title, ...(card.kind === 'worksheet' ? { material: 'worksheet' } : {}) };
       pictures.current.set(id, picture);
       renderTiles();
       return picture;

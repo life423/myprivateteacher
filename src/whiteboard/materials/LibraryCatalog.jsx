@@ -5,7 +5,7 @@ import { useTeachingDock } from '../layout/dock.js';
 import { PLACE_AS, PLACE_AS_LABEL, SHELF_EVENT, articulationParts, loadLessonShelf, saveLessonShelf, toggleLessonShelf, catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, placeAsAction } from './libraryCatalog.js';
 
 // Catalog previews remain private and do not consume session-picture slots.
-function LibraryPhoto({ card, loadImage, onOpen, disabled }) {
+export function LibraryPhoto({ card, loadImage, onOpen, disabled }) {
   const button = useRef(null);
   const [state, setState] = useState({ src: null, error: false, loading: false });
   const active = useRef(true);
