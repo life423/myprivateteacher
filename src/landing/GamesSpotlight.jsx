@@ -1,5 +1,6 @@
 import { Band } from './blocks.jsx';
 import { useRef, useState } from 'react';
+import useAttentionOnce from './useAttentionOnce.js';
 import { ArrowRight, PlayCircle, Volume2 } from 'lucide-react';
 import { Link } from '../router.jsx';
 import Photo from './Photo.jsx';
@@ -45,6 +46,8 @@ export default function GamesSpotlight() {
     setSwitched(true);
   };
   const tabs = useRef([]);
+  // The first time the tabs come into view, a purple sweep goes round them once, to say "pick one".
+  const [tabsRef, cue] = useAttentionOnce('mpt-games-cue');
   const shown = SPOTLIGHT[index];
   const game = gameById(shown.id);
 
@@ -84,10 +87,11 @@ export default function GamesSpotlight() {
 
           <div className='order-1 min-w-0 lg:order-2'>
             <div
+              ref={tabsRef}
               role='tablist'
               aria-label='Games'
               onKeyDown={onKeyDown}
-              className='grid grid-cols-2 gap-1 rounded-[14px] bg-[#ebe7fb] p-1 sm:grid-cols-4 lg:grid-cols-2'
+              className={`grid grid-cols-2 gap-1.5 rounded-[16px] bg-[#ebe7fb] p-1.5 sm:grid-cols-4 lg:grid-cols-2 ${cue ? 'attention-sweep attention-violet' : ''}`}
             >
               {SPOTLIGHT.map((item, i) => {
                 const selected = i === index;
@@ -102,7 +106,7 @@ export default function GamesSpotlight() {
                     aria-controls='games-panel'
                     tabIndex={selected ? 0 : -1}
                     onClick={() => pick(i)}
-                    className={`min-h-11 whitespace-nowrap rounded-[10px] px-3 py-2 text-sm font-semibold leading-tight transition-colors ${selected ? 'bg-white text-ink shadow-[0_1px_3px_rgba(15,23,42,0.12)]' : 'text-slate-600 hover:bg-white/60 hover:text-ink'} ${focusRing}`}
+                    className={`games-tab min-h-11 whitespace-nowrap rounded-[11px] border px-3 py-2 text-sm font-semibold leading-tight ${selected ? 'is-selected' : ''} ${focusRing}`}
                   >
                     {gameById(item.id).name}
                   </button>
