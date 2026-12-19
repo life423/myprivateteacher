@@ -23,10 +23,19 @@ describe('the tutor lesson-control groups', () => {
       'Student participation', 'Board appearance', 'View together', 'Your workspace',
     ]);
     const switches = nodes(tree).filter((node) => node.type === Switch);
-    expect(switches.map((node) => node.props.label)).toEqual(['Student tools', 'Alphabet strip']);
+    expect(switches.map((node) => node.props.label)).toEqual(['Student tools']);
     expect(switches[0].props.checked).toBe(false);
     switches[0].props.onChange(true);
     expect(props.onStudentTools).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('lets the tutor choose the alphabet strip size', () => {
+    const { tree, props } = controls();
+    const group = find(tree, (node) => node.props?.role === 'radiogroup' && node.props['aria-label'] === 'Alphabet strip');
+    const options = nodes(group).filter((node) => node.props?.role === 'radio');
+    expect(options.map((node) => node.key)).toEqual(['off', 'small', 'medium', 'big']);
+    options[1].props.onClick();
+    expect(props.onStrip).toHaveBeenCalledExactlyOnceWith('small');
   });
 
   it('keeps writing-line choices in Board appearance', () => {

@@ -11,7 +11,7 @@ import PictureLayers from '../objects/PictureLayers.jsx';
 import { soundBoxAt, soundBoxButtonRect, soundTapCanFinish, SOUND_TAP_SLOP } from './soundBoxInteraction.js';
 import ObjectToolbar from '../objects/ObjectToolbar.jsx';
 import { HIGHLIGHT_OPACITY, STUDENT_HIGHLIGHTS, STUDENT_LAYER, TUTOR_HIGHLIGHTS, TUTOR_LAYER, insideBoard } from './board.js';
-import { BOARD, STAGE, boardRect, clamp, letterAt } from '../../../shared/whiteboard.js';
+import { STAGE, boardRect, clamp, letterAt } from '../../../shared/whiteboard.js';
 import { TILE_HEIGHT, clampTile, snapTile, soundBoxTarget, soundBoxes, tileWidth } from '../../../shared/tiles.js';
 import { isFacePiece } from '../../../shared/pieces.js';
 import { getTeachingMark } from '../../../shared/teachingMarks.js';
@@ -665,7 +665,7 @@ export default function Stage({
           ))}
         {/* With the alphabet in its own bar, a hand above the board shows there instead. */}
         {hands
-          .filter((h) => !(fillTop && h.y < BOARD.y))
+          .filter((h) => !(fillTop && h.y < boardRect(strip).y))
           .map((h) => (
             <Hand key={h.side} x={h.x} y={h.y} side={h.side} holder={h.by} scale={h.scale} smooth={h.by !== me} />
           ))}

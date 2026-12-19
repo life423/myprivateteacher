@@ -1,3 +1,4 @@
+import { cleanStrip, stripSize } from '../../shared/whiteboard.js';
 import { isLineSize } from '../../shared/lines.js';
 import { BOX_COUNTS, MAX_TILES, clampTile, cleanTileText, duplicateTilePosition, nextHome, snapTile, tileKind } from '../../shared/tiles.js';
 import { cleanBoxTap, cleanBoxTaps } from '../../shared/soundBoxes.js';
@@ -115,8 +116,8 @@ export function createTileHandlers({ allow, broadcast, broadcastBoxes, canDraw, 
     // Tutor only: show or hide the alphabet strip on both screens.
     'strip:set'(ws, msg) {
       if (!isTutor(ws)) return;
-      ws.room.strip = Boolean(msg.on);
-      broadcast(ws.room, { t: 'strip:set', on: ws.room.strip });
+      ws.room.strip = msg.size !== undefined ? cleanStrip(msg.size) : Boolean(msg.on);
+      broadcast(ws.room, { t: 'strip:set', on: Boolean(ws.room.strip), size: stripSize(ws.room.strip) });
     },
 
     // Tutor only: the handwriting lines (big, medium, small or off) on both screens.

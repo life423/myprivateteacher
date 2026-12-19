@@ -662,7 +662,7 @@ describe('letter tiles', () => {
       ['p', 148],
     ]);
     tutor.send({ t: 'strip:set', on: false });
-    expect(await student.take('strip:set')).toEqual({ t: 'strip:set', on: false });
+    expect(await student.take('strip:set')).toEqual({ t: 'strip:set', on: false, size: 'off' });
     tutor.send({ t: 'tiles:clear' });
     expect((await student.take('tiles')).tiles).toEqual([]);
   });

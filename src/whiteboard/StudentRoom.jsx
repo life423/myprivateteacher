@@ -452,7 +452,7 @@ export default function StudentRoom({ code }) {
       }
       call={call}
       peerName='your tutor'
-      alphabet={wb.strip && !spokenGame ? <AlphabetBar hands={hands.visible} me='student' canHold={toolsOn} handActions={holdActions} api={barApi} stageApi={stageApi} /> : null}
+      alphabet={wb.strip && !spokenGame ? <AlphabetBar strip={wb.strip} hands={hands.visible} me='student' canHold={toolsOn} handActions={holdActions} api={barApi} stageApi={stageApi} /> : null}
       controls={layout}
       // Games keep the whole board; materials only contain this lesson's shared images.
       panels={game ? [] : [{ id: 'materials', label: 'Materials', icon: LayoutGrid, content: <MaterialsWorkspace key={`student-${code}-${keyRef.current || 'pending'}`} scope={`student-${code}-${keyRef.current || 'pending'}`} tabs={[

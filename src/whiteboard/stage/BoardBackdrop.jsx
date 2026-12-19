@@ -2,7 +2,7 @@ import { guideRows } from './guides.js';
 import { memo } from 'react';
 import { EraserMarker, PenMarker } from './Markers.jsx';
 import { HIGHLIGHT, INK } from './board.js';
-import { CELL_WIDTH, LETTERS, STAGE, STRIP, boardRect } from '../../../shared/whiteboard.js';
+import { CELL_WIDTH, LETTERS, STAGE, STRIP, boardRect, stripRect } from '../../../shared/whiteboard.js';
 import { soundBoxes } from '../../../shared/tiles.js';
 import { TILE_FONT } from '../../../shared/tileColors.js';
 
@@ -16,6 +16,7 @@ function letterTone(letter, pointed) {
 // The bottom layer: the alphabet strip (unless hidden), the board, its guide lines and the sound boxes.
 export const Backdrop = memo(function Backdrop({ pointed, strip, boxes, lines, viewBox, bar = false, activeBox = null, boxTaps = [] }) {
   const board = boardRect(strip);
+  const cells = stripRect(strip);
   return (
     <svg viewBox={viewBox} preserveAspectRatio='xMidYMid meet' className='absolute inset-0 h-full w-full' aria-hidden='true'>
       <rect width={STAGE.width} height={STAGE.height} rx='28' className='fill-slate-100' />
@@ -26,14 +27,14 @@ export const Backdrop = memo(function Backdrop({ pointed, strip, boxes, lines, v
           const x = STRIP.x + i * CELL_WIDTH;
           return (
             <g key={letter}>
-              <rect x={x + 3} y={STRIP.y} width={CELL_WIDTH - 6} height={STRIP.height} rx='14' strokeWidth={tone.width} className={tone.cell} />
+              <rect x={x + 3} y={cells.y} width={CELL_WIDTH - 6} height={cells.height} rx='14' strokeWidth={tone.width} className={tone.cell} />
               <text
                 x={x + CELL_WIDTH / 2}
-                y={STRIP.y + STRIP.height / 2}
+                y={cells.y + cells.height / 2}
                 textAnchor='middle'
                 dominantBaseline='central'
                 className={tone.text}
-                style={{ fontFamily: TILE_FONT.family, fontSize: 58, fontWeight: TILE_FONT.weight }}
+                style={{ fontFamily: TILE_FONT.family, fontSize: Math.round(58 * Math.min(1, (cells.height + 20) / (STRIP.height + 20))), fontWeight: TILE_FONT.weight }}
               >
                 {letter}
               </text>

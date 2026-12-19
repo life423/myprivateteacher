@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import Hand, { GLOVE_BOX } from './Hand.jsx';
-import { BOARD, CELL_WIDTH, LETTERS, STRIP } from '../../../shared/whiteboard.js';
+import { CELL_WIDTH, LETTERS, STRIP, boardRect } from '../../../shared/whiteboard.js';
 import { usePointerLifecycle } from './pointerLifecycle.js';
 
 // The alphabet on phones: two rows of 13, pinned above the zoomable board and sized to the
@@ -13,7 +13,7 @@ const PER_ROW = 13;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 // Above the board, so shown here rather than on the board.
-const inBar = (hand) => hand.y < BOARD.y;
+const inBar = (hand, strip = true) => hand.y < boardRect(strip).y;
 
 // Where a hand sits on this bar: its row, and how far across and down that row (0 to 1).
 function barSpot(hand) {
@@ -50,7 +50,7 @@ function Glove({ hand, grabbable }) {
 
 const tone = (pointed) => (pointed ? 'border-2 border-blue-500 bg-blue-100 text-blue-800' : 'border-slate-200 bg-white text-slate-800');
 
-export default function AlphabetBar({ hands = [], canHold = false, handActions = null, me = 'student', api = null, stageApi = null }) {
+export default function AlphabetBar({ hands = [], canHold = false, handActions = null, me = 'student', api = null, stageApi = null, strip = true }) {
   const rows = useRef([]);
   const held = useRef(new Map()); // pointer id -> the side of the hand it holds
   const pointers = usePointerLifecycle(event => movePointer(event), event => finishPointer(event));
@@ -119,7 +119,7 @@ export default function AlphabetBar({ hands = [], canHold = false, handActions =
         let distance = best ? 0 : Infinity;
         if (canHold && handActions && !best && p) {
           for (const h of hands) {
-            if (!inBar(h) || taken.has(h.side) || !holdable(h)) continue;
+            if (!inBar(h, strip) || taken.has(h.side) || !holdable(h)) continue;
             const d = Math.hypot((h.x - p.x) / CELL_WIDTH, (h.y - p.y) / STRIP.height);
             if (d < distance) [best, distance] = [h, d];
           }
@@ -155,7 +155,7 @@ export default function AlphabetBar({ hands = [], canHold = false, handActions =
             </span>
           ))}
           {hands
-            .filter((h) => inBar(h) && barSpot(h).row === r)
+            .filter((h) => inBar(h, strip) && barSpot(h).row === r)
             .map((h) => (
               <Glove key={h.side} hand={h} grabbable={canHold && holdable(h)} />
             ))}

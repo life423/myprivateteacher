@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { STAGE, clamp } from '../../../shared/whiteboard.js';
+import { BOARD, STAGE, boardRect, clamp } from '../../../shared/whiteboard.js';
 import { soundBoxes } from '../../../shared/tiles.js';
 import { BELOW_STRIP, BoardFit, fillView, frame, soundBoxView, viewAt, viewBoxOf } from './viewport.js';
 import { useTutorGuideView } from './useTutorGuideView.js';
@@ -10,7 +10,7 @@ export function useStageViewport({ me, wrapRef, live, onView, focus, strip, boxe
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { fill, bar: alphabetBar, align, sticky, tutorGuideFit } = useContext(BoardFit);
   const [baseView, setView] = useTutorGuideView(me === 'tutor' && Boolean(tutorGuideFit));
-  const fillTop = alphabetBar && strip ? BELOW_STRIP : 0; // the alphabet has its own bar, so start at the writing
+  const fillTop = alphabetBar && strip ? BELOW_STRIP - (BOARD.y - boardRect(strip).y) : 0; // the alphabet has its own bar, so start at the writing
   // Keep the original frame so a manual pan, zoom or Fit always takes priority.
   const firstPictureCentre = useRef(null);
   const initialFill = useRef(null);

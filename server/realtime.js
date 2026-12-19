@@ -1,4 +1,4 @@
-import { clamp, isRoomCode, STAGE } from '../shared/whiteboard.js';
+import { clamp, cleanStrip, isRoomCode, STAGE } from '../shared/whiteboard.js';
 import { DRAW_PER_SECOND } from './realtime/limits.js';
 import { createPageHandlers, initializePages, pagePictureIds, pageHeader, cachedPage, freshPage } from './realtime/pages.js';
 import { createDrawingHandlers } from './realtime/drawing.js';
@@ -525,7 +525,7 @@ export function attachRealtime(server, options = {}) {
       room.restoring = false;
       room.tools = Boolean(msg.tools);
       restoreWithheld(room, msg.withheld);
-      room.strip = msg.strip !== false;
+      room.strip = cleanStrip(msg.strip);
       Object.assign(room, cleanSoundBoxState(msg));
       room.lines = isLineSize(msg.lines) ? msg.lines : DEFAULT_LINES;
       broadcastBoard(room, 'restore');
