@@ -1,4 +1,4 @@
-import { mongoClient } from './db.js';
+import { mongoClient, withIndex } from './db.js';
 import { DATABASE } from './library.js';
 import { cleanInvoiceInput, cleanRecordedPayment, invoicePaidCents, invoiceBalanceCents, invoiceStatus, invoiceToday, isInvoiceId, MAX_INVOICES } from '../shared/invoices.js';
 import { parseOccurrenceId } from '../shared/scheduling.js';
@@ -377,5 +377,5 @@ export function createInvoiceRepository({ collection, payments = null, schedulin
 }
 
 export function connectInvoices({ uri = process.env.MONGODB_URI, payments, scheduling, ownerExists } = {}) {
-  return uri ? createInvoiceRepository({ collection: mongoClient(uri).db(DATABASE).collection(INVOICES), payments, scheduling, ownerExists }) : null;
+  return uri ? createInvoiceRepository({ collection: withIndex(mongoClient(uri).db(DATABASE).collection(INVOICES), { ownerId: 1, recordType: 1 }, INVOICES), payments, scheduling, ownerExists }) : null;
 }

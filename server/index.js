@@ -16,6 +16,8 @@ import { PLAN_PRICE_CENTS, TRIAL_DAYS, connectBilling } from './billing.js';
 import { closeDatabases, warmDatabase } from './db.js';
 import { connectLessons } from './lessons.js';
 import { lessonRoutes } from './lessonRoutes.js';
+import { connectUploads } from './uploads.js';
+import { uploadRoutes } from './uploadRoutes.js';
 import { connectLessonTemplates, templateRoutes } from './lessonTemplates.js';
 import { connectScheduling } from './scheduling.js';
 import { schedulingRoutes } from './schedulingRoutes.js';
@@ -129,7 +131,7 @@ function sameSite(req) {
   return !origin || sameOrigin(origin, req.get('host'));
 }
 
-export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes } = {}) {
+export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads } = {}) {
   const gate = lessonGate({ accounts, billing, requirePlan });
   const app = express();
   app.disable('x-powered-by');
@@ -148,6 +150,8 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
     res.set(SECURITY_HEADERS);
     next();
   });
+
+  const currentTutor = async (req) => (accounts ? accounts.tutorFor(cookieValue(req, SESSION_COOKIE)).catch(() => null) : null);
 
   // Authenticate before an asynchronous copy or request body can outlive a clear/rejoin.
   // Minimal picture adapters used by embedders/tests can still provide synchronous add.
@@ -180,12 +184,49 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
         writeToken: req.pictureWriteToken,
       });
       res.status(status).json({ ok: status < 300 });
+      // A new picture (not a worksheet page) is also kept in the teacher's My uploads, so it
+      // outlasts this lesson. The same bytes again are not saved twice.
+      if (status === 201 && uploads && cleanPictureMetadata(req.query).material === undefined) {
+        void currentTutor(req).then((tutor) => tutor && uploads.saveFromLesson(tutor.id, { bytes: req.body, mime: type, w: Number(req.query.w), h: Number(req.query.h), name: cleanPictureMetadata(req.query).title }))
+          .catch((error) => console.warn(`Saving a lesson picture to My uploads failed: ${error.message}`));
+      }
     });
-    app.get('/api/rooms/:code/pictures/:id', (req, res) => {
+    app.get('/api/rooms/:code/pictures/:id', async (req, res) => {
       const pic = pictures.get(req.params.code, req.params.id);
       if (!pic) return res.sendStatus(404);
+      // A picture from My uploads stays in Blob Storage; the server reads it when asked.
+      let bytes = pic.bytes;
+      if (!bytes && pic.load) {
+        try { bytes = await pic.load(); } catch { bytes = null; }
+        if (!bytes) return res.sendStatus(404);
+      }
       res.set({ 'Content-Type': pic.type, 'Cache-Control': 'private, max-age=86400', 'Content-Security-Policy': `default-src 'none'` });
-      res.send(pic.bytes);
+      res.send(bytes);
+    });
+  }
+
+  // A picture from the teacher's My uploads, into their live lesson. Only the room's tutor, and
+  // only their own files: the file is looked up under the signed-in account.
+  if (uploads && pictures) {
+    app.post('/api/rooms/:code/pictures/:id/from-upload/:file', (req, res, next) => (pictures.isTutor(req.params.code, req.get('x-room-key')) ? next() : res.sendStatus(403)), beginPictureWrite, async (req, res) => {
+      try {
+        const tutor = await currentTutor(req);
+        if (!tutor) return res.sendStatus(401);
+        const file = await uploads.read(tutor.id, req.params.file);
+        if (!file || file.kind !== 'image') return res.sendStatus(404);
+        const type = imageType(file.bytes);
+        if (!type) return res.sendStatus(415);
+        const owner = tutor.id, fileId = req.params.file;
+        const { status } = pictures.add({
+          code: req.params.code, key: req.get('x-room-key'), id: req.params.id, w: file.w, h: file.h, type,
+          size: file.bytes.length, load: async () => (await uploads.read(owner, fileId))?.bytes || null,
+          title: file.name, writeToken: req.pictureWriteToken,
+        });
+        res.status(status).json({ ok: status < 300 });
+      } catch (error) {
+        console.warn(`My uploads copy failed: ${error.message}`);
+        res.sendStatus(503);
+      }
     });
   }
 
@@ -235,10 +276,9 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
     });
   }
 
-  // Tutor accounts (Sign in with Google). Which tutor this browser is signed in as, if any,
-  // and whether sign-in is available.
-  const currentTutor = async (req) => (accounts ? accounts.tutorFor(cookieValue(req, SESSION_COOKIE)).catch(() => null) : null);
+  // Tutor accounts (Sign in with Google): which tutor this browser is signed in as, if any.
   app.use('/api/lesson-templates', templateRoutes({ templates, currentTutor }));
+  app.use('/api/uploads', uploadRoutes({ uploads, currentTutor, sameSite, imageType }));
   app.use('/api/lessons', lessonRoutes({ lessons, templates, currentTutor, sameSite, library, imageType }));
   app.use('/api/schedule', schedulingRoutes({ scheduling, currentTutor, sameSite }));
   app.use('/api/lesson-notes', lessonNoteRoutes({ notes: lessonNotes, currentTutor, sameSite }));
@@ -412,17 +452,19 @@ export function start(port = PORT) {
   const cloudLibrary = connectLibrary();
   const library = withStarterWorksheets(cloudLibrary); // the starter worksheets, plus the cloud cards when connected
   const templates = connectLessonTemplates();
-  let lessons = null, scheduling = null, invoices = null, lessonNotes = null;
+  let lessons = null, scheduling = null, invoices = null, lessonNotes = null, uploads = null;
   const accounts = connectAccounts({ beforeDelete: async id => {
     // Close payable links before removing the private records they belong to.
     await invoices?.deleteOwner(id);
     await scheduling?.deleteOwner(id);
     await lessonNotes?.deleteOwner(id);
     await lessons?.deleteOwner(id);
+    await uploads?.deleteOwner(id);
     await invoicePayments?.scrubOwner(id);
   } });
   if (accounts) lessons = connectLessons({ templates, ownerExists: id => accounts.isActive(id) });
   if (accounts) scheduling = connectScheduling({ lessons, ownerExists: id => accounts.isActive(id) });
+  if (accounts) uploads = connectUploads({ ownerExists: id => accounts.isActive(id) });
   if (accounts) lessonNotes = connectLessonNotes({ ownerExists: id => accounts.isActive(id) });
   const invoicePayments = connectInvoicePayments({ accounts });
   if (accounts) invoices = connectInvoices({ scheduling, payments: invoicePayments, ownerExists: id => accounts.isActive(id) });
@@ -436,9 +478,10 @@ export function start(port = PORT) {
   if (billing && requirePlan) console.log('Paid plans required to teach');
   if (cloudLibrary) console.log('Picture library connected');
   if (lessons) console.log('Saved lesson storage configured');
+  if (uploads) console.log('My uploads configured');
   // Lessons running now, for the admin panel (the realtime server starts just below).
   const liveLessons = () => (realtime ? { lessons: realtime.rooms.size, withStudent: [...realtime.rooms.values()].filter((r) => r.student).length } : null);
-  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes }));
+  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads }));
   realtime = attachRealtime(server, {
     allowOrigin: socketOrigins({ canonicalHost: CANONICAL_HOST, extra: process.env.EXTRA_ORIGINS }),
     turn: { host: process.env.TURN_HOST, secret: process.env.TURN_SECRET, tls: process.env.TURN_TLS === 'true' },

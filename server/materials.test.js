@@ -3,7 +3,7 @@ import http from 'node:http';
 import WebSocket from 'ws';
 import { createApp } from './index.js';
 import { attachRealtime } from './realtime.js';
-import { MAX_PICTURE_BYTES, MAX_PICTURE_SIDE } from '../shared/pieces.js';
+import { MAX_PICTURES, MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, MAX_WORKSHEET_PAGES } from '../shared/pieces.js';
 
 const JPEG = Buffer.concat([Buffer.from([255, 216, 255, 224]), Buffer.alloc(100)]);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jwsYAAAAASUVORK5CYII=', 'base64');
@@ -163,12 +163,12 @@ describe('lesson material metadata', () => {
   it('counts worksheet pages and ordinary pictures against their own session upload limits', async () => {
     const { room } = await roomWithStudent();
     const id = n => n.toString(16).padStart(32, '0');
-    for (let n = 1; n <= 8; n += 1) expect((await upload(room, id(n), { title: `Picture ${n}` })).status).toBe(201);
-    expect((await upload(room, id(9), { title: 'Ninth picture' })).status).toBe(409);
+    for (let n = 1; n <= MAX_PICTURES; n += 1) expect((await upload(room, id(n), { title: `Picture ${n}` })).status).toBe(201);
+    expect((await upload(room, id(MAX_PICTURES + 1), { title: 'One too many' })).status).toBe(409);
     // A worksheet packet still fits after the pictures are used up.
-    for (let n = 1; n <= 24; n += 1) expect((await upload(room, id(100 + n), { material: 'worksheet', title: `Packet (Page ${n})` })).status).toBe(201);
-    expect((await upload(room, 'f'.repeat(32), { material: 'worksheet', title: 'Packet (Page 25)' })).status).toBe(409);
-    expect(realtime.rooms.get(room.code).pictures.size).toBe(32);
+    for (let n = 1; n <= MAX_WORKSHEET_PAGES; n += 1) expect((await upload(room, id(1000 + n), { material: 'worksheet', title: `Packet (Page ${n})` })).status).toBe(201);
+    expect((await upload(room, 'f'.repeat(32), { material: 'worksheet', title: 'Packet (Page 101)' })).status).toBe(409);
+    expect(realtime.rooms.get(room.code).pictures.size).toBe(MAX_PICTURES + MAX_WORKSHEET_PAGES);
   });
 
   it('crops the existing picture piece in place on both screens', async () => {

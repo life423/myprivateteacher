@@ -1,16 +1,17 @@
 // Picture pieces on the whiteboard, shared by the browser and the server.
 //
-// A picture is an image the tutor added for this session only: the server keeps it in
-// memory and forgets it when the room closes. A piece is a window onto a picture (the
+// A picture is an image the tutor added to this session: the server keeps it in memory (or,
+// from My uploads, reads it from Blob Storage) and forgets it when the room closes. Pictures
+// the tutor uploads are also kept in their My uploads, so they outlast the lesson. A piece is a window onto a picture (the
 // crop, in the picture's own pixels, with its corner rounding) placed on the board. Magic
 // Select makes pieces; the picture itself is never changed, so it can be copied again.
 import { WORK } from './tiles.js';
 import { getTeachingMark } from './teachingMarks.js';
 
-export const MAX_PICTURES = 8; // pictures the tutor uploads, per room
+export const MAX_PICTURES = 40; // pictures the tutor uploads, per room
 // Worksheet pages have their own, larger allowance: a whole packet fits, and it never uses up
 // the room's picture uploads. Library cards have a third (see server/realtime.js).
-export const MAX_WORKSHEET_PAGES = 24;
+export const MAX_WORKSHEET_PAGES = 100;
 export const uploadKind = (picture) => picture?.library ? 'library' : picture?.material === 'worksheet' ? 'worksheet' : 'picture';
 export const uploadLimit = (worksheet) => worksheet ? MAX_WORKSHEET_PAGES : MAX_PICTURES;
 export const MAX_PIECES = 40; // per room
