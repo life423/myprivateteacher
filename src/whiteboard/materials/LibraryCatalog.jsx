@@ -3,10 +3,21 @@ import { ChevronDown, Gift, Plus, Star, Undo2, X } from 'lucide-react';
 import { TakenBackBadge } from './TakeBack.jsx';
 import WordTiles from './WordTiles.jsx';
 import { useTeachingDock } from '../layout/dock.js';
-import { PLACE_AS, PLACE_AS_LABEL, SHELF_EVENT, articulationParts, loadLessonShelf, saveLessonShelf, toggleLessonShelf, catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, placeAsAction } from './libraryCatalog.js';
+import { PLACE_AS, PLACE_AS_LABEL, SHELF_EVENT, articulationParts, placeAsCrops, loadLessonShelf, saveLessonShelf, toggleLessonShelf, catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, placeAsAction } from './libraryCatalog.js';
 
 // Catalog previews remain private and do not consume session-picture slots.
-export function LibraryPhoto({ card, loadImage, onOpen, disabled }) {
+// One part of a card, cut out with CSS so the preview shows exactly what Add places.
+function CropView({ src, card, crop, alt }) {
+  const pct = (a, b) => `${(a / b) * 100}%`;
+  return <span className='relative block max-h-full max-w-full overflow-hidden bg-white shadow-sm ring-1 ring-slate-200'
+    style={{ aspectRatio: `${crop.w} / ${crop.h}`, width: crop.w >= crop.h ? '100%' : 'auto', height: crop.w >= crop.h ? 'auto' : '100%', borderRadius: crop.r ? pct(crop.r, crop.w) : 4 }}>
+    <img src={src} alt={alt} draggable={false} decoding='async'
+      className='absolute max-w-none' style={{ width: pct(card.w, crop.w), height: pct(card.h, crop.h), left: pct(-crop.x, crop.w), top: pct(-crop.y, crop.h) }} />
+  </span>;
+}
+
+// `crops`: the parts to preview (the whole card when left out).
+export function LibraryPhoto({ card, loadImage, onOpen, disabled, crops = null }) {
   const button = useRef(null);
   const [state, setState] = useState({ src: null, error: false, loading: false });
   const active = useRef(true);
@@ -32,7 +43,9 @@ export function LibraryPhoto({ card, loadImage, onOpen, disabled }) {
     <button ref={button} type='button' onClick={() => state.error ? load() : onOpen()} disabled={disabled || (!state.src && !state.error)}
       aria-label={state.error ? `Retry picture for ${card.title}` : `Preview ${card.title}`}
       className='relative block aspect-square min-h-11 w-full bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500'>
-      {state.src ? <img src={state.src} alt={card.title} width={card.w} height={card.h} loading='lazy' decoding='async' draggable={false} className='block h-full w-full object-contain' /> : (
+      {state.src && crops?.length && card.w > 0 && card.h > 0 ? <span data-preview-parts={crops.length} className='absolute inset-0 flex items-center justify-center gap-1.5 p-2'>
+        {crops.map((crop, index) => <span key={index} className='flex h-full min-w-0 flex-1 items-center justify-center'><CropView src={state.src} card={card} crop={crop} alt={index ? '' : card.title} /></span>)}
+      </span> : state.src ? <img src={state.src} alt={card.title} width={card.w} height={card.h} loading='lazy' decoding='async' draggable={false} className='block h-full w-full object-contain' /> : (
         <span className='absolute inset-0 flex items-center justify-center p-3 text-center text-xs text-slate-500'>
           {state.error ? 'Picture unavailable. Tap to retry.' : <span role='status'>Loading picture…</span>}
         </span>
@@ -157,7 +170,7 @@ export function LibraryCatalog({
                 className={`absolute right-1 top-1 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-white/90 shadow-sm ring-1 ring-slate-200 hover:bg-amber-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 ${shelf.includes(item.id) ? 'text-amber-500' : 'text-slate-400'}`}>
                 <Star className='h-4 w-4' fill={shelf.includes(item.id) ? 'currentColor' : 'none'} aria-hidden='true' />
               </button>
-              <LibraryPhoto card={item} loadImage={loadLibraryImage} disabled={!catalogReady} onOpen={() => viewCard(item)} />
+              <LibraryPhoto card={item} loadImage={loadLibraryImage} disabled={!catalogReady} onOpen={() => viewCard(item)} crops={placeAs === 'card' ? null : placeAsCrops(item, placeAs)} />
               {Array.isArray(item.parts) && item.parts.length
                 ? <h3 className='border-t border-slate-100 px-2 py-1.5'><WordTiles parts={item.parts} label={item.title} /></h3>
                 : <h3 className='border-t border-slate-100 px-2 py-1 text-[13px] font-bold leading-snug text-slate-800'>{item.title}</h3>}
