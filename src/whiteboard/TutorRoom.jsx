@@ -6,7 +6,7 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid, Maximize2, MousePointer2, Pencil, Smile, Stamp, Trash2, Undo2, X } from 'lucide-react';
+import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid, Maximize2, MousePointer2, Pencil, Smile, Stamp, Trash2, Undo2, Upload, X } from 'lucide-react';
 import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
@@ -691,18 +691,31 @@ export default function TutorRoom() {
   });
   // In the dock one Library holds sounds, pictures and worksheets, switched by a row of chips.
   const [shelfView, setShelfView] = useState(() => { try { return ['sounds', 'pictures', 'worksheets'].includes(sessionStorage.getItem('mpt.teacher.library')) ? sessionStorage.getItem('mpt.teacher.library') : 'sounds'; } catch { return 'sounds'; } });
+  const shelfUpload = useRef(null);
   const showShelf = (value) => { setShelfView(value); try { sessionStorage.setItem('mpt.teacher.library', value); } catch { /* still works */ } };
   const shelfMaterial = shelfView === 'worksheets' ? 'worksheet' : 'picture';
   const libraryShelf = {
     id: 'library', label: 'Library', dockOnly: true, search: false, heading: 'Library',
-    actions: shelfView === 'sounds' ? null : libraryTab(shelfMaterial, '').actions,
+    actions: shelfView === 'sounds' || !wb.pictures.length ? null : libraryTab(shelfMaterial, '').actions,
     content: () => <div data-library-shelf={shelfView}>
       <div role='radiogroup' aria-label='Library shelf' className='mb-3 flex items-center gap-1'>
         {[['sounds', 'Sounds'], ['pictures', 'Pictures'], ['worksheets', 'Sheets']].map(([value, label]) => <button key={value} type='button' role='radio' aria-checked={shelfView === value} onClick={() => showShelf(value)}
-          className={`min-h-9 rounded-full px-3 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${shelfView === value ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-violet-50'}`}>{label}</button>)}
+          className={`min-h-9 rounded-full px-2.5 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${shelfView === value ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-violet-50'}`}>{label}</button>)}
         {shelfView !== 'sounds' && <button type='button' data-browse-all aria-haspopup='dialog' onClick={() => browse(shelfMaterial)} aria-label={`Browse all ${shelfView}`}
-          className='ml-auto min-h-9 shrink-0 rounded-lg px-2 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'>Browse all</button>}
+          className='ml-auto min-h-9 shrink-0 rounded-lg px-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'>See all</button>}
       </div>
+      {shelfView !== 'sounds' && <>
+        <button type='button' data-shelf-upload disabled={!pictureProps.uploadsReady} onClick={() => shelfUpload.current?.click()}
+          className='mb-3 flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-violet-300 bg-violet-50/60 px-3 py-3 text-left hover:border-violet-500 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50'>
+          <span className='flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white'><Upload className='h-5 w-5' aria-hidden='true' /></span>
+          <span className='min-w-0'>
+            <span className='block text-sm font-bold text-violet-900'>{shelfView === 'worksheets' ? 'Upload worksheet' : 'Upload picture'}</span>
+            <span className='block text-xs text-slate-600'>{shelfView === 'worksheets' ? 'A PDF or a picture. You can also drop it on the board.' : 'A photo or picture from your device.'}</span>
+          </span>
+        </button>
+        <input ref={shelfUpload} type='file' aria-label={shelfView === 'worksheets' ? 'Choose a worksheet to upload' : 'Choose a picture to upload'} accept={shelfView === 'worksheets' ? 'application/pdf,.pdf,image/*' : 'image/*'} className='hidden'
+          onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) takeFile(file, false, shelfView === 'worksheets'); }} />
+      </>}
       {shelfView === 'sounds' ? <SoundShelf query=''
         renderCards={(match, empty) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery='' dockFilter={match} dockEmptyText={empty}
           onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />}
