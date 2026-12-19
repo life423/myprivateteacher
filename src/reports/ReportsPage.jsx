@@ -86,7 +86,7 @@ function Builder({ students, writing, onMade }) {
     <label className='flex items-center gap-2 text-sm text-slate-700'><input type='checkbox' checked={useNotes} onChange={(event) => setUseNotes(event.target.checked)} className='h-5 w-5 accent-violet-600' />Use my lesson notes from this period</label>
     <p className='text-xs leading-5 text-slate-500'>The writing helper never sees the student's name: it is swapped out before anything leaves this site and put back after.</p>
     <Notice error={error} />
-    {writing ? <button type='button' disabled={busy} onClick={make} className={primary}><FileText className='h-4 w-4' aria-hidden='true' />{busy ? 'Writing the report…' : 'Make report'}</button> : <p className='text-sm font-semibold text-amber-800'>The writing helper is not set up on this site yet.</p>}
+    {writing ? <button type='button' disabled={busy} onClick={make} className={primary}><FileText className='h-4 w-4' aria-hidden='true' />{busy ? 'Writing the report…' : 'Make report'}</button> : <p className='text-sm font-semibold text-amber-800'>Automatic report writing is not available on your account yet.</p>}
   </section>;
 }
 

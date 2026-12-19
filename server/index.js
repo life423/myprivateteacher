@@ -27,6 +27,7 @@ import { connectProgressReports } from './progressReports.js';
 import { progressReportRoutes } from './progressReportRoutes.js';
 import { createOpenAI } from './openai.js';
 import { createLessonChat, lessonChatRoutes } from './lessonChat.js';
+import { createAiGuard } from './aiGuard.js';
 import { connectInvoices } from './invoices.js';
 import { invoiceRoutes } from './invoiceRoutes.js';
 import { connectInvoicePayments } from './invoicePayments.js';
@@ -135,7 +136,7 @@ function sameSite(req) {
   return !origin || sameOrigin(origin, req.get('host'));
 }
 
-export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads, progressReports, lessonChat } = {}) {
+export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads, progressReports, lessonChat, aiGuard = null } = {}) {
   const gate = lessonGate({ accounts, billing, requirePlan });
   const app = express();
   app.disable('x-powered-by');
@@ -286,8 +287,8 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
   app.use('/api/lessons', lessonRoutes({ lessons, templates, currentTutor, sameSite, library, imageType }));
   app.use('/api/schedule', schedulingRoutes({ scheduling, currentTutor, sameSite }));
   app.use('/api/lesson-notes', lessonNoteRoutes({ notes: lessonNotes, currentTutor, sameSite }));
-  app.use('/api/lesson-chat', lessonChatRoutes({ chat: lessonChat, currentTutor, sameSite }));
-  app.use('/api/progress-reports', progressReportRoutes({ reports: progressReports, currentTutor, sameSite }));
+  app.use('/api/lesson-chat', lessonChatRoutes({ chat: lessonChat, currentTutor, sameSite, guard: aiGuard }));
+  app.use('/api/progress-reports', progressReportRoutes({ reports: progressReports, currentTutor, sameSite, guard: aiGuard }));
   app.use('/api/invoices', invoiceRoutes({ invoices, currentTutor, sameSite }));
   installInvoicePaymentRoutes({ app, payments: invoicePayments, invoices, currentTutor, sameSite });
   // Phoneme Pop's words, by level. Anyone may read them; the game falls back to its own if this fails.
@@ -476,7 +477,8 @@ export function start(port = PORT) {
   const writer = createOpenAI();
   if (accounts) progressReports = connectProgressReports({ notes: lessonNotes, scheduling, writer, ownerExists: id => accounts.isActive(id) });
   const lessonChat = accounts ? createLessonChat({ notes: lessonNotes, writer }) : null;
-  if (writer) console.log('Writing helper connected');
+  const aiGuard = createAiGuard();
+  if (writer) console.log(`Writing helper connected (${aiGuard.enabled ? 'on for listed accounts only' : 'turned off'})`);
   const invoicePayments = connectInvoicePayments({ accounts });
   if (accounts) invoices = connectInvoices({ scheduling, payments: invoicePayments, ownerExists: id => accounts.isActive(id) });
   if (accounts) console.log('Tutor sign-in connected');
@@ -492,7 +494,7 @@ export function start(port = PORT) {
   if (uploads) console.log('My uploads configured');
   // Lessons running now, for the admin panel (the realtime server starts just below).
   const liveLessons = () => (realtime ? { lessons: realtime.rooms.size, withStudent: [...realtime.rooms.values()].filter((r) => r.student).length } : null);
-  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads, progressReports, lessonChat }));
+  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads, progressReports, lessonChat, aiGuard }));
   realtime = attachRealtime(server, {
     allowOrigin: socketOrigins({ canonicalHost: CANONICAL_HOST, extra: process.env.EXTRA_ORIGINS }),
     turn: { host: process.env.TURN_HOST, secret: process.env.TURN_SECRET, tls: process.env.TURN_TLS === 'true' },
