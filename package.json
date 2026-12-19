@@ -37,6 +37,7 @@
     "@playwright/test": "^1.63.0",
     "@vitejs/plugin-react": "^6.1.1",
     "autoprefixer": "^10.4.21",
+    "beasties": "^0.5.7",
     "jpeg-js": "^0.4.4",
     "lucide-react": "^0.263.1",
     "postcss": "^8.5.6",

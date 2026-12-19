@@ -1,6 +1,7 @@
 // Renders the public pages to HTML at build time (scripts/prerender.mjs), so search engines and
 // link previews see each page's real content before any JavaScript runs. The browser then
-// starts the app as usual, which replaces this HTML with the live page.
+// hydrates it: src/main.jsx attaches the app to this HTML instead of drawing it again.
+import { Suspense } from 'react';
 import { renderToString } from 'react-dom/server';
 import { PUBLIC_PAGES } from '../shared/seo.js';
 
@@ -33,12 +34,19 @@ export function summary(page) {
 }
 
 // { path: html } for every public page; failures fall back to the summary and are reported.
-export async function renderAll(report = () => {}) {
+// A page whose HTML changes from one render to the next (random letters, say) is reported to
+// varies(): the browser will draw it fresh rather than take over this HTML.
+export async function renderAll(report = () => {}, varies = () => {}) {
   const pages = {};
   for (const page of PUBLIC_PAGES) {
     try {
       const { default: Page } = await PAGES[page.path]();
-      pages[page.path] = renderToString(<Page />);
+      // A page that can't render here throws on its own; inside Suspense it would quietly
+      // render nothing instead, so check it first.
+      const plain = renderToString(<Page />);
+      if (renderToString(<Page />) !== plain) varies(page.path);
+      // The same Suspense boundary App puts around every page, so hydration finds its markers.
+      pages[page.path] = renderToString(<Suspense fallback={null}><Page /></Suspense>);
     } catch (error) {
       report(page.path, error);
       pages[page.path] = summary(page);

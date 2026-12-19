@@ -5,7 +5,6 @@ import AccountMenu from '../account/AccountMenu.jsx';
 import { TUTOR_PAGES } from '../account/TeacherNav.jsx';
 import { hasAccess, signOut, useAccount } from '../account/account.js';
 import { buttonClass, focusRing, studentButton } from './ui.js';
-import '@fontsource-variable/lexend';
 
 // The public site's top bar, shared by every public page. Each link is a page of its own.
 // Home: "I'm a student" opens the join dialog (onJoin). Other pages: it opens the join page.
