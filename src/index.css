@@ -1,5 +1,35 @@
 /* Lexend for every page, in the one stylesheet (components don't import it again). */
 @import '@fontsource-variable/lexend';
+/* Arial (or a metric twin) sized to Lexend's width and line height at each weight, shown until
+   Lexend arrives, so swapping in the real font doesn't move or rewrap the text. The sizes come
+   from measuring headings and labels in both fonts. */
+@font-face {
+  font-family: 'Lexend Fallback';
+  font-weight: 100 549;
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Helvetica Neue'), local('Helvetica'), local('Roboto');
+  size-adjust: 108.5%;
+  ascent-override: 92.2%;
+  descent-override: 23.0%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Lexend Fallback';
+  font-weight: 550 649;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Helvetica Neue Bold'), local('Helvetica Bold'), local('Roboto Bold');
+  size-adjust: 104.0%;
+  ascent-override: 96.2%;
+  descent-override: 24.0%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Lexend Fallback';
+  font-weight: 650 1000;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Helvetica Neue Bold'), local('Helvetica Bold'), local('Roboto Bold');
+  size-adjust: 106.2%;
+  ascent-override: 94.2%;
+  descent-override: 23.5%;
+  line-gap-override: 0%;
+}
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
