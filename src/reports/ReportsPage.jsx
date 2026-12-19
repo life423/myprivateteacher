@@ -34,7 +34,7 @@ const Group = ({ title, hint, children }) => <fieldset className='min-w-0'><lege
 
 // The choices a tutor taps to make a report.
 function Builder({ students, writing, onMade }) {
-  const [student, setStudent] = useState(students[0] || '');
+  const [student, setStudent] = useState(() => new URLSearchParams(window.location.search).get('student')?.slice(0, 100) || students[0] || '');
   const [period, setPeriod] = useState('term');
   const [from, setFrom] = useState(monthsAgo(3)), [to, setTo] = useState(iso(new Date()));
   const [skills, setSkills] = useState({}), [found, setFound] = useState([]), [known, setKnown] = useState(null);
