@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { documentPages, pageOf } from './worksheetPages.js';
+import { documentPages, pageOf, worksheetDocuments } from './worksheetPages.js';
 
 describe('worksheet pages', () => {
   it('reads the PDF and page from a page title', () => {
@@ -16,5 +16,17 @@ describe('worksheet pages', () => {
     ];
     expect(documentPages(pictures, 'a10').map(p => p.id)).toEqual(['a1', 'a2', 'a10']);
     expect(documentPages(pictures, 'p')).toEqual([]);
+  });
+  it('lists each PDF once, with its pages, and never mixes a starter with an upload of the same name', () => {
+    const pictures = [
+      { id: 'a2', material: 'worksheet', title: 'A (Page 2)' },
+      { id: 'p', title: 'photo' },
+      { id: 'a1', material: 'worksheet', title: 'A (Page 1)' },
+      { id: 's1', material: 'worksheet', title: 'A (Page 1)', library: 'starter-a-1' },
+      { id: 'one', material: 'worksheet', title: 'Single sheet.png' },
+    ];
+    expect(worksheetDocuments(pictures).map(d => [d.name, d.pages.map(p => p.id)])).toEqual([
+      ['A', ['a1', 'a2']], ['photo', ['p']], ['A', ['s1']], ['Single sheet.png', ['one']],
+    ]);
   });
 });

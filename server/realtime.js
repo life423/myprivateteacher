@@ -705,6 +705,11 @@ export function attachRealtime(server, options = {}) {
       room.pictures.set(id, picture);
       pictureBytes += bytes.length;
       room.pictureIds.add(id);
+      // A worksheet reaches the student only when the tutor gives it (or shares it on screen).
+      if (picture.material === 'worksheet') {
+        room.withheld.add(id);
+        broadcast(room, { t: 'withheld', ids: [...room.withheld] });
+      }
       broadcast(room, { t: 'pic:add', pic: sharedPicture(picture) });
       return { status: 201 };
     },

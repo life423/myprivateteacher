@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileText } from 'lucide-react';
+import { Download, FileText } from 'lucide-react';
 import { LibraryPhoto } from './LibraryCatalog.jsx';
 import { pageOf } from './worksheetPages.js';
 
@@ -10,7 +10,7 @@ export function starterDocuments(library, query = '') {
   for (const card of library) {
     if (card.kind !== 'worksheet') continue;
     const { doc } = pageOf(card.title);
-    if (!docs.has(doc)) docs.set(doc, { name: doc, skill: card.category || '', pages: [] });
+    if (!docs.has(doc)) docs.set(doc, { name: doc, skill: card.category || '', pdf: typeof card.pdf === 'string' && card.pdf.startsWith('/starter-worksheets/') ? card.pdf : null, pages: [] });
     docs.get(doc).pages.push(card);
   }
   return [...docs.values()]
@@ -45,11 +45,17 @@ export default function StarterWorksheets({ library, loadLibraryImage, ready, qu
               <span className='text-sm font-bold leading-snug text-slate-800'>{doc.name}</span>
               <span className='text-xs text-slate-500'>{doc.skill}{doc.skill ? ' · ' : ''}{doc.pages.length} {doc.pages.length === 1 ? 'page' : 'pages'}</span>
             </div>
-            <button type='button' data-open-starter={doc.name} disabled={!ready || Boolean(opening)} onClick={() => open(doc)}
-              aria-label={`Open ${doc.name}`}
-              className='flex min-h-11 items-center justify-center gap-1.5 border-t border-violet-100 bg-violet-50 text-xs font-bold text-violet-800 hover:bg-violet-100 disabled:opacity-60 focus-visible:outline-violet-600 focus-visible:-outline-offset-2'>
-              <FileText size={14} aria-hidden='true' />{opening === doc.name ? 'Opening…' : 'Open'}
-            </button>
+            <div className='flex border-t border-violet-100'>
+              <button type='button' data-open-starter={doc.name} disabled={!ready || Boolean(opening)} onClick={() => open(doc)}
+                aria-label={`Open ${doc.name}`}
+                className='flex min-h-11 flex-1 items-center justify-center gap-1.5 bg-violet-50 text-xs font-bold text-violet-800 hover:bg-violet-100 disabled:opacity-60 focus-visible:outline-violet-600 focus-visible:-outline-offset-2'>
+                <FileText size={14} aria-hidden='true' />{opening === doc.name ? 'Opening…' : 'Open'}
+              </button>
+              {doc.pdf && <a href={doc.pdf} download target='_blank' rel='noreferrer' data-starter-pdf aria-label={`Download ${doc.name} as a PDF`} title='Download the PDF to print'
+                className='flex min-h-11 w-12 items-center justify-center gap-1 border-l border-violet-100 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 hover:text-violet-800 focus-visible:outline-violet-600 focus-visible:-outline-offset-2'>
+                <Download size={14} aria-hidden='true' /><span className='sr-only'>PDF</span>
+              </a>}
+            </div>
           </li>
         ))}
       </ul>

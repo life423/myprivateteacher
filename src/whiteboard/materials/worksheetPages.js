@@ -5,6 +5,20 @@ export function pageOf(title) {
   return match ? { doc: match[1], n: Number(match[2]) } : { doc: title || '', n: 0 };
 }
 
+// The lesson's pictures as the tutor thinks of them: each worksheet once, with its pages in
+// order, and every other picture on its own. Order follows each document's first page.
+export function worksheetDocuments(pictures) {
+  const docs = new Map();
+  for (const p of pictures) {
+    if (p.material !== 'worksheet') { docs.set(`p:${p.id}`, { key: p.id, name: p.title || '', pages: [p] }); continue; }
+    const { doc } = pageOf(p.title);
+    const key = `${p.library ? 's' : 'u'}:${doc}`;
+    if (!docs.has(key)) docs.set(key, { key, name: doc || 'Worksheet', pages: [] });
+    docs.get(key).pages.push(p);
+  }
+  return [...docs.values()].map(d => ({ ...d, pages: [...d.pages].sort((a, b) => pageOf(a.title).n - pageOf(b.title).n) }));
+}
+
 export function documentPages(pictures, id) {
   const here = pictures.find(p => p.id === id);
   if (!here || here.material !== 'worksheet') return [];

@@ -1221,6 +1221,8 @@ describe('library cards in a session', () => {
     const { student } = await joinRoom(code);
     const page = { code, key, id: 'f'.repeat(32), w: 1275, h: 1650, type: 'image/png', bytes: Buffer.alloc(10), library: 'starter-short-a-1', title: 'Short a words (Page 1)', material: 'worksheet' };
     expect(realtime.pictures.add(page).status).toBe(201);
+    // A worksheet starts out not given: the student gets it only when the tutor gives it.
+    expect((await student.take('withheld')).ids).toContain(page.id);
     expect((await student.take('pic:add')).pic).toMatchObject({ library: 'starter-short-a-1', material: 'worksheet', title: 'Short a words (Page 1)' });
     // Other materials still never ride on a library card.
     const odd = { ...page, id: 'f'.repeat(31) + 'e', library: 'card-x', material: 'lesson-source' };
@@ -1276,6 +1278,25 @@ describe('deleting an upload', () => {
     expect((await student.take('pic:remove')).id).toBe(pic);
     expect((await student.take('sheet')).sheet).toBeNull();
     expect(realtime.rooms.get(code).pictures.has(pic)).toBe(false);
+  });
+
+  it('removes every page of a worksheet in one go, and starts each page not given', async () => {
+    const { tutor, code, key } = await openRoom();
+    const { student } = await joinRoom(code);
+    const ids = ['1', '2', '3'].map((n) => n.repeat(32));
+    ids.forEach((id, i) => realtime.pictures.add({ code, key, id, w: 850, h: 1100, type: 'image/jpeg', bytes: Buffer.alloc(10), material: 'worksheet', title: `P (Page ${i + 1})` }));
+    expect([...realtime.rooms.get(code).withheld]).toEqual(ids);
+    const upload = '4'.repeat(32);
+    realtime.pictures.add({ code, key, id: upload, w: 100, h: 100, type: 'image/jpeg', bytes: Buffer.alloc(10) });
+    expect(realtime.rooms.get(code).withheld.has(upload)).toBe(false); // pictures are given as before
+    tutor.send({ t: 'pic:withhold', ids, on: false });
+    await student.take('withheld');
+    await student.take('withheld');
+    await student.take('withheld');
+    expect((await student.take('withheld')).ids).toEqual([]);
+    tutor.send({ t: 'pic:remove', ids });
+    for (const id of ids) expect((await student.take('pic:remove')).id).toBe(id);
+    expect(ids.some((id) => realtime.rooms.get(code).pictures.has(id))).toBe(false);
   });
 });
 

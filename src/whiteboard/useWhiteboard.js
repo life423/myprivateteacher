@@ -381,7 +381,7 @@ export function useWhiteboard(role, send) {
   );
 
   // Tutor only: delete one uploaded picture or worksheet page (the server removes its pieces).
-  const removePicture = useCallback((id) => sendRef.current({ t: 'pic:remove', id }) !== false, []);
+  const removePicture = useCallback((id) => sendRef.current(Array.isArray(id) ? { t: 'pic:remove', ids: id } : { t: 'pic:remove', id }) !== false, []);
   const clearPictures = useCallback(() => {
     if (!pageSession.current.ready || !pageSession.current.current(actionScope)) return false;
     cancelPictureWrites();

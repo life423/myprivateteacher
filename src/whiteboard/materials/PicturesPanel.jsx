@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Eye, LayoutGrid, Plus, X } from 'lucide-react';
 import PdfWorksheetImport from './PdfWorksheetImport.jsx';
 import StarterWorksheets from './StarterWorksheets.jsx';
-import { documentPages } from './worksheetPages.js';
+import { documentPages, pageOf, worksheetDocuments } from './worksheetPages.js';
 import { cleanCrop, uploadKind, uploadLimit } from '../../../shared/pieces.js';
 import { defaultPictureCrop, picturePlacement, worksheetPageWidth } from '../objects/picturePlacement.js';
 import { matchingMaterials } from './materialsView.js';
@@ -85,7 +85,8 @@ export default function PicturesPanel({
   const [previewCardId, setPreviewCardId] = useState(null);
   const [preview, setPreview] = useState({ status: 'idle', src: null });
   const [previewAttempt, setPreviewAttempt] = useState(0);
-  const [mode, setMode] = useState('magic');
+  // A worksheet page starts with selecting off: nothing lights up until the tutor turns it on.
+  const [mode, setMode] = useState(material === 'worksheet' ? null : 'magic');
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const [libraryNote, setLibraryNote] = useState(null);
@@ -114,8 +115,16 @@ export default function PicturesPanel({
   const panelTitle = worksheet ? 'Worksheets' : 'Pictures';
   const withheldIds = useMemo(() => new Set(withheld), [withheld.join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   const visiblePictures = student ? pictures.filter(picture => picture.material !== 'lesson-source' && !withheldIds.has(picture.id)) : pictures;
-  const access = (p, name, variant) => <TakeBackButton variant={variant} given={!withheldIds.has(p.id)} name={name}
-    onTakeBack={onTakeBack && (() => onTakeBack([p.id]))} onGiveBack={onGiveBack && (() => onGiveBack([p.id]))} />;
+  // A worksheet is given and taken back whole: every page at once.
+  const idsOf = (p) => (p.docPages || (p.material === 'worksheet' ? documentPages(pictures, p.id) : [p])).map((page) => page.id);
+  const hidden = (p) => { const ids = idsOf(p); return ids.length > 0 && ids.every((id) => withheldIds.has(id)); };
+  const access = (p, name, variant) => <TakeBackButton variant={variant} given={!hidden(p)} name={name}
+    giveText={p.material === 'worksheet' ? 'Give to student' : undefined}
+    onTakeBack={onTakeBack && (() => onTakeBack(idsOf(p)))} onGiveBack={onGiveBack && (() => onGiveBack(idsOf(p)))} />;
+  // In the worksheet lists a whole PDF is one card (its first page), not a card per page.
+  const asDocuments = (list) => worksheet ? worksheetDocuments(list).map((doc) => ({ ...doc.pages[0], docName: doc.name, docPages: doc.pages })) : list;
+  const nameOf = (p, fallback) => p.docName || p.title || fallback;
+  const pagesNote = (p) => p.docPages?.length > 1 ? `${p.docPages.length} pages` : null;
   const scopedPictures = student && layout === 'drawer' && searchQuery === undefined ? visiblePictures : matchingMaterials(visiblePictures, material, recent ? '' : catalogQuery);
   const catalogVisible = canAdd && showLibrary && !worksheet;
   const catalogReady = libraryState.status === 'ready';
@@ -124,11 +133,13 @@ export default function PicturesPanel({
   const pictureCards = useMemo(() => library.filter((item) => item.kind !== 'worksheet'), [library]);
   // A library card appears once in the tutor's catalog, even after it enters the lesson.
   const sessionPictures = catalogVisible ? scopedPictures.filter((item) => !item.library || (catalogReady && !catalogIds.has(item.library))) : scopedPictures;
+  const sessionEntries = asDocuments(sessionPictures);
   const shown = visiblePictures; // Source sheets back board pieces; they are not student worksheets.
 
   const previewCard = library.find((item) => item.id === previewCardId) || null;
   const pic = preparedPicture || previewCard || shown.find((p) => p.id === openId) || null;
   const sessionPic = preparedPicture ? pictures.find((item) => item.id === preparedPicture.id) || null : previewCard ? pictures.find((item) => item.library === previewCard.id) || null : pic;
+  useEffect(() => { if (worksheet) setMode(null); }, [worksheet, pic?.id]); // each page opens with selecting off
   const src = preparedPicture ? preparedPicture.src : previewCard ? preview.src : pic ? srcFor(pic.id) : null;
   const cropMode = !student && Boolean(openPictureRequest?.pieceId && openPictureRequest.id === pic?.id);
   useLayoutEffect(() => { onViewerChange?.(Boolean(pic)); }, [Boolean(pic), onViewerChange]);
@@ -311,7 +322,7 @@ export default function PicturesPanel({
   } : null;
   if (pic) return <>{importer}<PictureEditor
     source={{ pic, sessionPic, src, preview, preparedPicture, openPictureRequest, cropMode }}
-    sharing={{ guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw, access: !student && sessionPic && !preparedPicture ? access(sessionPic, sessionPic.title || 'this picture', 'button') : null }}
+    sharing={{ guidePic, peerPic, offers, canTake, onGuide, onOffer, onReset, onWithdraw, access: !student && sessionPic && !preparedPicture ? access(sessionPic, worksheet ? pageOf(sessionPic.title).doc || 'this worksheet' : sessionPic.title || 'this picture', 'button') : null }}
     placement={{ stageApi, onAddPreparedBoxes, onAddPreparedLetter, onCropPiece, onPlace, onPlaced, ensureSessionPicture }}
     activity={activity}
     {...{ worksheet, student, layout, view, mode, setMode, note, setNote, setOpenId, setPreviewAttempt, backToCatalog, docked, pageNav, pageStrip }}
@@ -319,25 +330,33 @@ export default function PicturesPanel({
 
   if (recent) {
     const order = id => recent.includes(id) ? recent.indexOf(id) : recent.length;
-    const items = [...scopedPictures].reverse().sort((a, b) => order(a.id) - order(b.id)).slice(0, 8);
+    const used = (p) => Math.min(...(p.docPages || [p]).map((page) => order(page.id)));
+    const items = asDocuments([...scopedPictures].reverse()).sort((a, b) => used(a) - used(b)).slice(0, 8);
     return <>{importer}
       {note && <p role="status" className="mb-2 text-sm text-amber-800">{note}</p>}
       {placedNote && <p role="status" className="sr-only">{placedNote.text}</p>}
       {items.length ? <ul aria-label={`Recent ${panelTitle.toLowerCase()}`} className="grid grid-cols-[repeat(auto-fill,minmax(min(6rem,100%),1fr))] gap-2">
         {items.map(item => {
           const crop = libraryFaceCrop(item);
-          const name = item.title || (worksheet ? 'Worksheet' : 'Picture');
-          return <li key={item.id} className={`flex min-w-0 flex-col overflow-hidden rounded-xl border bg-white ${guidePic === item.id ? 'border-sky-500' : 'border-slate-200'}`}>
+          const name = nameOf(item, worksheet ? 'Worksheet' : 'Picture');
+          const many = item.docPages?.length > 1;
+          return <li key={item.id} className={`relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-white ${guidePic === item.id ? 'border-sky-500' : 'border-slate-200'}`}>
+            {worksheet && hidden(item) && <TakenBackBadge text="Not given" />}
             <button type="button" aria-label={`Choose a part of ${name}`} title={name} onClick={() => onViewPicture({ id: item.id })}
               className="hover:bg-slate-50 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
               <img src={srcFor(item.id)} alt="" loading="lazy" className="aspect-square w-full object-contain p-1" />
-              <span className="block truncate px-2 pb-2 text-left text-xs font-bold text-slate-800">{name}</span>
+              <span className="block truncate px-2 text-left text-xs font-bold text-slate-800">{name}</span>
+              <span className="block px-2 pb-2 text-left text-xs text-slate-500">{pagesNote(item) || '\u00a0'}</span>
             </button>
-            <button type="button" aria-label={crop ? `Add face from ${name}` : `Add ${name} to board`}
+            {many ? <button type="button" aria-label={`Open ${name}`} onClick={() => onViewPicture({ id: item.id })}
+              className="flex min-h-11 items-center justify-center gap-1 border-t border-violet-100 bg-violet-50 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
+              <Eye size={14} aria-hidden="true" />Open
+            </button> : <button type="button" aria-label={crop ? `Add face from ${name}` : `Add ${name} to board`}
               onClick={() => { setNote(null); placePicture(item, name, { crop }); }}
               className="flex min-h-11 items-center justify-center gap-1 border-t border-violet-100 bg-violet-50 text-xs font-bold text-violet-800 hover:bg-violet-100 focus-visible:outline-violet-600 focus-visible:-outline-offset-2">
               <Plus size={14} aria-hidden="true" />{crop ? 'Add face' : 'Add'}
-            </button>
+            </button>}
+            {worksheet && access(item, name, 'row')}
             {guidePic === item.id && <button type="button" onClick={() => onGuide(null)} className="min-h-11 bg-sky-50 text-xs font-bold text-sky-800">Stop showing</button>}
           </li>;
         })}
@@ -411,7 +430,7 @@ export default function PicturesPanel({
         </div>
       )}
       {!student && sessionPictures.length > 0 && (
-        <h3 className='mt-1 text-xs font-bold uppercase tracking-wide text-slate-500'>{catalogVisible ? 'Your session uploads' : 'In this session'} · {sessionPictures.length}</h3>
+        <h3 className='mt-1 text-xs font-bold uppercase tracking-wide text-slate-500'>{catalogVisible ? 'Your session uploads' : 'In this session'} · {sessionEntries.length}</h3>
       )}
       {student && layout === 'side' && onBrowse && shown.length > 0 && (
         <button type='button' onClick={onBrowse} className={secondary}>
@@ -425,7 +444,7 @@ export default function PicturesPanel({
         </p>
       )) : (
         <ul aria-label='Session pictures' className={layout === 'drawer' ? 'grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3' : embedded ? 'flex flex-col gap-2' : '-mx-1 flex max-h-[45vh] flex-col gap-2 overflow-y-auto px-1'}>
-          {sessionPictures.map((p, i) => (
+          {sessionEntries.map((p, i) => (
             <li
               key={p.id}
               // shrink-0: in the scrolling column a card keeps its height; without it, many pictures squash flat.
@@ -441,10 +460,10 @@ export default function PicturesPanel({
                 // Only the outline pulses: the picture itself stays solid.
                 <span aria-hidden='true' className='pointer-events-none absolute inset-0 z-10 rounded-[10px] ring-4 ring-inset ring-sky-300 motion-safe:animate-pulse' />
               )}
-              {!student && withheldIds.has(p.id) && <TakenBackBadge />}
+              {!student && hidden(p) && <TakenBackBadge text={worksheet ? 'Not given' : undefined} />}
               {!student && onRemove && !p.library && (
-                <button type='button' data-remove-picture aria-label={`Delete ${p.title || `picture ${i + 1}`}`} title='Delete from this lesson'
-                  onClick={() => onRemove(p)}
+                <button type='button' data-remove-picture aria-label={`Delete ${nameOf(p, `picture ${i + 1}`)}`} title='Delete from this lesson'
+                  onClick={() => onRemove(p.docPages || p)}
                   className='absolute right-1 top-1 z-20 inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-600 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'>
                   <span className='inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/95 shadow ring-1 ring-slate-200'><X size={16} aria-hidden='true' /></span>
                 </button>
@@ -460,7 +479,7 @@ export default function PicturesPanel({
               )}
               <button
                 type='button'
-                aria-label={student ? `Open ${p.title || `picture ${i + 1}`}` : `Choose a part of ${p.title || `picture ${i + 1}`}`}
+                aria-label={student || p.docPages?.length > 1 ? `Open ${nameOf(p, `picture ${i + 1}`)}` : `Choose a part of ${nameOf(p, `picture ${i + 1}`)}`}
                 onClick={() => {
                   if (onViewPicture) { onViewPicture({ id: p.id }); return; }
                   setNote(null);
@@ -476,14 +495,17 @@ export default function PicturesPanel({
                   decoding='async'
                   className={layout === 'drawer' ? 'block aspect-square h-auto w-full object-contain' : 'mx-auto block max-h-40 w-auto'}
                 />
-                {(layout === 'drawer' || embedded) && p.title && (
-                  <span className='block truncate border-t border-slate-100 px-2 py-1.5 text-left text-sm font-bold text-slate-800'>{p.title}</span>
+                {(layout === 'drawer' || embedded) && nameOf(p, '') && (
+                  <span className='block border-t border-slate-100 px-2 py-1.5 text-left'>
+                    <span className='block truncate text-sm font-bold text-slate-800'>{nameOf(p, '')}</span>
+                    {pagesNote(p) && <span className='block text-xs text-slate-500'>{pagesNote(p)}</span>}
+                  </span>
                 )}
               </button>
-              {!student && (
+              {!student && !(p.docPages?.length > 1) && (
                 <button
                   type='button'
-                  aria-label={`Add ${p.title || `picture ${i + 1}`} to board`}
+                  aria-label={`Add ${nameOf(p, `picture ${i + 1}`)} to board`}
                   onClick={() => {
                     setNote(null);
                     placePicture(p, p.title || `Picture ${i + 1}`, { keepOpen: view.keepOpen });
@@ -508,7 +530,7 @@ export default function PicturesPanel({
                   {p.id === guidePic ? 'Showing · Stop' : 'Show student'}
                 </button>
               )}
-              {!student && access(p, p.title || `picture ${i + 1}`, 'row')}
+              {!student && access(p, nameOf(p, `picture ${i + 1}`), 'row')}
             </li>
           ))}
         </ul>

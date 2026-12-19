@@ -22,6 +22,7 @@ const CARDS = STARTER_WORKSHEETS.flatMap((sheet, s) => sheet.pages.map((page, i)
   ...PAGE,
   regions: [],
   file: `${sheet.id}-${i + 1}.png`,
+  pdf: `/starter-worksheets/${sheet.id}.pdf`, // the whole worksheet as one PDF, to print
 })));
 const byId = new Map(CARDS.map((card) => [card.id, card]));
 
