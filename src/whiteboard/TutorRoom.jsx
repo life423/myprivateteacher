@@ -135,7 +135,14 @@ export default function TutorRoom() {
     // The footer launcher returns after the docked guide releases its space.
     if (!guideTrigger.current) requestAnimationFrame(() => plansTrigger.current?.focus({ preventScroll: true }));
   };
-  const openPicture = (request) => { clearPreparedMaterial(); setPictureOpenRequest({ ...request, n: Date.now() }); setBrowsing(wb.pictures.find(p => p.id === request.id)?.material === 'worksheet' ? 'worksheet' : 'picture'); };
+  // Which viewer opens: the caller says when it knows (a worksheet list, a starter that was just
+  // added and isn't in this render's pictures yet); otherwise the picture's own material decides.
+  const openPicture = ({ material, ...request }) => {
+    clearPreparedMaterial();
+    setPictureOpenRequest({ ...request, n: Date.now() });
+    const kind = material || wb.pictures.find(p => p.id === request.id)?.material;
+    setBrowsing(kind === 'worksheet' ? 'worksheet' : 'picture');
+  };
   const [pictureLibraryView, setPictureLibraryView] = useState(loadPictureLibraryView);
   const updatePictureLibraryView = useCallback((patch) => setPictureLibraryView((current) => {
     const next = cleanPictureLibraryView({ ...current, ...patch });

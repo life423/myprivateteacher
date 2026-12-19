@@ -12,6 +12,7 @@ import { chromium } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
 import { withStarterWorksheets } from '../server/starterWorksheets/index.js';
+import { MAX_WORKSHEET_PAGES } from '../shared/pieces.js';
 
 let browserName = 'chrome', output;
 const args = process.argv.slice(2);
@@ -136,7 +137,7 @@ try {
   await openSheets(tutor);
   await pane.waitFor();
   // A whole packet does not use up the picture uploads.
-  assert.match(await pane.getByText(/^\d+\/\d+/).first().innerText(), new RegExp(`^${PDF_PAGES}/24`));
+  assert.match(await pane.getByText(/^\d+\/\d+/).first().innerText(), new RegExp(`^${PDF_PAGES}/${MAX_WORKSHEET_PAGES}`));
   await pane.getByRole('button', { name: 'Open worksheet', exact: true }).click();
   for (let p = 1; p <= PAGES; p += 1) {
     await pane.locator('[data-page-nav]').getByText(`Page ${p} of ${PDF_PAGES}`).waitFor();
@@ -459,7 +460,7 @@ try {
   await starters.scrollIntoViewIfNeeded();
   assert((await starters.locator('[data-open-starter]').count()) >= 8, 'every starter worksheet is listed');
   await tutor.screenshot({ path: join(out, 'starter-list.png') });
-  const uploads = await pane.getByText(/^\d+\/24/).count();
+  const uploads = await pane.getByText(/^\d+\/\d+/).count();
   await starters.getByRole('button', { name: 'Open Short a words' }).click();
   await pane.locator('[data-page-strip] [data-page-id]').nth(1).waitFor({ timeout: 20_000 });
   assert.equal(await pane.locator('[data-page-strip] [data-page-id]').count(), 2, 'both pages of the starter worksheet, and only those');
@@ -475,7 +476,7 @@ try {
   if (await pane.isVisible()) { await pane.getByRole('button', { name: 'Close worksheet' }).click(); await pane.waitFor({ state: 'detached' }); }
   await openSheets(tutor);
   await pane.waitFor();
-  assert.equal(await pane.getByText(/^\d+\/24/).count(), uploads, 'starter pages are not uploads');
+  assert.equal(await pane.getByText(/^\d+\/\d+/).count(), uploads, 'starter pages are not uploads');
   // The student has none of it until the tutor gives it, and then gets the whole worksheet.
   await student.getByRole('tab', { name: 'Worksheets' }).first().click();
   assert.equal(await student.getByRole('button', { name: 'Open Short a words' }).count(), 0, 'not given yet');
@@ -498,6 +499,22 @@ try {
   await pane.locator('[data-page-strip] [data-page-id]').nth(1).waitFor();
   await tutor.waitForTimeout(500);
   assert.equal(await tutor.evaluate(() => window.smokeReceived.filter(m => m.t === 'pic:add' && m.pic?.library?.startsWith('starter-')).length), added, 'no second copy');
+  // From the dock, the first tap on a starter opens it as a worksheet beside the board, never in
+  // the picture window, even though its pages are only just joining the lesson.
+  if (await pane.isVisible()) { await pane.getByRole('button', { name: 'Close worksheet' }).click(); await pane.waitFor({ state: 'detached' }); }
+  await tutor.getByRole('tab', { name: 'Materials' }).first().click();
+  await tutor.getByRole('radio', { name: 'Sheets' }).first().click();
+  await tutor.locator('[data-library-shelf] [data-open-starter="Digraphs sh, ch, th"]').click();
+  await pane.locator('[data-page-strip] [data-page-id]').nth(1).waitFor({ timeout: 20_000 });
+  assert.equal(await tutor.getByRole('dialog', { name: 'Picture library' }).count(), 0, 'no picture window');
+  assert.equal(await pane.getByRole('button', { name: 'Add worksheet to board' }).count(), 1, 'the worksheet viewer, not the picture one');
+  await tutor.screenshot({ path: join(out, 'starter-from-dock.png') });
+  // Its card in the dock opens it the same way.
+  await pane.getByRole('button', { name: 'Close worksheet' }).click();
+  await pane.waitFor({ state: 'detached' });
+  await tutor.locator('[data-library-shelf]').getByRole('button', { name: 'Open Digraphs sh, ch, th' }).first().click();
+  await pane.locator('[data-page-strip] [data-page-id]').nth(1).waitFor();
+  assert.equal(await tutor.getByRole('dialog', { name: 'Picture library' }).count(), 0, 'no picture window from the card');
   // The header's Worksheet button: choose a file and it is shared, one click plus the file window.
   if (await pane.isVisible()) { await pane.getByRole('button', { name: 'Close worksheet' }).click(); await pane.waitFor({ state: 'detached' }); }
   await tutor.locator('[data-share-worksheet]:visible').first().waitFor();
