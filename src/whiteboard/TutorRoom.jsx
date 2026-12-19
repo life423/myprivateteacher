@@ -11,6 +11,9 @@ import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
 import SoundShelf from './materials/SoundShelf.jsx';
+import { placeLibraryCard } from './materials/placeLibraryCard.js';
+import { SHELF_EVENT, loadLessonShelf } from './materials/libraryCatalog.js';
+import { tileKind } from '../../shared/tiles.js';
 import { isSoundCard } from './materials/soundShelf.js';
 import { chooseArrangement } from './layout/arrangement.js';
 const notSoundCard = (card) => !isSoundCard(card);
@@ -626,6 +629,39 @@ export default function TutorRoom() {
     },
     peerPic: studentHere && studentBrowse.open ? studentBrowse.pic : null,
   };
+  // This lesson: the open plan's steps (and the current step's cards), then the tutor's starred cards.
+  const [shelf, setShelf] = useState(() => loadLessonShelf());
+  useEffect(() => {
+    const sync = (event) => setShelf(event.detail);
+    window.addEventListener(SHELF_EVENT, sync);
+    return () => window.removeEventListener(SHELF_EVENT, sync);
+  }, []);
+  const [rowNote, setRowNote] = useState(null);
+  const placeCard = async (card) => {
+    const result = await placeLibraryCard({ card, placeAs: loadPictureLibraryView().placeAs, pictures: wb.pictures, addFromLibrary: (item) => wb.addLibraryCard(item, room), place: wb.pieceActions.add, stageApi });
+    if (result.placed?.length) rememberMaterial(wb.pictures.find((p) => p.library === card.id)?.id);
+    setRowNote(result.error || null);
+    return result;
+  };
+  const plan = lessonRunner.lesson;
+  const STEP_NAMES = { review: 'Review', build: 'Build words', dictation: 'Dictation', read: 'Read' };
+  const cardById = (id) => library.find((card) => card.id === id);
+  const lessonItems = [
+    ...(plan ? plan.activities.flatMap((step, index) => {
+      const current = index === lessonRunner.index;
+      const item = { key: `step-${step.id}`, kind: 'step', number: index + 1, detail: STEP_NAMES[step.type], done: lessonRunner.index > index, current, label: step.title || STEP_NAMES[step.type],
+        aria: `${current ? 'Current step' : 'Start step'} ${index + 1}: ${step.title || STEP_NAMES[step.type]}`, disabled: !lessonRunner.ready || lessonRunner.busy,
+        onClick: () => { void lessonRunner.activate(index); } };
+      if (!current) return [item];
+      const tiles = (step.letters || '').split(/\s+/).filter(Boolean);
+      return [item,
+        ...(tiles.length ? [{ key: `tiles-${step.id}`, kind: 'tiles', label: `Tiles: ${tiles.join(' ')}`, aria: `Add tiles ${tiles.join(' ')}`, tiles: tiles.map((text) => ({ text, tone: tileKind(text) })), onClick: () => wb.addTiles(tiles.join(' ')) }] : []),
+        ...step.cardIds.map(cardById).filter(Boolean).map((card) => ({ key: `card-${step.id}-${card.id}`, kind: 'card', card, label: card.title, aria: `Add ${card.title}`, onClick: () => { void placeCard(card); } }))];
+    }) : []),
+    ...shelf.map(cardById).filter(Boolean).map((card) => ({ key: `star-${card.id}`, kind: 'card', starred: true, card, label: card.title, aria: `Add ${card.title}`, onClick: () => { void placeCard(card); } })),
+  ];
+  const pinned = { items: lessonItems, title: plan?.title, planOpen: Boolean(plan), progress: plan && lessonRunner.index >= 0 ? `${lessonRunner.index + 1} of ${plan.activities.length}` : null, loadImage: loadLibraryImage, note: rowNote };
+
   const libraryTab = (material, label) => ({
     id: material + 's', label, browse: () => browse(material),
     actions: <SessionImageActions popupVideo={popupVideo} key={`${wb.pageId}:${wb.pageEpoch}:${material}`}
@@ -895,7 +931,7 @@ export default function TutorRoom() {
       onPanelChange={setPanelState}
       panels={[{
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
-        content: <MaterialsWorkspace shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
+        content: <MaterialsWorkspace pinned={pinned} shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
           { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} onBrowseMarks={() => browse('marks')} marksDisabled={marksDisabled} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!gameOn ? () => stageApi.current?.showSoundBoxes() : null} /> },
           { id: 'sounds', label: 'Sounds', dockOnly: true, placeholder: 'Find a sound, like sh',
             content: (query) => <SoundShelf query={query}
