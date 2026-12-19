@@ -147,26 +147,31 @@ export function createLessonChat({ notes = null, writer = null, now = () => Date
   };
 }
 
-export function lessonChatRoutes({ chat, currentTutor, sameSite }) {
+// guard (aiGuard.js) decides who may use it and counts each question; without one nobody may.
+export function lessonChatRoutes({ chat, currentTutor, sameSite, guard = null }) {
   const router = express.Router();
   router.use(async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
     const tutor = await currentTutor(req);
     if (!tutor) return res.status(401).json({ error: 'Sign in to use the lesson helper.' });
     if (req.method !== 'GET' && !sameSite(req)) return res.status(403).json({ error: 'Use this site to ask the helper.' });
-    req.chatOwner = tutor.id; next();
+    req.chatOwner = tutor.id; req.tutor = tutor; next();
   });
-  router.get('/', (req, res) => res.json({ available: Boolean(chat?.available) }));
+  const allowed = (req) => Boolean(guard?.allowed(req.tutor));
+  router.get('/', (req, res) => res.json({ available: Boolean(chat?.available) && allowed(req) }));
   router.post('/student', express.json({ limit: '4kb' }), async (req, res) => {
+    if (!allowed(req)) return res.status(403).json({ error: 'This feature is not available on your account yet.' });
     try { res.json(chat ? await chat.profile(req.chatOwner, req.body) : { sounds: [], mixups: [] }); }
     catch (error) { res.status(error.status === 401 ? 401 : 503).json({ error: 'Could not read past notes.' }); }
   });
   router.post('/', express.json({ limit: '64kb' }), async (req, res) => {
     try {
       if (!chat) throw Object.assign(new Error('The lesson helper is not set up yet.'), { status: 503 });
+      if (!guard) throw Object.assign(new Error('This feature is not available on your account yet.'), { status: 403 });
+      guard.take(req.tutor, 'lesson helper');
       res.json(await chat.ask(req.chatOwner, req.body));
     } catch (error) {
-      const status = [400, 401, 429, 503].includes(error.status) ? error.status : 503;
+      const status = [400, 401, 403, 429, 503].includes(error.status) ? error.status : 503;
       if (!error.status) console.warn('Lesson helper failed.');
       res.status(status).json({ error: error.status ? error.message : 'The helper could not answer. Please try again.' });
     }

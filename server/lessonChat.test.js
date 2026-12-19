@@ -4,6 +4,7 @@ import express from 'express';
 import { cleanLessonContext, cleanWords, createLessonChat, lessonBrief, lessonChatRoutes, studentProfile, unnamed } from './lessonChat.js';
 import { createLessonNotes } from './lessonNotes.js';
 import { memoryLessonCollection } from './lessonFixtures.js';
+import { createAiGuard } from './aiGuard.js';
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
 let server, origin, calls, chat;
@@ -16,7 +17,7 @@ beforeEach(async () => {
   await notes.save(OWNER, '33333333-3333-4333-8333-333333333331', { note: 'Maya Lopez mixed up ch and sh.', student: 'Maya Lopez', endedAt: Date.parse('2026-12-10T16:00:00Z'), sounds: [{ sound: 'sh', status: 'working' }] });
   chat = createLessonChat({ notes, writer: { write: async (request) => { calls.push(request); return { reply: 'Try shop, fish and wish with [Student].', words: [{ word: 'shop', tiles: ['sh', 'o', 'p'] }, { word: 'Fish', tiles: ['f', 'i', 's'] }] }; } } });
   const app = express();
-  app.use('/api/lesson-chat', lessonChatRoutes({ chat, currentTutor: async (req) => (req.get('x-fixture-owner') ? { id: req.get('x-fixture-owner') } : null), sameSite: (req) => !req.get('origin') || req.get('origin') === origin }));
+  app.use('/api/lesson-chat', lessonChatRoutes({ chat, currentTutor: async (req) => (req.get('x-fixture-owner') ? { id: req.get('x-fixture-owner') } : null), sameSite: (req) => !req.get('origin') || req.get('origin') === origin, guard: createAiGuard({ env: { AI_ALLOWED_TUTOR_IDS: OWNER }, log: () => {} }) }));
   server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -43,6 +44,27 @@ describe('lesson helper', () => {
     expect(calls[0].instructions).toContain('sh working on');
     expect(calls[0].instructions).toContain('mixed up ch and sh');
     expect(calls[0].input.map((m) => m.role)).toEqual(['user', 'assistant', 'user']);
+  });
+  it('is only for listed accounts', async () => {
+    const other = '22222222-2222-4222-8222-222222222222';
+    expect(await (await fetch(`${origin}/api/lesson-chat`, { headers: { 'x-fixture-owner': other } })).json()).toEqual({ available: false });
+    expect(await (await fetch(`${origin}/api/lesson-chat`, { headers: { 'x-fixture-owner': OWNER } })).json()).toEqual({ available: true });
+    expect((await post({ messages: [{ role: 'user', text: 'hi' }] }, { owner: other })).status).toBe(403);
+    expect(calls).toHaveLength(0);
+  });
+  it('fails closed with no guard, or a guard with an empty list', async () => {
+    for (const guard of [null, createAiGuard({ env: { AI_ALLOWED_EMAILS: '' }, log: () => {} })]) {
+      const app = express();
+      app.use('/api/lesson-chat', lessonChatRoutes({ chat, currentTutor: async () => ({ id: OWNER, email: 'a@b.c' }), sameSite: () => true, guard }));
+      const bare = http.createServer(app);
+      await new Promise((resolve) => bare.listen(0, '127.0.0.1', resolve));
+      const url = `http://127.0.0.1:${bare.address().port}/api/lesson-chat`;
+      expect(await (await fetch(url)).json()).toEqual({ available: false });
+      expect((await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', text: 'hi' }] }) })).status).toBe(403);
+      expect((await fetch(`${url}/student`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })).status).toBe(403);
+      bare.closeIdleConnections(); await new Promise((resolve) => bare.close(resolve));
+    }
+    expect(calls).toHaveLength(0);
   });
   it('needs a question last', async () => {
     expect((await post({ messages: [{ role: 'assistant', text: 'hello' }] })).status).toBe(400);

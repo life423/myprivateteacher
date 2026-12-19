@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import express from 'express';
 import { progressReportRoutes } from './progressReportRoutes.js';
+import { createAiGuard } from './aiGuard.js';
 import { createProgressReports, hideName, reportPrompt, showName, skillsFromNotes } from './progressReports.js';
 import { cleanChoices } from '../shared/progressReports.js';
 import { createLessonNotes, cleanSounds } from './lessonNotes.js';
@@ -23,7 +24,7 @@ beforeEach(async () => {
   writer = { write: async (prompt) => { prompts.push(prompt); return reply; } };
   const reports = createProgressReports({ collection: memoryLessonCollection(), notes, writer, now: () => new Date('2026-12-19T12:00:00Z') });
   const app = express();
-  app.use('/api/progress-reports', progressReportRoutes({ reports, currentTutor: async (req) => (req.get('x-fixture-owner') ? { id: req.get('x-fixture-owner'), name: 'Pat Tutor' } : null), sameSite: (req) => !req.get('origin') || req.get('origin') === origin }));
+  app.use('/api/progress-reports', progressReportRoutes({ reports, currentTutor: async (req) => (req.get('x-fixture-owner') ? { id: req.get('x-fixture-owner'), name: 'Pat Tutor' } : null), sameSite: (req) => !req.get('origin') || req.get('origin') === origin, guard: createAiGuard({ env: { AI_ALLOWED_TUTOR_IDS: [OWNER, OTHER].join(',') }, log: () => {} }) }));
   server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -74,6 +75,13 @@ describe('progress reports', () => {
     expect(list.writing).toBe(true);
     expect((await request(`/${report.id}`, { owner: OTHER })).status).toBe(404);
     expect((await request('', { owner: OTHER }).then((r) => r.json())).reports).toEqual([]);
+  });
+  it('drafts only for listed accounts', async () => {
+    const stranger = '33333333-3333-4333-8333-333333333333';
+    expect((await (await request('', { owner: stranger })).json()).writing).toBe(false);
+    expect((await (await request('')).json()).writing).toBe(true);
+    expect((await request('', { method: 'POST', owner: stranger, body: { student: 'Sam', from: '2026-12-01', to: '2026-12-19', choices } })).status).toBe(403);
+    expect(prompts).toHaveLength(0);
   });
   it('needs an overall progress choice', async () => {
     expect((await request('', { method: 'POST', body: { student: 'Sam', from: '2026-12-01', to: '2026-12-19' } })).status).toBe(400);
