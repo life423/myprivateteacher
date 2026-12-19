@@ -1,3 +1,4 @@
+import { cleanStrip } from '../../shared/whiteboard.js';
 import { DEFAULT_PAGE_ID, MAX_PAGES, cleanPageTitle, isPageId } from '../../shared/pages.js';
 import { randomBytes } from 'node:crypto';
 import { DEFAULT_LINES, isLineSize } from '../../shared/lines.js';
@@ -137,7 +138,7 @@ export function createPageHandlers({ boardMessage, broadcast, broadcastBoard, cl
       if (!isTutor(ws) || !room.restoring || !transaction || transaction.tutor !== ws || transaction.id !== msg.restoreId) return;
       const page = transaction.pages.get(msg.id);
       if (!page) return;
-      page.strip = msg.strip !== false;
+      page.strip = cleanStrip(msg.strip);
       page.lines = isLineSize(msg.lines) ? msg.lines : DEFAULT_LINES;
       Object.assign(page, cleanSoundBoxState(msg));
       page.game = msg.game === null || msg.game === undefined ? null : cleanGame(msg.game) ?? null;

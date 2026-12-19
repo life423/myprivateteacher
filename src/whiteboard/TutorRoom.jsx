@@ -15,6 +15,10 @@ import { placeLibraryCard, placeSessionPicture } from './materials/placeLibraryC
 import { findInDock } from './materials/dockFinder.js';
 import DockResults from './materials/DockResults.jsx';
 import TileSoundCard from './materials/TileSoundCard.jsx';
+import RemoveAllPictures from './materials/RemoveAllPictures.jsx';
+
+// The dock's one search box is built but kept out of sight until tutors are ready for it.
+const SHOW_DOCK_SEARCH = false;
 import { SHELF_EVENT, loadLessonShelf } from './materials/libraryCatalog.js';
 import { tileKind } from '../../shared/tiles.js';
 import { isSoundCard } from './materials/soundShelf.js';
@@ -693,7 +697,6 @@ export default function TutorRoom() {
   const shelfMaterial = shelfView === 'worksheets' ? 'worksheet' : 'picture';
   const libraryShelf = {
     id: 'library', label: 'Library', dockOnly: true, search: false, heading: 'Library',
-    actions: shelfView === 'sounds' || !wb.pictures.length ? null : libraryTab(shelfMaterial, '').actions,
     content: () => <div data-library-shelf={shelfView}>
       <div role='radiogroup' aria-label='Library shelf' className='mb-3 flex items-center gap-1'>
         {[['sounds', 'Sounds'], ['pictures', 'Pictures'], ['worksheets', 'Sheets']].map(([value, label]) => <button key={value} type='button' role='radio' aria-checked={shelfView === value} onClick={() => showShelf(value)}
@@ -719,6 +722,7 @@ export default function TutorRoom() {
         renderSearch={(text) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery={text} dockFilter={isSoundCard}
           onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />} />
         : <>{libraryTab(shelfMaterial, '').content()}
+          {wb.pictures.length > 0 && <RemoveAllPictures count={wb.pictures.length} onRemove={wb.clearPictures} disabled={!pictureProps.uploadsReady} />}
           {/* Every library card, mouth pictures included, right in the dock: no extra window. */}
           {shelfView === 'pictures' && <div data-shelf-library className='mt-4 border-t border-slate-200 pt-3'>
             <h3 className='mb-2 text-xs font-bold uppercase tracking-wide text-slate-500'>Picture library</h3>
@@ -985,12 +989,12 @@ export default function TutorRoom() {
       }
       call={call}
       peerName='your student'
-      alphabet={wb.strip && !gameOn ? <AlphabetBar hands={hands.visible} me='tutor' canHold handActions={hands} api={barApi} stageApi={stageApi} /> : null}
+      alphabet={wb.strip && !gameOn ? <AlphabetBar strip={wb.strip} hands={hands.visible} me='tutor' canHold handActions={hands} api={barApi} stageApi={stageApi} /> : null}
       controls={layout}
       onPanelChange={setPanelState}
       panels={[{
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
-        content: <MaterialsWorkspace pinned={pinned} finder={finder} shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
+        content: <MaterialsWorkspace pinned={pinned} finder={SHOW_DOCK_SEARCH ? finder : null} shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
           { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!gameOn ? () => stageApi.current?.showSoundBoxes() : null} /> },
           libraryShelf,
           { ...libraryTab('picture', 'Pictures'), dockHidden: true },

@@ -1,3 +1,4 @@
+import { STRIP_SIZES, stripSize } from '../../../shared/whiteboard.js';
 import { Crosshair, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import { TUTOR_PAGES } from '../../account/TeacherNav.jsx';
 import { LinesButton, Switch } from './Toolbar.jsx';
@@ -22,9 +23,13 @@ export function TutorLessonControls({ studentTools, onStudentTools, lines, onLin
           <div className='py-1'>
             <LinesButton inline size={lines} onChoose={onLines} />
           </div>
-          <div className={switchRow}>
-            <Switch checked={strip} onChange={onStrip} label='Alphabet strip' />
-            <span aria-hidden='true' className='shrink-0 rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600'>{strip ? 'On' : 'Off'}</span>
+          {/* The letters can be shorter, giving their space to the board below. */}
+          <div role='radiogroup' aria-label='Alphabet strip' data-strip-size={stripSize(strip)} className='py-1'>
+            <span className='mb-1.5 block text-sm font-semibold text-slate-700'>Alphabet strip</span>
+            <div className='grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1'>
+              {STRIP_SIZES.map((size) => <button key={size} type='button' role='radio' aria-checked={stripSize(strip) === size} onClick={() => onStrip(size)}
+                className={`min-h-9 rounded-lg text-xs font-bold capitalize focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500 ${stripSize(strip) === size ? 'bg-white text-violet-800 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}>{size}</button>)}
+            </div>
           </div>
         </div>
       </section>

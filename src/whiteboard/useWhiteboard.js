@@ -1,6 +1,7 @@
 import { useFrameState } from './useFrameState.js';
 import { useBoardObjects } from './objects/useBoardObjects.js';
 import { DEFAULT_LINES, isLineSize } from '../../shared/lines.js';
+import { cleanStrip } from '../../shared/whiteboard.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Board, MAX_STROKE_NUMBERS } from './stage/board.js';
 import { BOX_COUNTS, MAX_TILES, TILE_HEIGHT, clampTile, cleanTileText, tileWidth } from '../../shared/tiles.js';
@@ -412,7 +413,7 @@ export function useWhiteboard(role, send) {
 
   const resetTiles = useCallback(() => sendPageMessage({ t: 'tiles:reset' }, actionScope), [actionVersion]);
   const clearTiles = useCallback(() => sendPageMessage({ t: 'tiles:clear' }, actionScope), [actionVersion]);
-  const setStrip = useCallback((on) => sendPageMessage({ t: 'strip:set', on }, actionScope), [actionVersion]);
+  const setStrip = useCallback((value) => sendPageMessage(typeof value === 'string' ? { t: 'strip:set', on: value !== 'off', size: value } : { t: 'strip:set', on: value }, actionScope), [actionVersion]);
   const setBoxes = useCallback((count) => {
     if (role !== 'tutor' || !BOX_COUNTS.includes(count)) return false;
     return sendPageMessage({ t: 'boxes:set', count }, actionScope);
@@ -529,7 +530,7 @@ export function useWhiteboard(role, send) {
           offers.current = new Map((Array.isArray(msg.offers) ? msg.offers : []).map((o) => [o.id, o]));
           if (Array.isArray(msg.withheld)) withheld.current = new Set(msg.withheld);
           writeSettings({
-            strip: msg.strip !== false,
+            strip: cleanStrip(msg.strip),
             ...cleanSoundBoxState(msg),
             lines: isLineSize(msg.lines) ? msg.lines : DEFAULT_LINES,
           });
@@ -654,7 +655,7 @@ export function useWhiteboard(role, send) {
           renderTiles();
           return true;
         case 'strip:set':
-          writeSettings((s) => ({ ...s, strip: Boolean(msg.on) }));
+          writeSettings((s) => ({ ...s, strip: msg.size !== undefined ? cleanStrip(msg.size) : Boolean(msg.on) }));
           return true;
         case 'boxes:set':
           writeSettings((s) => ({ ...s, ...cleanSoundBoxState({ boxes: msg.count, boxTaps: msg.taps, boxEpoch: msg.epoch }) }));
