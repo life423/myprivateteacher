@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, Check, Star } from 'lucide-react';
+import { BookOpen, Check, Star, X } from 'lucide-react';
 import { TILE_COLORS } from '../../../shared/tileColors.js';
 
 function Thumb({ item, loadImage }) {
@@ -18,7 +18,7 @@ function Thumb({ item, loadImage }) {
 }
 
 // The lesson's next steps and starred cards, pinned above every category: one tap each.
-export default function ThisLessonRow({ items = [], title, progress, lesson, lessonTrigger, loadImage, dock, note }) {
+export default function ThisLessonRow({ items = [], title, progress, lesson, lessonTrigger, loadImage, dock, note, onClosePlan }) {
   const bottom = dock === 'bottom';
   const list = useRef(null);
   const currentKey = items.find((item) => item.current)?.key;
@@ -35,8 +35,11 @@ export default function ThisLessonRow({ items = [], title, progress, lesson, les
       {lesson && <button type='button' ref={lessonTrigger} data-dock-lesson onClick={lesson.onOpen} title={lesson.detail || 'Create or open a lesson plan'}
         className='ml-auto inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>
         <BookOpen className='h-3.5 w-3.5' aria-hidden='true' />{lesson.label}</button>}
+      {onClosePlan && <button type='button' data-close-plan onClick={onClosePlan} title='Close this lesson plan. What is on the board stays.'
+        className={`${lesson ? '' : 'ml-auto '}inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2 text-xs font-semibold text-slate-700 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500`}>
+        <X className='h-3.5 w-3.5' aria-hidden='true' />Close plan</button>}
     </div>
-    {items.length ? <ul ref={list} aria-label='This lesson items' className='-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]'>
+    {items.length ? <ul ref={list} aria-label='This lesson items' className='-mx-1 flex select-none gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin] [-webkit-touch-callout:none]'>
       {items.map((item) => <li key={item.key} className='shrink-0'>
         <button type='button' onClick={item.onClick} disabled={item.disabled} aria-current={item.current ? 'step' : undefined} aria-label={item.aria || item.label} title={item.aria || item.label} data-lesson-item={item.kind}
           className={`relative flex w-[5.5rem] flex-col items-stretch gap-1 rounded-xl border p-1 text-left transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50 ${item.current ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-100' : 'border-slate-200 bg-white hover:border-violet-300 hover:bg-violet-50'}`}>

@@ -1,4 +1,5 @@
 import { clamp, cleanStrip, isRoomCode, STAGE } from '../shared/whiteboard.js';
+import { cleanBoxFrame } from '../shared/tiles.js';
 import { DRAW_PER_SECOND } from './realtime/limits.js';
 import { createPageHandlers, initializePages, pagePictureIds, pageHeader, cachedPage, freshPage } from './realtime/pages.js';
 import { createDrawingHandlers } from './realtime/drawing.js';
@@ -171,6 +172,7 @@ export function attachRealtime(server, options = {}) {
       boxes: board.boxes,
       boxTaps: board.boxTaps,
       boxEpoch: board.boxEpoch,
+      boxFrame: board.boxFrame ?? null,
       lines: board.lines,
       strokes: board.strokes.map(({ id, by, tool, pts, seq }) => ({ id, by, tool, pts, seq })),
       tiles: [...board.tiles.values()],
@@ -526,6 +528,7 @@ export function attachRealtime(server, options = {}) {
       room.tools = Boolean(msg.tools);
       restoreWithheld(room, msg.withheld);
       room.strip = cleanStrip(msg.strip);
+      room.boxFrame = cleanBoxFrame(msg.boxFrame);
       Object.assign(room, cleanSoundBoxState(msg));
       room.lines = isLineSize(msg.lines) ? msg.lines : DEFAULT_LINES;
       broadcastBoard(room, 'restore');

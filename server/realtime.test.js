@@ -1549,6 +1549,22 @@ describe('shared sound-box counters', () => {
     return state;
   };
 
+  it('lets only the tutor move and resize the sound boxes, and keeps it with the board', async () => {
+    const { tutor, code } = await openRoom();
+    const { student, board } = await joinRoom(code);
+    expect(board.boxFrame).toBeNull();
+    await choose(tutor, student, 3);
+    student.send({ t: 'boxes:frame', frame: { cx: 300, cy: 300, scale: 1.5 } });
+    await nothing(tutor, 'boxes:frame');
+    tutor.send({ t: 'boxes:frame', frame: { cx: 9999, cy: 300, scale: 1.5 } });
+    const moved = await tutor.take('boxes:frame');
+    expect(moved).toEqual({ t: 'boxes:frame', frame: { cx: 1576, cy: 300, scale: 1.5 } });
+    expect(await student.take('boxes:frame')).toEqual(moved);
+    expect(realtime.rooms.get(code).boxFrame).toEqual(moved.frame);
+    tutor.send({ t: 'boxes:frame', frame: null });
+    expect(await student.take('boxes:frame')).toEqual({ t: 'boxes:frame', frame: null });
+  });
+
   it('shares tutor taps and permits student taps only while tools are enabled', async () => {
     const { tutor, code } = await openRoom();
     const { student, board } = await joinRoom(code);

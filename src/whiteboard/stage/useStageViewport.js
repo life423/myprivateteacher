@@ -4,7 +4,7 @@ import { soundBoxes } from '../../../shared/tiles.js';
 import { BELOW_STRIP, BoardFit, fillView, frame, soundBoxView, viewAt, viewBoxOf } from './viewport.js';
 import { useTutorGuideView } from './useTutorGuideView.js';
 
-export function useStageViewport({ me, wrapRef, live, onView, focus, strip, boxes, pieces, tiles, board, drawing }) {
+export function useStageViewport({ me, wrapRef, live, onView, focus, strip, boxes, boxFrame = null, pieces, tiles, board, drawing }) {
   // The board's frame on screen: all of it fitted (view is null), or zoomed and panned by this
   // person alone. The board's own coordinates never change, so the other screen never notices.
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -19,8 +19,8 @@ export function useStageViewport({ me, wrapRef, live, onView, focus, strip, boxe
   // rotation and Focus mode. Removing the boxes restores the underlying view.
   const [autoFill, setAutoFill] = useState(true);
   const view = useMemo(() => fill && boxes && autoFill
-    ? soundBoxView(size.width, size.height, fillTop, boxes)
-    : baseView, [fill, boxes, autoFill, size.width, size.height, fillTop, baseView]);
+    ? soundBoxView(size.width, size.height, fillTop, boxes, boxFrame)
+    : baseView, [fill, boxes, boxFrame, autoFill, size.width, size.height, fillTop, baseView]);
   const layout = frame(size.width, size.height, view, align, fillTop);
   const viewBox = viewBoxOf(layout, size.width, size.height);
   const layoutRef = useRef(layout);
@@ -136,7 +136,7 @@ export function useStageViewport({ me, wrapRef, live, onView, focus, strip, boxe
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showSoundBoxes = () => {
-    const list = soundBoxes(boxes);
+    const list = soundBoxes(boxes, boxFrame);
     if (!list.length || !size.width || !size.height) return;
     if (fill) {
       setAutoFill(true);
@@ -144,7 +144,7 @@ export function useStageViewport({ me, wrapRef, live, onView, focus, strip, boxe
     }
     const width = list.at(-1).x + list.at(-1).width - list[0].x;
     const scale = Math.min(size.width / (width + 80), size.height / (list[0].height + 100));
-    zoomTo(scale, STAGE.width / 2, list[0].y + list[0].height / 2, size.width / 2, size.height / 2);
+    zoomTo(scale, (list[0].x + list.at(-1).x + list.at(-1).width) / 2, list[0].y + list[0].height / 2, size.width / 2, size.height / 2);
   };
 
   const showRect = (rect) => {

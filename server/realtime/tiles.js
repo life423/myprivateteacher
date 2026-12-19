@@ -1,6 +1,6 @@
 import { cleanStrip, stripSize } from '../../shared/whiteboard.js';
 import { isLineSize } from '../../shared/lines.js';
-import { BOX_COUNTS, MAX_TILES, clampTile, cleanTileText, duplicateTilePosition, nextHome, snapTile, tileKind } from '../../shared/tiles.js';
+import { BOX_COUNTS, MAX_TILES, cleanBoxFrame, clampTile, cleanTileText, duplicateTilePosition, nextHome, snapTile, tileKind } from '../../shared/tiles.js';
 import { cleanBoxTap, cleanBoxTaps } from '../../shared/soundBoxes.js';
 import { POINTER_PER_SECOND, isStrokeId } from './limits.js';
 
@@ -71,7 +71,7 @@ export function createTileHandlers({ allow, broadcast, broadcastBoxes, canDraw, 
       if (!tile) return;
       if (tile.heldBy !== role) return send(ws, { t: 'tile:denied', tile });
       Object.assign(tile, clampTile(tile.text, msg.x, msg.y) || {});
-      Object.assign(tile, snapTile(tile, room.boxes, [...room.tiles.values()]) || {});
+      Object.assign(tile, snapTile(tile, room.boxes, [...room.tiles.values()], room.boxFrame) || {});
       tile.heldBy = null;
       broadcast(room, { t: 'tile:drop', tile });
     },
@@ -136,6 +136,13 @@ export function createTileHandlers({ allow, broadcast, broadcastBoxes, canDraw, 
         resetBoxTaps(room);
       }
       broadcastBoxes(room);
+    },
+
+    // Tutor only: move the row of sound boxes or change its size, on both screens.
+    'boxes:frame'(ws, msg) {
+      if (!isTutor(ws) || !allow(ws, 'boxes:frame', 30)) return;
+      ws.room.boxFrame = msg.frame === null ? null : cleanBoxFrame(msg.frame);
+      broadcast(ws.room, { t: 'boxes:frame', frame: ws.room.boxFrame });
     },
 
     // Counter marks are shared, while the tutor retains the exercise settings.

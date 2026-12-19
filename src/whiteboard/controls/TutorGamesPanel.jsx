@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { PracticeReport } from '../../phoneme-pop/components/Practice.jsx';
+import GameArt from '../../games/GameArt.jsx';
 
 // The games a tutor can run, in the order they're offered. The skill tag answers the question a
 // tutor actually has when choosing: what does this practise?
@@ -11,18 +12,27 @@ export const GAMES = [
   { id: 'bridge', name: 'Alphabet Bridge', skill: 'Letter order', tone: 'bg-amber-100 text-amber-800', line: 'Fill in the missing letters in alphabet order.', glyph: 'A_C', mark: 'from-amber-400 to-emerald-600', open: 'Start the bridge' },
 ];
 
-function GameRow({ game, onOpen }) {
+const ART_ID = { phoneme: 'pop' }; // the picture of each game, as on the Games page
+
+// A big card for each game: a small picture of it being played, then what it practises.
+function GameCard({ game, onOpen }) {
   return (
-    <button type='button' data-game-choice aria-label={game.open} onClick={onOpen} className='group flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-violet-300 hover:bg-violet-50/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'>
-      <span aria-hidden='true' className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-sm font-extrabold text-white shadow-sm ${game.mark}`}>{game.glyph}</span>
-      <span className='min-w-0 flex-1'>
-        <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
-          <span className='text-base font-bold text-slate-900'>{game.name}</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${game.tone}`}>{game.skill}</span>
-        </span>
-        <span className='mt-0.5 block text-sm leading-snug text-slate-600'>{game.line}</span>
+    <button type='button' data-game-choice aria-label={game.open} onClick={onOpen} className='group flex w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'>
+      <span aria-hidden='true' className='flex h-28 items-center justify-center overflow-hidden border-b border-slate-100 bg-gradient-to-b from-violet-50/70 to-white px-3'>
+        <GameArt id={ART_ID[game.id] || game.id} className='pointer-events-none max-w-[20rem]' />
       </span>
-      <ChevronRight className='h-5 w-5 shrink-0 text-slate-400 group-hover:text-violet-600' aria-hidden='true' />
+      <span className='flex items-start gap-2 p-3'>
+        <span className='min-w-0 flex-1'>
+          <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+            <span className='text-base font-bold text-slate-900'>{game.name}</span>
+            <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${game.tone}`}>{game.skill}</span>
+          </span>
+          <span className='mt-1 block text-sm leading-snug text-slate-600'>{game.line}</span>
+        </span>
+        <span className='mt-0.5 inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-violet-600 px-2.5 py-1.5 text-xs font-bold text-white group-hover:bg-violet-700'>
+          {game.id === 'ladder' || game.id === 'bingo' ? 'Set up' : 'Start'}<ChevronRight className='h-3.5 w-3.5' aria-hidden='true' />
+        </span>
+      </span>
     </button>
   );
 }
@@ -65,8 +75,8 @@ export default function TutorGamesPanel({ active, lastReport, start, visible, on
       )}
       {!current && <PracticeReport last report={lastReport} />}
       {current && <h3 className='mt-1 text-xs font-bold uppercase tracking-wide text-slate-500'>Switch to</h3>}
-      <div className='flex flex-col gap-2'>
-        {others.map((game) => <GameRow key={game.id} game={game} onOpen={() => game.id === 'ladder' || game.id === 'bingo' ? onSetup(game.id) : start(game.id)} />)}
+      <div className='grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(15rem,1fr))]'>
+        {others.map((game) => <GameCard key={game.id} game={game} onOpen={() => game.id === 'ladder' || game.id === 'bingo' ? onSetup(game.id) : start(game.id)} />)}
       </div>
     </div>
   );
