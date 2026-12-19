@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowLeft, BookOpen, Gamepad2, Search, X } from 'lucide-react';
 import { cleanMaterialsView, loadMaterialsView, saveMaterialsView } from './materialsView.js';
 import { useTeachingDock } from '../layout/dock.js';
+import ThisLessonRow from './ThisLessonRow.jsx';
 
 const destination = 'flex min-h-11 w-full min-w-0 flex-1 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-2 text-sm font-bold leading-5 text-violet-900 hover:bg-violet-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-600';
 
@@ -85,7 +86,7 @@ function PanelShortcuts({ lesson, activity, lessonTrigger, activityTrigger, onOp
 // In the tutor's teaching dock (see layout/dock.js) the categories become Letters, Sounds,
 // Pictures, Marks, Sheets and Games, always in view: beside the content when the dock is under
 // the board, above it when the dock is under the video. Games is a category there too.
-export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, lesson, shortcutSlot }) {
+export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, lesson, shortcutSlot, pinned }) {
   const dock = useTeachingDock();
   const tabs = dock ? allTabs : allTabs.filter((tab) => !tab.dockOnly);
   const [view, setView] = useState(() => loadMaterialsView(scope));
@@ -184,7 +185,11 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
         : `min-h-11 min-w-0 rounded-t-lg border-b-2 px-1 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${current === tab.id ? 'border-violet-600 bg-violet-50 text-violet-800' : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}>{dock ? tab.dockLabel || tab.label : tab.label}</button>)}
     </div>
   );
-  const navigation = !lessonOpen && (lesson || activity) && (
+  // In the dock the lesson's steps and starred cards are pinned above every category, and the
+  // Lesson plans button sits in that row's header.
+  const row = dock && pinned ? <ThisLessonRow {...pinned} dock={dock} loadImage={pinned.loadImage}
+    lesson={lesson && { onOpen: lesson.onOpen, label: pinned.planOpen ? 'Guide' : 'Lesson plans', detail: lesson.detail }} lessonTrigger={lesson?.trigger || lessonTrigger} /> : null;
+  const navigation = !row && !lessonOpen && (lesson || activity) && (
     <TeachingNavigation
       // In the dock Lesson plans always has its own button, never only a small link under the board.
       slot={dock || activityOpen ? null : shortcutSlot}
@@ -201,7 +206,8 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
     <div data-materials-workspace data-workspace-view={activityOpen ? 'games' : 'materials'} className={`flex h-full min-h-0 flex-1 gap-2 ${dock === 'bottom' ? 'flex-row' : 'flex-col'}`}>
       {dock === 'bottom'
         ? <div data-dock-rail className='flex w-48 shrink-0 flex-col gap-2 overflow-y-auto'>{tabStrip}{navigation}</div>
-        : <>{dock && tabStrip}{navigation}</>}
+        : <>{row}{dock && tabStrip}{navigation}</>}
+      {dock === 'bottom' && row && <div data-dock-pinned className='flex min-h-0 w-[min(34%,26rem)] shrink-0 flex-col [&>section]:h-full [&>section]:overflow-hidden'>{row}</div>}
       {/* Keep materials mounted while game controls are open, including unsent tile text. */}
       <section ref={frame} aria-label='Materials' hidden={activityOpen || lessonOpen} data-materials-scroll={constrained || undefined} onWheel={stopRestoring} onPointerDown={stopRestoring} onKeyDownCapture={stopRestoring} onScroll={rememberScroll} className={`${activityOpen || lessonOpen ? 'hidden' : 'flex'} ${constrained ? 'overflow-y-auto' : 'overflow-hidden'} min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white`}>
         <header className={`shrink-0 border-b border-slate-200 px-3 ${dock ? 'py-1' : selected?.browse ? 'pt-2' : constrained ? 'py-2' : 'pb-3 pt-2'}`}>
