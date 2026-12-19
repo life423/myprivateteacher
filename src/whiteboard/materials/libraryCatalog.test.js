@@ -22,6 +22,16 @@ describe('picture library catalog', () => {
     expect(collectionLabel('Phoneme Articulation')).toBe('Phoneme Articulation');
   });
 
+  it('keeps the sound picture sets in teaching order, after the other collections', () => {
+    const sets = [
+      { id: 'sound-ship', collection: 'Sound pictures: digraphs', kind: 'sound-picture', order: 200 },
+      { id: 'sound-apple', collection: 'Sound pictures: letter keywords', kind: 'sound-picture', order: 0 },
+      { id: 'sound-car', collection: 'Sound pictures: r-controlled vowels', kind: 'sound-picture', order: 600 },
+    ];
+    expect(catalogCollections([...sets, ...cards])).toEqual(['Phoneme Articulation', 'Mouth Pictures', 'Worksheets',
+      'Sound pictures: letter keywords', 'Sound pictures: digraphs', 'Sound pictures: r-controlled vowels']);
+  });
+
   it('finds a phoneme without matching incidental letters in unrelated instructions', () => {
     expect(filterLibraryCards(cards, { query: '/P/' }).map((c) => c.id)).toEqual(['p', 'family']);
     expect(filterLibraryCards(cards, { query: 'ʃ' }).map((c) => c.id)).toEqual(['sh']);

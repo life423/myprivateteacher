@@ -37,6 +37,7 @@ export const isSoundCard = (card) => SOUND_COLLECTIONS.has(card?.collection) || 
 
 export function cardMatchesSound(card, item) {
   if (!card || !item) return false;
+  if (card.kind === 'sound-picture') return false; // word pictures live in Pictures, not with the mouth cards
   if (card.id === `phoneme-${item.id}`) return true;
   if (card.ipa && clean(card.ipa) === clean(item.ipa)) return true;
   if (clean(card.title) === clean(item.title)) return true;

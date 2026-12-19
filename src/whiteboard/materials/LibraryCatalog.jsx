@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Gift, Plus, Star, Undo2, X } from 'lucide-react';
 import { TakenBackBadge } from './TakeBack.jsx';
+import WordTiles from './WordTiles.jsx';
 import { useTeachingDock } from '../layout/dock.js';
 import { PLACE_AS, PLACE_AS_LABEL, SHELF_EVENT, articulationParts, loadLessonShelf, saveLessonShelf, toggleLessonShelf, catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, placeAsAction } from './libraryCatalog.js';
 
@@ -157,7 +158,9 @@ export function LibraryCatalog({
                 <Star className='h-4 w-4' fill={shelf.includes(item.id) ? 'currentColor' : 'none'} aria-hidden='true' />
               </button>
               <LibraryPhoto card={item} loadImage={loadLibraryImage} disabled={!catalogReady} onOpen={() => viewCard(item)} />
-              <h3 className='border-t border-slate-100 px-2 py-1 text-[13px] font-bold leading-snug text-slate-800'>{item.title}</h3>
+              {Array.isArray(item.parts) && item.parts.length
+                ? <h3 className='border-t border-slate-100 px-2 py-1.5'><WordTiles parts={item.parts} label={item.title} /></h3>
+                : <h3 className='border-t border-slate-100 px-2 py-1 text-[13px] font-bold leading-snug text-slate-800'>{item.title}</h3>}
               <div data-card-actions className={`mt-auto grid grid-cols-1 border-t border-slate-100 ${dock ? '' : 'min-[420px]:grid-cols-2'}`}>
                 <button type='button' disabled={pendingCards.has(item.id) || !catalogReady} aria-label={placeAsAction(placeAs, item) === 'Add' ? `Add ${item.title}` : `${placeAsAction(placeAs, item)} from ${item.title}`} onPointerDown={facePointerDown} onClick={(event) => activateFace(item, event)} onContextMenu={(event) => activateFace(item, event)} className='flex min-h-11 min-w-0 items-center justify-center gap-1 bg-violet-600 px-1.5 py-2 text-[11px] font-bold text-white hover:bg-violet-700 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-300'>
                   <Plus className='h-3 w-3 shrink-0' aria-hidden='true' /> {pendingCards.has(item.id) ? 'Adding…' : placeAsAction(placeAs, item)}
