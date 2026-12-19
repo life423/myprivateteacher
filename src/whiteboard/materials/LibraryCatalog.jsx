@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Send, Plus, Star, Undo2, X } from 'lucide-react';
+import { ChevronDown, ArrowBigRight, Plus, Star, ArrowBigLeft, X } from 'lucide-react';
 import { TakenBackBadge } from './TakeBack.jsx';
 import WordTiles from './WordTiles.jsx';
 import { useTeachingDock } from '../layout/dock.js';
@@ -168,7 +168,7 @@ export function LibraryCatalog({
                 <button type='button' disabled={!catalogReady} aria-label={`View ${item.title}`} onClick={() => viewCard(item)} className={`hidden min-h-11 min-w-0 items-center justify-center border-l border-slate-200 ${dock ? '' : 'min-[420px]:flex'} px-1.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500`}>View card</button>
                 {onGiveAll && !existing && <button type='button' data-card-give aria-label={`Give ${item.title} to student`} disabled={giving.has(item.id) || !catalogReady} onClick={() => { void giveOne(item); }}
                     className={`flex min-h-11 min-w-0 items-center justify-center gap-1 border-t border-slate-200 bg-amber-50 px-1.5 py-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500 ${dock ? '' : 'min-[420px]:col-span-2'}`}>
-                    <Send className='h-3 w-3 shrink-0' aria-hidden='true' />{giving.has(item.id) ? 'Giving…' : 'Give to student'}</button>}
+                    <ArrowBigRight className='h-3 w-3 shrink-0' aria-hidden='true' />{giving.has(item.id) ? 'Giving…' : 'Give to student'}</button>}
               </div>
               {existing && access?.(existing, item.title, 'row')}
             </li>
@@ -223,7 +223,7 @@ export function LibraryCatalog({
                 onClick={giveAll}
                 className='inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'
               >
-                <Send className='h-3.5 w-3.5' aria-hidden='true' />
+                <ArrowBigRight className='h-3.5 w-3.5' aria-hidden='true' />
                 {busy ? 'Adding…' : `Give all ${filteredLibrary.length} to student`}
               </button>
             )}
@@ -233,7 +233,7 @@ export function LibraryCatalog({
                 onClick={takeBackAll}
                 className='inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-700 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'
               >
-                <Undo2 className='h-3.5 w-3.5' aria-hidden='true' />
+                <ArrowBigLeft className='h-3.5 w-3.5' aria-hidden='true' />
                 {`Take back ${givenIds.length === filteredLibrary.length ? 'all ' : ''}${givenIds.length} from student`}
               </button>
             )}
