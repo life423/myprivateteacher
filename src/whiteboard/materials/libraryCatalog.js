@@ -12,18 +12,19 @@ export const collectionLabel = (name) => name === 'Mouth Pictures' ? 'Articulati
 export const isSoundPicture = (card) => card?.kind === 'sound-picture';
 
 // The picture library shows one kind at a time: the mouth cards (photos and diagrams of how a
-// sound is made) or the word pictures (line drawings for sound boxes). Each tutor's browser
-// remembers which one they used last.
-export const PICTURE_KINDS = ['mouth', 'words'];
-export const PICTURE_KIND_LABEL = { mouth: 'Mouth cards', words: 'Word pictures' };
+// sound is made), the word pictures (line drawings for sound boxes), or the tutor's own My
+// uploads. Each tutor's browser remembers which one they used last.
+export const PICTURE_KINDS = ['mouth', 'words', 'mine'];
+export const PICTURE_KIND_LABEL = { mouth: 'Mouth cards', words: 'Word pictures', mine: 'My uploads' };
 export const pictureKindOf = (card) => isSoundPicture(card) ? 'words' : 'mouth';
 const KIND_KEY = 'mpt.teacher.pictureKind';
+const known = (kind) => (PICTURE_KINDS.includes(kind) ? kind : 'mouth');
 export function loadPictureKind(storage) {
-  try { return (storage || globalThis.localStorage)?.getItem(KIND_KEY) === 'words' ? 'words' : 'mouth'; }
+  try { return known((storage || globalThis.localStorage)?.getItem(KIND_KEY)); }
   catch { return 'mouth'; }
 }
 export function savePictureKind(kind, storage) {
-  try { (storage || globalThis.localStorage)?.setItem(KIND_KEY, kind === 'words' ? 'words' : 'mouth'); } catch { /* Private browsing. */ }
+  try { (storage || globalThis.localStorage)?.setItem(KIND_KEY, known(kind)); } catch { /* Private browsing. */ }
 }
 // "Sound pictures: short vowel words" → "Short vowel words", for a set's chip.
 export const wordSetLabel = (name) => {

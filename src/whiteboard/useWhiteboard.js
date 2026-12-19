@@ -24,6 +24,19 @@ async function sendPicture(room, id, image) {
   catch { return false; }
 }
 
+// Copies a picture from the tutor's My uploads into the room. True once it's there.
+async function sendFromUpload(room, id, fileId) {
+  try {
+    const res = await fetch(`${pictureUrl(room.code, id)}/from-upload/${fileId}`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'X-Room-Key': room.key, ...(room.pageId !== undefined ? { 'X-Page-Id': room.pageId, 'X-Page-Epoch': String(room.pageEpoch) } : {}) },
+    });
+    return res.status;
+  } catch {
+    return 0;
+  }
+}
+
 // Copies a card from the picture library into the room as one of its pictures. True once it's there.
 async function sendFromLibrary(room, id, cardId) {
   try {
@@ -334,6 +347,35 @@ export function useWhiteboard(role, send) {
     return request;
   }, [renderTiles, actionVersion]);
 
+  // A picture from My uploads joins the lesson once; adding it again reuses the copy here.
+  const uploadRequests = useRef(new Map());
+  const addUpload = useCallback((item, room) => {
+    if (!pageSession.current.ready || !pageSession.current.current(actionScope)) return Promise.resolve({ cancelled: true, error: 'The board changed. Try adding the picture again.' });
+    if (!room?.code || !room?.key) return Promise.resolve({ error: 'Not connected yet. Try again in a moment.' });
+    const destination = { ...room, ...actionScope };
+    const here = [...pictures.current.values()].find((p) => p.upload === item.id);
+    if (here && pageSession.current.hasPicture(here.id)) return Promise.resolve({ ...here, existing: true });
+    const requestKey = `${room.code}:${room.key}:${item.id}`;
+    if (uploadRequests.current.has(requestKey)) return uploadRequests.current.get(requestKey);
+    const generation = libraryGeneration.current;
+    const request = (async () => {
+      const id = here?.id || newPictureId();
+      const status = await sendFromUpload(destination, id, item.id);
+      if (status === 409) return { error: 'This lesson has reached its picture limit. Remove a picture first.' };
+      if (status < 200 || status >= 300) return { error: 'That picture couldn’t be added. Try again.' };
+      if (generation !== libraryGeneration.current) return { error: 'The lesson changed. Please try adding the picture again.' };
+      pageSession.current.notePicture(id);
+      const picture = { id, w: item.w, h: item.h, regions: [], title: item.name, upload: item.id };
+      pictures.current.set(id, picture);
+      renderTiles();
+      return picture;
+    })().finally(() => {
+      if (uploadRequests.current.get(requestKey) === request) uploadRequests.current.delete(requestKey);
+    });
+    uploadRequests.current.set(requestKey, request);
+    return request;
+  }, [renderTiles, actionVersion]);
+
   // A full browser refresh loses Blob copies, even though the server still has
   // the deck. Hydrate its global source registry before a later server restart.
   const retainPictures = useCallback(async (room) => {
@@ -598,7 +640,8 @@ export function useWhiteboard(role, send) {
         case 'pic:add':
           if (msg.pic?.id) {
             pageSession.current.notePicture(msg.pic.id);
-            pictures.current.set(msg.pic.id, msg.pic);
+            const before = pictures.current.get(msg.pic.id);
+            pictures.current.set(msg.pic.id, before?.upload ? { ...msg.pic, upload: before.upload } : msg.pic);
             pictureUploads.current.acceptPicture(msg.pic);
           }
           renderTiles();
@@ -710,6 +753,7 @@ export function useWhiteboard(role, send) {
     pictureWriteContext: pictureUploads.current.context,
     addLibraryCard,
     addLibraryCards,
+    addUpload,
     retainPictures,
     clearPictures,
     removePicture,

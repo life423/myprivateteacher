@@ -610,6 +610,23 @@ export default function TutorRoom() {
     onRetryLibrary: retryLibrary,
     loadLibraryImage,
     onAddFromLibrary: (card) => wb.addLibraryCard(card, room),
+    // My uploads: a picture goes on the board (or to the student); a PDF opens as a worksheet.
+    myUploads: {
+      onAdd: async (item) => {
+        const picture = await wb.addUpload(item, status === 'open' ? confirmedRoom : null);
+        if (picture?.error) return picture;
+        const result = placeSessionPicture({ picture, place: wb.pieceActions.add, stageApi });
+        if (result.placed?.length) rememberMaterial(picture.id);
+        return result.error ? { error: result.error } : {};
+      },
+      onGive: async (item) => {
+        const picture = await wb.addUpload(item, status === 'open' ? confirmedRoom : null);
+        if (picture?.error) return picture;
+        if (wb.withheld.includes(picture.id)) wb.pictureAccess.giveBack([picture.id]);
+        return {};
+      },
+      onOpenPdf: async (file) => (takeFile(file, false, true) ? {} : { error: 'That PDF couldn’t be opened.' }),
+    },
     onGiveAll: async (cards) => {
       // Giving cards again also gives back any the tutor had taken back.
       const ids = new Set(cards.map((card) => card.id));

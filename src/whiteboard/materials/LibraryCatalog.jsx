@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ArrowBigRight, Plus, Star, ArrowBigLeft, X } from 'lucide-react';
 import { TakenBackBadge } from './TakeBack.jsx';
 import WordTiles from './WordTiles.jsx';
+import MyUploads from './MyUploads.jsx';
 import { useTeachingDock } from '../layout/dock.js';
 import { PLACE_AS, PLACE_AS_LABEL, SHELF_EVENT, articulationParts, loadLessonShelf, saveLessonShelf, toggleLessonShelf, catalogCollections, collectionLabel, filterLibraryCards, keepPictureLibraryOpen, placeAsAction, isSoundPicture, pictureKindOf, loadPictureKind, savePictureKind, PICTURE_KINDS, PICTURE_KIND_LABEL, wordSetLabel } from './libraryCatalog.js';
 
@@ -48,6 +49,7 @@ export function LibraryCatalog({
   activity, libraryNote, setLibraryNote,
   dockFilter, emptyText, // in the teaching dock: which cards this tab shows, and what to say when none do
   cardFilter, filterNote, // anywhere: a part of the library, with a line saying where the rest is
+  uploads, // the tutor's own My uploads: { onAdd, onGive, onOpenPdf }, or nothing outside a signed-in lesson
 }) {
   const { busy, busyRef, working } = activity;
   const catalogCollection = view.collection;
@@ -76,8 +78,17 @@ export function LibraryCatalog({
     return dock && dockFilter ? own.filter(dockFilter) : own;
   }, [library, dock, dockFilter, cardFilter]);
   // Mouth cards or word pictures: a switch picks one kind when the library holds both.
-  const [kind, setKindState] = useState(() => loadPictureKind());
-  const bothKinds = useMemo(() => !(dock && dockFilter) && scoped.some(isSoundPicture) && scoped.some((item) => !isSoundPicture(item)), [scoped, dock, dockFilter]);
+  // My uploads is a third kind, beside them, wherever the tutor's own files are available.
+  const [savedKind, setKindState] = useState(() => loadPictureKind());
+  const mine = Boolean(uploads) && !(dock && dockFilter);
+  const kindOptions = useMemo(() => {
+    if (dock && dockFilter) return [];
+    const options = PICTURE_KINDS.filter((option) => option === 'mine' ? mine : scoped.some((item) => pictureKindOf(item) === option));
+    return options.length > 1 ? options : [];
+  }, [scoped, dock, dockFilter, mine]);
+  const kind = kindOptions.includes(savedKind) ? savedKind : kindOptions.find((option) => option !== 'mine') || 'mouth';
+  const bothKinds = kindOptions.filter((option) => option !== 'mine').length > 1;
+  const showingMine = kind === 'mine' && mine;
   const shown = useMemo(() => bothKinds ? scoped.filter((item) => pictureKindOf(item) === kind) : scoped, [scoped, bothKinds, kind]);
   const setKind = (next) => {
     if (next === kind) return;
@@ -198,10 +209,11 @@ export function LibraryCatalog({
           <button type='button' onClick={onRetryLibrary} className='mt-2 inline-flex min-h-11 items-center rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-bold hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-700'>Retry picture library</button>
         </div>
       )}
-      {bothKinds && <div role='radiogroup' aria-label='Picture kind' data-picture-kind={kind} className='flex min-w-0 gap-1 rounded-xl bg-violet-50 p-1 ring-1 ring-inset ring-violet-200'>
-        {PICTURE_KINDS.map((option) => <button key={option} type='button' role='radio' aria-checked={kind === option} onClick={() => setKind(option)}
+      {kindOptions.length > 1 && <div role='radiogroup' aria-label='Picture kind' data-picture-kind={kind} className='flex min-w-0 gap-1 rounded-xl bg-violet-50 p-1 ring-1 ring-inset ring-violet-200'>
+        {kindOptions.map((option) => <button key={option} type='button' role='radio' aria-checked={kind === option} onClick={() => setKind(option)}
           className={`min-h-10 min-w-0 flex-1 rounded-lg px-2 text-sm font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${kind === option ? 'bg-violet-600 text-white shadow-sm' : 'text-slate-700 hover:bg-white'}`}>{PICTURE_KIND_LABEL[option]}</button>)}
       </div>}
+      {showingMine ? <MyUploads onAdd={uploads.onAdd} onGive={uploads.onGive} onOpenPdf={uploads.onOpenPdf} /> : <>
       {searchQuery === undefined && <div data-catalog-filters className='min-w-0'>
         <div className='flex min-h-11 flex-wrap items-center gap-1.5'>
           <input ref={catalogSearch} type='search' aria-label='Search picture library'
@@ -287,6 +299,7 @@ export function LibraryCatalog({
         {filteredLibrary.map((item) => card(item, false))}
       </ul>
       {catalogReady && !filteredLibrary.length && <p className='rounded-xl bg-slate-50 px-3 py-3 text-sm text-slate-600'>{shown.length ? 'No cards match. Try another sound or keyword, or clear the filters.' : emptyText || 'No library cards are available yet.'}</p>}
+      </>}
     </section>
   );
 }
