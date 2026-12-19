@@ -81,8 +81,8 @@ export function fillView(width, height, top = 0, centreX = null) {
 
 // Use the actual shared box geometry so tiles, ink and touch targets all keep
 // the same coordinates. Leave 12 screen pixels on each side for the outlines.
-export function soundBoxView(width, height, top, count) {
-  const row = soundBoxes(count);
+export function soundBoxView(width, height, top, count, frame = null) {
+  const row = soundBoxes(count, frame);
   if (!row.length || width <= 24 || !height) return null;
   const left = row[0].x;
   const right = row.at(-1).x + row.at(-1).width;

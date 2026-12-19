@@ -57,26 +57,43 @@ export function clampTile(text, x, y) {
   };
 }
 
-// The sound boxes: a centred row in the middle of the board.
-export function soundBoxes(count) {
+// The tutor can move the row of sound boxes and make it bigger or smaller. A frame is the row's
+// centre and its size (1 is the original); null is the original centred row.
+export const BOX_SCALE = { min: 0.8, max: 1.8 };
+export const BOX_HOME = { cx: 800, cy: BOX.top + BOX.height / 2, scale: 1 };
+const round2 = (n) => Math.round(n * 100) / 100;
+export function cleanBoxFrame(value) {
+  if (!value || typeof value !== 'object') return null;
+  const { cx, cy, scale } = value;
+  if (![cx, cy, scale].every(Number.isFinite)) return null;
+  return {
+    cx: round1(Math.min(WORK.right, Math.max(WORK.left, cx))),
+    cy: round1(Math.min(WORK.bottom, Math.max(WORK.top, cy))),
+    scale: round2(Math.min(BOX_SCALE.max, Math.max(BOX_SCALE.min, scale))),
+  };
+}
+
+// The sound boxes: a row, in the middle of the board unless the tutor moved it. It always fits
+// on the working area: too big a row is made smaller, and a row near an edge is kept inside.
+export function soundBoxes(count, frame = null) {
   if (!BOX_COUNTS.includes(count) || count === 0) return [];
-  const total = count * BOX.width + (count - 1) * BOX.gap;
-  const left = 800 - total / 2;
-  return Array.from({ length: count }, (_, i) => ({
-    x: left + i * (BOX.width + BOX.gap),
-    y: BOX.top,
-    width: BOX.width,
-    height: BOX.height,
-  }));
+  const f = cleanBoxFrame(frame) || BOX_HOME;
+  const natural = count * BOX.width + (count - 1) * BOX.gap;
+  const scale = Math.min(f.scale, (WORK.right - WORK.left) / natural, (WORK.bottom - WORK.top) / BOX.height);
+  const width = BOX.width * scale, height = BOX.height * scale, gap = BOX.gap * scale;
+  const total = natural * scale;
+  const left = Math.min(WORK.right - total, Math.max(WORK.left, f.cx - total / 2));
+  const top = Math.min(WORK.bottom - height, Math.max(WORK.top, f.cy - height / 2));
+  return Array.from({ length: count }, (_, i) => ({ x: left + i * (width + gap), y: top, width, height }));
 }
 
 // Where a dropped tile settles: centred in the sound box under its middle, if that box is free.
-export function soundBoxTarget(tile, count, tiles) {
+export function soundBoxTarget(tile, count, tiles, frame = null) {
   const width = tileWidth(tile.text);
   const cx = tile.x + width / 2;
   const cy = tile.y + TILE_HEIGHT / 2;
   const m = BOX.snapMargin;
-  for (const [index, box] of soundBoxes(count).entries()) {
+  for (const [index, box] of soundBoxes(count, frame).entries()) {
     if (cx < box.x - m || cx > box.x + box.width + m || cy < box.y - m || cy > box.y + box.height + m) continue;
     const bx = box.x + box.width / 2;
     const by = box.y + box.height / 2;
@@ -89,8 +106,8 @@ export function soundBoxTarget(tile, count, tiles) {
 }
 
 // Preview and release use the same target, including the server's occupancy rule.
-export function snapTile(tile, count, tiles) {
-  const target = soundBoxTarget(tile, count, tiles);
+export function snapTile(tile, count, tiles, frame = null) {
+  const target = soundBoxTarget(tile, count, tiles, frame);
   return target ? { x: target.x, y: target.y } : null;
 }
 

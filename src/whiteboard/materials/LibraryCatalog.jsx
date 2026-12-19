@@ -99,6 +99,21 @@ export function LibraryCatalog({
     setLibraryNote(`${givenIds.length} card${givenIds.length === 1 ? '' : 's'} taken back. Your student no longer sees ${givenIds.length === 1 ? 'it' : 'them'}.`);
   };
 
+  // One card at a time, right on the card: give it to the student, or take it back.
+  const [giving, setGiving] = useState(() => new Set());
+  const giveOne = async (card) => {
+    if (!onGiveAll || giving.has(card.id)) return;
+    setGiving((now) => new Set(now).add(card.id));
+    setLibraryNote(null);
+    try {
+      const result = await onGiveAll([card]);
+      setLibraryNote(result?.error || `${card.title} given. Your student can open it from Pictures.`);
+    } catch {
+      setLibraryNote(`${card.title} couldn’t be given. Please try again.`);
+    } finally {
+      setGiving((now) => { const next = new Set(now); next.delete(card.id); return next; });
+    }
+  };
   // Share the catalog selection, so a search or collection filter also limits bulk sharing.
   const giveAll = async () => {
     if (!onGiveAll || busyRef.current || !filteredLibrary.length) return;
@@ -148,6 +163,9 @@ export function LibraryCatalog({
                   <Plus className='h-3 w-3 shrink-0' aria-hidden='true' /> {pendingCards.has(item.id) ? 'Adding…' : placeAsAction(placeAs, item)}
                 </button>
                 <button type='button' disabled={!catalogReady} aria-label={`View ${item.title}`} onClick={() => viewCard(item)} className={`hidden min-h-11 min-w-0 items-center justify-center border-l border-slate-200 ${dock ? '' : 'min-[420px]:flex'} px-1.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500`}>View card</button>
+                {onGiveAll && !existing && <button type='button' data-card-give aria-label={`Give ${item.title} to student`} disabled={giving.has(item.id) || !catalogReady} onClick={() => { void giveOne(item); }}
+                    className={`flex min-h-11 min-w-0 items-center justify-center gap-1 border-t border-slate-200 bg-amber-50 px-1.5 py-2 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-inset focus-visible:outline-violet-500 ${dock ? '' : 'min-[420px]:col-span-2'}`}>
+                    <Gift className='h-3 w-3 shrink-0' aria-hidden='true' />{giving.has(item.id) ? 'Giving…' : 'Give to student'}</button>}
               </div>
               {existing && access?.(existing, item.title, 'row')}
             </li>
