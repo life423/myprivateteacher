@@ -1,5 +1,14 @@
 import { Gamepad2 } from 'lucide-react';
 import LetterTile from '../landing/LetterTile.jsx';
+import { ArticulationCardFrame } from '../articulation/ArticulationCard.jsx';
+import { ARTICULATION_CARDS, cardSoundLine } from '../data/articulationCards.js';
+
+// The real Lip Popper card from the app, with its small (360px) photo so the page stays light.
+const LIP_POPPER = ARTICULATION_CARDS.find((card) => card.id === 'bilabial-closed');
+const PHONE_PHOTOS = import.meta.glob('../assets/articulation/photos/small-360/*.webp', { eager: true, query: '?url', import: 'default' });
+const DIAGRAMS = import.meta.glob('../assets/articulation/bilabial-closed.svg', { eager: true, query: '?url', import: 'default' });
+const LIP_PHOTO = PHONE_PHOTOS[`../assets/articulation/photos/small-360/${LIP_POPPER.frontPhotoKey}.webp`];
+const LIP_DIAGRAM = DIAGRAMS['../assets/articulation/bilabial-closed.svg'];
 
 // A small picture of each tool for the cards on /tools and under each tool page, drawn in HTML
 // with the real tile colors so it stays sharp at any size.
@@ -26,13 +35,16 @@ export default function ToolArt({ id, small = false }) {
   }
   if (id === 'mouth-pictures') {
     return (
-      <div className={`${frame} bg-rose-50`} aria-hidden='true'>
-        <svg viewBox='0 0 120 60' className={small ? 'h-14' : 'h-20'}>
-          <path d='M10 30 Q60 -4 110 30 Q60 64 10 30 Z' fill='#f9a8b4' stroke='#be123c' strokeWidth='3' />
-          <path d='M22 30 Q60 18 98 30 Q60 42 22 30 Z' fill='#7f1d1d' />
-          <rect x='42' y='22' width='36' height='7' rx='2' fill='#fff' />
-        </svg>
-        <LetterTile>m</LetterTile>
+      <div className={`${frame} bg-rose-50 ${small ? '!gap-2 !text-base' : '!gap-4 max-sm:!text-2xl'}`} aria-hidden='true'>
+        <ArticulationCardFrame
+          title={LIP_POPPER.title}
+          instruction={LIP_POPPER.instruction}
+          soundText={cardSoundLine(LIP_POPPER)}
+          photo={LIP_PHOTO}
+          diagram={LIP_DIAGRAM}
+          className={`${small ? 'h-20 w-20' : 'h-28 w-28 sm:h-32 sm:w-32'} shrink-0 drop-shadow-sm`}
+        />
+        <span className='flex gap-1'><LetterTile>p</LetterTile><LetterTile>b</LetterTile><LetterTile>m</LetterTile></span>
       </div>
     );
   }

@@ -24,8 +24,9 @@
   min-width: 1.2em;
   height: 1.3em;
   padding: 0 0.16em;
-  border: 0.06em solid;
-  border-bottom-width: 0.12em;
+  /* Same proportions as the whiteboard's tile (TILE_SHAPE): a thin edge, a deeper bottom edge. */
+  border: 0.04em solid;
+  border-bottom-width: 0.13em;
   border-radius: 0.24em;
   font-family: 'Lexend Variable', 'Lexend Fallback', ui-sans-serif, system-ui, sans-serif;
   font-weight: 600;
