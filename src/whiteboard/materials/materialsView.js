@@ -1,5 +1,5 @@
-// Sounds and Marks appear only in the tutor's teaching dock.
-const MATERIAL_TABS = ['letters', 'sounds', 'pictures', 'marks', 'worksheets'];
+// Library appears only in the tutor's teaching dock; Pictures and Worksheets only outside it.
+const MATERIAL_TABS = ['letters', 'library', 'pictures', 'worksheets'];
 export const emptyMaterialsView = () => cleanMaterialsView({});
 export function cleanMaterialsView(input) {
   const value = input && typeof input === 'object' ? input : {};

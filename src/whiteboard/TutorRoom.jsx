@@ -6,7 +6,7 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid, Maximize2, MousePointer2, Pencil, Trash2, Undo2, X } from 'lucide-react';
+import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid, Maximize2, MousePointer2, Pencil, Stamp, Trash2, Undo2, X } from 'lucide-react';
 import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
@@ -47,7 +47,7 @@ import { STAGE } from '../../shared/whiteboard.js';
 import { useHands } from './stage/useHands.js';
 import WhiteboardLayout from './layout/WhiteboardLayout.jsx';
 import AlphabetBar from './stage/AlphabetBar.jsx';
-import { ClearButton, HandsTool, ToolButton, ToolRail } from './controls/Toolbar.jsx';
+import { ClearButton, HandsTool, PopoverTool, ToolButton, ToolRail } from './controls/Toolbar.jsx';
 import { isLineSize } from '../../shared/lines.js';
 import TileBar from './materials/TileBar.jsx';
 import PicturesPanel from './materials/PicturesPanel.jsx';
@@ -687,6 +687,29 @@ export default function TutorRoom() {
       onShow={() => layout.current?.show('materials')}
       onPlaced={({ id }) => { rememberMaterial(id); layout.current?.closeSheet(); }} />,
   });
+  // In the dock one Library holds sounds, pictures and worksheets, switched by a row of chips.
+  const [shelfView, setShelfView] = useState(() => { try { return ['sounds', 'pictures', 'worksheets'].includes(sessionStorage.getItem('mpt.teacher.library')) ? sessionStorage.getItem('mpt.teacher.library') : 'sounds'; } catch { return 'sounds'; } });
+  const showShelf = (value) => { setShelfView(value); try { sessionStorage.setItem('mpt.teacher.library', value); } catch { /* still works */ } };
+  const shelfMaterial = shelfView === 'worksheets' ? 'worksheet' : 'picture';
+  const libraryShelf = {
+    id: 'library', label: 'Library', dockOnly: true, search: false, heading: 'Library',
+    actions: shelfView === 'sounds' ? null : libraryTab(shelfMaterial, '').actions,
+    content: () => <div data-library-shelf={shelfView}>
+      <div role='radiogroup' aria-label='Library shelf' className='mb-3 flex items-center gap-1'>
+        {[['sounds', 'Sounds'], ['pictures', 'Pictures'], ['worksheets', 'Sheets']].map(([value, label]) => <button key={value} type='button' role='radio' aria-checked={shelfView === value} onClick={() => showShelf(value)}
+          className={`min-h-9 rounded-full px-3 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${shelfView === value ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-violet-50'}`}>{label}</button>)}
+        {shelfView !== 'sounds' && <button type='button' data-browse-all aria-haspopup='dialog' onClick={() => browse(shelfMaterial)} aria-label={`Browse all ${shelfView}`}
+          className='ml-auto min-h-9 shrink-0 rounded-lg px-2 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'>Browse all</button>}
+      </div>
+      {shelfView === 'sounds' ? <SoundShelf query=''
+        renderCards={(match, empty) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery='' dockFilter={match} dockEmptyText={empty}
+          onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />}
+        renderSearch={(text) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery={text} dockFilter={isSoundCard}
+          onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />} />
+        : libraryTab(shelfMaterial, '').content()}
+    </div>,
+  };
+
   const studentPicTitle = wb.pictures.find((p) => p.id === studentBrowse.pic)?.title;
   const studentBrowsing = studentHere && studentBrowse.open;
   const browseText = studentPicTitle ? `Your student is looking at ${studentPicTitle}.` : 'Your student opened the picture library.';
@@ -881,6 +904,13 @@ export default function TutorRoom() {
             pressed={tool === 'highlighter'}
             onClick={() => chooseTool(tool === 'highlighter' ? 'none' : 'highlighter')}
           />
+          {/* Marks sit with the drawing tools: one tap from the board, on every screen. */}
+          <PopoverTool icon={Stamp} label='Marks' dialogLabel='Teaching marks' width={304}>
+            {(close) => <>
+              <p className='mb-2 text-sm font-semibold text-slate-700'>Teaching marks</p>
+              <TeachingMarks disabled={marksDisabled} onAdd={(mark) => { const id = addTeachingMark(mark); if (id) close(); return id; }} />
+            </>}
+          </PopoverTool>
           <ToolButton
             icon={Eraser}
             label='Erase'
@@ -946,17 +976,10 @@ export default function TutorRoom() {
       panels={[{
         id: 'materials', label: gamesOpen ? 'Games' : 'Materials', icon: LayoutGrid,
         content: <MaterialsWorkspace pinned={pinned} finder={finder} shortcutSlot={activePanel && !lessonOpen ? shortcutSlot : null} key={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} scope={`tutor-${room.code || 'new'}-${room.key || 'pending'}`} tabs={[
-          { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onAddMark={addTeachingMark} onBrowseMarks={() => browse('marks')} marksDisabled={marksDisabled} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!gameOn ? () => stageApi.current?.showSoundBoxes() : null} /> },
-          { id: 'sounds', label: 'Sounds', dockOnly: true, placeholder: 'Find a sound, like sh',
-            content: (query) => <SoundShelf query={query}
-              renderCards={(match, empty) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery='' dockFilter={match} dockEmptyText={empty}
-                onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />}
-              renderSearch={(text) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery={text} dockFilter={isSoundCard}
-                onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />} /> },
-          libraryTab('picture', 'Pictures'),
-          { id: 'marks', label: 'Marks', dockOnly: true, search: false, heading: 'Teaching marks',
-            content: () => <TeachingMarks disabled={marksDisabled} onAdd={addTeachingMark} /> },
-          { ...libraryTab('worksheet', 'Worksheets'), dockLabel: 'Sheets' },
+          { id: 'letters', label: 'Letters', content: (query) => <TileBar embedded query={query} count={wb.tiles.length} selected={wb.tiles.find((tile) => tile.id === selectedTileId) || null} onAdd={wb.addTiles} onEdit={(text) => { const ok = wb.editTile(selectedTileId, text); if (ok) setSelectedTileId(null); return ok; }} onCancelEdit={() => setSelectedTileId(null)} onReset={wb.resetTiles} onClear={wb.clearTiles} boxes={wb.boxes} onBoxes={wb.setBoxes} boxTaps={wb.boxTaps} onResetSoundBoxes={wb.resetSoundBoxes} onShowSoundBoxes={!gameOn ? () => stageApi.current?.showSoundBoxes() : null} /> },
+          libraryShelf,
+          { ...libraryTab('picture', 'Pictures'), dockHidden: true },
+          { ...libraryTab('worksheet', 'Worksheets'), dockHidden: true },
         ]} lesson={{ trigger: plansTrigger, open: false, onOpen: () => setLessonOpen(true), title: lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans', detail: lessonRunner.lesson ? `${lessonRunner.lesson.title}${lessonRunner.index >= 0 ? ` · ${lessonRunner.index + 1}/${lessonRunner.lesson.activities.length}` : ''}` : null, content: null }} activity={{
           open: gamesOpen,
           onOpen: () => setGamesOpen(true),

@@ -49,8 +49,8 @@ export function ToolButton({ icon: Icon, label, description, pressed, expanded, 
   );
 }
 
-// This disclosure configures the two shared gloves without changing the drawing tool.
-export function HandsTool({ hands, children, popupVideo }) {
+// A rail button that opens a small panel beside it (Hands, Marks). The drawing tool is unchanged.
+export function PopoverTool({ icon, label, dialogLabel, width = 272, children }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef(null);
   const panel = useRef(null);
@@ -70,15 +70,15 @@ export function HandsTool({ hands, children, popupVideo }) {
       const y = (viewport?.offsetTop ?? 0) + 8;
       const right = x + (viewport?.width ?? innerWidth) - 16;
       const bottom = y + (viewport?.height ?? innerHeight) - 16;
-      const width = Math.min(272, right - x);
-      menu.style.width = width + 'px';
+      const size = Math.min(width, right - x);
+      menu.style.width = size + 'px';
       menu.style.maxHeight = (bottom - y) + 'px';
       const height = menu.offsetHeight;
-      const beside = r.right + 8 + width <= right;
+      const beside = r.right + 8 + size <= right;
       const left = beside ? r.right + 8 : r.left;
       const top = beside ? r.top + (r.height - height) / 2
         : r.top - 8 - height >= y ? r.top - 8 - height : r.bottom + 8;
-      menu.style.left = Math.max(x, Math.min(left, right - width)) + 'px';
+      menu.style.left = Math.max(x, Math.min(left, right - size)) + 'px';
       menu.style.top = Math.max(y, Math.min(top, bottom - height)) + 'px';
     };
     position();
@@ -104,15 +104,16 @@ export function HandsTool({ hands, children, popupVideo }) {
     };
   }, [open]);
 
+  const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }); };
   return <>
-    <ToolButton buttonRef={trigger} icon={GloveIcon} label='Hands' expanded={open} controls={id}
+    <ToolButton buttonRef={trigger} icon={icon} label={label} expanded={open} controls={id}
       onClick={() => setOpen(was => !was)} />
-    {open && createPortal(<section ref={panel} id={id} role='dialog' aria-label='Pointing hands' tabIndex={-1}
+    {open && createPortal(<section ref={panel} id={id} role='dialog' aria-label={dialogLabel} tabIndex={-1}
       className='fixed z-[60] overflow-y-auto rounded-xl border border-slate-200 bg-white p-3 shadow-lg outline-none'
       onKeyDown={event => {
         // A portal sits at the end of the document. Continue Tab navigation from the rail.
         if (event.key === 'Tab') {
-          const controls = panel.current.querySelectorAll('select, button');
+          const controls = panel.current.querySelectorAll('select, button, input, a[href]');
           const atStart = event.shiftKey && (event.target === panel.current || event.target === controls[0]);
           const atEnd = !event.shiftKey && event.target === controls[controls.length - 1];
           if (!atStart && !atEnd) return;
@@ -121,9 +122,16 @@ export function HandsTool({ hands, children, popupVideo }) {
           event.preventDefault();
           event.stopPropagation();
         } else return;
-        setOpen(false);
-        trigger.current?.focus({ preventScroll: true });
+        close();
       }}>
+      {typeof children === 'function' ? children(close) : children}
+    </section>, document.body)}
+  </>;
+}
+
+// This disclosure configures the two shared gloves without changing the drawing tool.
+export function HandsTool({ hands, children, popupVideo }) {
+  return <PopoverTool icon={GloveIcon} label='Hands' dialogLabel='Pointing hands'>
       <div className='mb-1 flex items-center justify-between gap-2'>
         <span className='text-sm font-semibold text-slate-700'>Pointing hands</span>
         {popupVideo}
@@ -150,8 +158,7 @@ export function HandsTool({ hands, children, popupVideo }) {
         })}
       </div>
       {children}
-    </section>, document.body)}
-  </>;
+  </PopoverTool>;
 }
 
 // Clearing needs a second tap within three seconds, so it never happens by accident.
