@@ -88,7 +88,7 @@ function PanelShortcuts({ lesson, activity, lessonTrigger, activityTrigger, onOp
 // the board, above it when the dock is under the video. Games is a category there too.
 export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, lesson, shortcutSlot, pinned, finder }) {
   const dock = useTeachingDock();
-  const tabs = dock ? allTabs : allTabs.filter((tab) => !tab.dockOnly);
+  const tabs = dock ? allTabs.filter((tab) => !tab.dockHidden) : allTabs.filter((tab) => !tab.dockOnly);
   const [view, setView] = useState(() => loadMaterialsView(scope));
   const area = useRef(null), buttons = useRef({}), restoring = useRef(false);
   const frame = useRef(null);
@@ -207,7 +207,7 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
   const shownTab = searching ? null : dock && activityOpen ? 'games' : current;
   const tabStrip = (
     <div role='tablist' aria-label='Materials' aria-orientation={dock === 'bottom' ? 'vertical' : undefined} data-dock-tabs={dock || undefined}
-      className={dock === 'bottom' ? 'grid grid-cols-2 gap-1' : dock ? 'grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1' : 'grid grid-cols-3 gap-1 border-b border-slate-200'}>
+      className={dock === 'bottom' ? `grid ${tabList.length > 3 ? 'grid-cols-2' : 'grid-cols-3'} gap-1` : dock ? 'grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1' : 'grid grid-cols-3 gap-1 border-b border-slate-200'}>
       {tabList.map((tab, index) => <button key={tab.id} ref={(node) => { buttons.current[tab.id] = node; }} id={`${uid}-${tab.id}-tab`} role='tab' type='button' aria-selected={shownTab === tab.id} aria-controls={tab.id === 'games' ? `${uid}-games` : `${uid}-${tab.id}-panel`} tabIndex={shownTab === tab.id || (!shownTab && index === 0) ? 0 : -1} aria-haspopup={tab.browse ? 'dialog' : undefined} onClick={() => { choose(tab.id); tab.browse?.(); }} onKeyDown={(event) => {
         const forward = ['ArrowRight', ...(dock === 'bottom' ? ['ArrowDown'] : [])], back = ['ArrowLeft', ...(dock === 'bottom' ? ['ArrowUp'] : [])];
         const next = forward.includes(event.key) ? (index + 1) % tabList.length : back.includes(event.key) ? (index + tabList.length - 1) % tabList.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabList.length - 1 : null;
@@ -244,11 +244,11 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
       {dock === 'bottom' && row && <div data-dock-pinned className='flex min-h-0 w-[min(34%,26rem)] shrink-0 flex-col [&>section]:h-full [&>section]:overflow-hidden'>{row}</div>}
       {/* Keep materials mounted while game controls are open, including unsent tile text. */}
       <section ref={frame} aria-label='Materials' hidden={(activityOpen && !searching) || lessonOpen} data-materials-scroll={constrained || undefined} onWheel={stopRestoring} onPointerDown={stopRestoring} onKeyDownCapture={stopRestoring} onScroll={rememberScroll} className={`${(activityOpen && !searching) || lessonOpen ? 'hidden' : 'flex'} ${constrained ? 'overflow-y-auto' : 'overflow-hidden'} min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-slate-200 bg-white`}>
-        {!searching && <header className={`shrink-0 border-b border-slate-200 px-3 ${dock ? 'py-1' : selected?.browse ? 'pt-2' : constrained ? 'py-2' : 'pb-3 pt-2'}`}>
-          <h2 data-workspace-heading className={constrained || tabs.some(tab => tab.browse) ? 'sr-only' : 'mb-2 text-sm font-bold text-slate-800'}>Materials</h2>
+        {!searching && <header className={`${dock && !selected?.actions && !selected?.browse ? 'sr-only' : ''} shrink-0 border-b border-slate-200 px-3 ${dock ? 'py-1' : selected?.browse ? 'pt-2' : constrained ? 'py-2' : 'pb-3 pt-2'}`}>
+          <h2 data-workspace-heading className={dock || constrained || tabs.some(tab => tab.browse) ? 'sr-only' : 'mb-2 text-sm font-bold text-slate-800'}>Materials</h2>
           {!dock && tabStrip}
           {selected?.search === false || (finding && !selected?.browse) ? <div className={`flex items-center gap-1 ${dock ? 'py-1' : 'mt-3'}`}>
-            <h3 className="text-sm font-semibold text-slate-800">{selected.heading || selected.label}</h3>
+            <h3 className={dock ? 'sr-only' : 'text-sm font-semibold text-slate-800'}>{selected.heading || selected.label}</h3>
             {selected.actions && <div key={current} data-materials-actions className='ml-auto flex shrink-0 items-center'>{selected.actions}</div>}
           </div> : selected?.browse ? <div className="flex items-center justify-between gap-1 pt-1">
             <h3 className="text-sm font-semibold text-slate-800">Recent</h3>
