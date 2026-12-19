@@ -1,4 +1,5 @@
 import { TutorLessonControls } from './controls/TutorLessonControls.jsx';
+import LessonHelper, { LessonHelperButton, useLessonHelperAvailable } from './controls/LessonHelper.jsx';
 import { usePictureLibrary } from './materials/usePictureLibrary.js';
 import LessonPanel from '../lessons/LessonPanel.jsx';
 import { lessonAssetUrl } from '../lessons/api.js';
@@ -64,7 +65,7 @@ import { PopupVideo } from './video/VideoPanel.jsx';
 import { CopyButton, MessageScreen, StatusPill, TopBar } from './ui.jsx';
 import { clearStudentJoinHistory, StudentJoinHint, StudentJoinInstructions, useStudentJoinHelp } from './controls/StudentJoinHelp.jsx';
 import { loadTeachingSession, saveTeachingSession, TEACHING_SESSION_KEY } from './teachingSession.js';
-import { lessonStartedAt, lessonStudent, saveLessonSummary, clearLessonSummary, LESSON_START_KEY } from './lessonSummary.js';
+import { lessonStartedAt, lessonStudent, rememberLessonStudent, saveLessonSummary, clearLessonSummary, LESSON_START_KEY } from './lessonSummary.js';
 
 const SAVED = TEACHING_SESSION_KEY;
 const round4 = (n) => Math.round(n * 10000) / 10000;
@@ -296,6 +297,23 @@ export default function TutorRoom() {
   const undoToast = gameUndo && <GameUndoToast key={gameUndo.at} text={gameUndo.text} name={gameUndo.name} inline={Boolean(activeView)} onUndo={undoGame} onDismiss={() => setGameUndo(null)} />;
   const gameOn = Boolean(gameView);
   const gameName = GAMES.find(game => game.id === gameView?.id)?.name;
+  // The tutor's private lesson helper, and what it is told about the lesson on screen.
+  const helperAvailable = useLessonHelperAvailable();
+  const [helperOpen, setHelperOpen] = useState(false);
+  const [helperStudent, setHelperStudent] = useState(() => lessonStudent(sessionStorage));
+  const helperContext = () => {
+    const onPage = new Set((wb.pieces || []).map(piece => piece.pic));
+    return {
+      lessonTitle: lessonRunner.lesson?.title || '',
+      steps: (lessonRunner.lesson?.activities || []).map(activity => ({ title: activity.title, directions: activity.directions, targets: activity.targets })),
+      step: lessonRunner.lesson && lessonRunner.index >= 0 ? lessonRunner.index : null,
+      letters: (wb.tiles || []).map(tile => tile.text).join(' '),
+      boxes: wb.boxes || 0,
+      pictures: [...new Set((wb.pictures || []).filter(picture => onPage.has(picture.id)).map(picture => picture.title).filter(Boolean))],
+      game: gameName || '',
+      score: typeof gameView?.score === 'string' ? gameView.score : '',
+    };
+  };
   // For the wrap-up after End lesson: which games this lesson played.
   const gamesPlayed = useRef([]);
   useEffect(() => {
@@ -923,6 +941,7 @@ export default function TutorRoom() {
           {worksheetShortcut(true)}
           {(!activePanel || gamesOpen || lessonOpen) && pictureLibraryShortcut(true)}
           {guideShortcut()}
+          {helperAvailable && <LessonHelperButton open={helperOpen} onToggle={() => setHelperOpen(open => !open)} />}
         </TopBar>
         {joinHelp.hintVisible && <StudentJoinHint code={room.code} site={window.location.host} onDismiss={joinHelp.dismissHint} />}
         </div>
@@ -1071,6 +1090,7 @@ export default function TutorRoom() {
         }} />
       </> : libraryBody}
     </MaterialDialog>
+    {helperAvailable && <LessonHelper open={helperOpen} onClose={() => setHelperOpen(false)} student={helperStudent} onStudent={(name) => { rememberLessonStudent(sessionStorage, name); setHelperStudent(lessonStudent(sessionStorage)); }} context={helperContext} />}
     {gameUndo && !gameOn && undoToast}
     {/* No size: only its progress bar (fixed) and, for a long PDF, its page picker show. */}
     {backgroundImport && <div data-background-import className='h-0 w-0 overflow-hidden'>
