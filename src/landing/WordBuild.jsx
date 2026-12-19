@@ -50,8 +50,8 @@ export default function WordBuild() {
 
   return (
     <div className='wb-desk relative'>
-      <CameraTile className='wb-cam-you' initials='You' label='Tutor' speaking={speaking} />
-      <CameraTile className='wb-cam-student' initials='S' label='Student' tone='student' />
+      <CameraTile className='wb-cam-you' initials='You' label='Tutor' picture='/landing/cam-tutor' speaking={speaking} />
+      <CameraTile className='wb-cam-student' initials='S' label='Student' picture='/landing/cam-student' tone='student' />
       <section className={`wb-board ${state === 'built' ? 'is-built' : ''}`} aria-label='Try it: build the word ship'>
         <div className='wb-bar'>
           <button type='button' className='wb-hear' onClick={() => play(ladderCues[WORD])}>
