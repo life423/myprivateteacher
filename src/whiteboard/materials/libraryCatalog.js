@@ -11,6 +11,26 @@ export const collectionLabel = (name) => name === 'Mouth Pictures' ? 'Articulati
 // teaching order, after every other collection.
 export const isSoundPicture = (card) => card?.kind === 'sound-picture';
 
+// The picture library shows one kind at a time: the mouth cards (photos and diagrams of how a
+// sound is made) or the word pictures (line drawings for sound boxes). Each tutor's browser
+// remembers which one they used last.
+export const PICTURE_KINDS = ['mouth', 'words'];
+export const PICTURE_KIND_LABEL = { mouth: 'Mouth cards', words: 'Word pictures' };
+export const pictureKindOf = (card) => isSoundPicture(card) ? 'words' : 'mouth';
+const KIND_KEY = 'mpt.teacher.pictureKind';
+export function loadPictureKind(storage) {
+  try { return (storage || globalThis.localStorage)?.getItem(KIND_KEY) === 'words' ? 'words' : 'mouth'; }
+  catch { return 'mouth'; }
+}
+export function savePictureKind(kind, storage) {
+  try { (storage || globalThis.localStorage)?.setItem(KIND_KEY, kind === 'words' ? 'words' : 'mouth'); } catch { /* Private browsing. */ }
+}
+// "Sound pictures: short vowel words" → "Short vowel words", for a set's chip.
+export const wordSetLabel = (name) => {
+  const rest = String(name ?? '').replace(/^Sound pictures:\s*/i, '');
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+};
+
 export function catalogCollections(cards) {
   const priority = ['Phoneme Articulation', 'Mouth Pictures'];
   const teaching = new Map();
