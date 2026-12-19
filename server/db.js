@@ -25,6 +25,14 @@ function connection(uri) {
   return clients.get(uri);
 }
 
+// Cosmos DB (MongoDB API) indexes only _id unless told otherwise, so a lookup by teacher
+// would read, and bill for, the whole collection. Ask once for the index each lookup uses;
+// creating one that already exists is a no-op.
+export function withIndex(collection, keys, name) {
+  collection.createIndex(keys).catch((error) => console.warn(`Index on ${name} not created: ${error.message}`));
+  return collection;
+}
+
 export function mongoClient(uri) {
   return connection(uri).client;
 }

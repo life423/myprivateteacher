@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Eye, FileText, X } from 'lucide-r
 import { MAX_WORKSHEET_PAGES } from '../../../shared/pieces.js';
 import { newPictureId } from './pictures.js';
 import { loadPdfWorksheet } from './pdfWorksheets.js';
+import { myUploads } from './myUploads.js';
 import './pdfWorksheetImport.css';
 
 const PAGE_GROUP = 12;
@@ -78,6 +79,11 @@ export default function PdfWorksheetImport({ file, uploadCount = 0, writeContext
   importRef.current = onImportPage;
   const documentRef = useRef(null);
   const alive = useRef(true);
+  // A PDF from the computer is also kept in the tutor's My uploads (From lessons, once), so it's
+  // there next lesson. One opened from My uploads is already there. Signed out, this does nothing.
+  useEffect(() => {
+    if (file && !file.myUploadId) myUploads.saveLessonPdf(file).catch(() => {});
+  }, [file]);
   const lifetime = useRef(null), batch = useRef(null);
   const pageIds = useRef(new Map()), completedRef = useRef(new Map());
   const [document, setDocument] = useState(null);

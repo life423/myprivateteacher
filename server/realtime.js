@@ -126,7 +126,7 @@ export function attachRealtime(server, options = {}) {
   const joinAttempts = new Map();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   let pictureBytes = 0;
-  const releasePicture = picture => { pictureBytes -= picture.bytes.length; };
+  const releasePicture = picture => { pictureBytes -= picture.bytes?.length || 0; };
 
   const send = (ws, msg) => {
     if (!ws || ws.readyState !== ws.OPEN) return;
@@ -680,7 +680,7 @@ export function attachRealtime(server, options = {}) {
       pictureWrites.set(ticket, { room, tutor: room.tutor, generation: room.pictureGeneration, pageId: room.pageId, pageEpoch: room.pageEpoch });
       return ticket;
     },
-    add({ code, key, id, w, h, type, bytes, regions, library, title, material, writeToken }) {
+    add({ code, key, id, w, h, type, bytes, load, size, regions, library, title, material, writeToken }) {
       const room = isRoomCode(code) ? rooms.get(code) : undefined;
       if (writeToken !== undefined) {
         const pending = pictureWrites.get(writeToken);
@@ -699,11 +699,15 @@ export function attachRealtime(server, options = {}) {
       const kind = uploadKind({ library: card, material: metadata.material });
       const alike = [...room.pictures.values()].filter((p) => uploadKind(p) === kind).length;
       if (alike >= (card ? MAX_LIBRARY_PICTURES : uploadLimit(kind === 'worksheet'))) return { status: 409 };
-      if (pictureBytes + bytes.length > maxPictureBytes) return { status: 503 };
+      // Bytes kept here count against the memory budget; a picture from My uploads stays in
+      // Blob Storage and is read on request (load), so it costs no memory.
+      const held = Buffer.isBuffer(bytes) ? bytes : null;
+      if (!held && typeof load !== 'function') return { status: 400 };
+      if (held && pictureBytes + held.length > maxPictureBytes) return { status: 503 };
       const known = cleanRegions(regions, w, h);
-      const picture = { id, w, h, type, bytes, regions: known, library: card, ...metadata };
+      const picture = held ? { id, w, h, type, bytes: held, regions: known, library: card, ...metadata } : { id, w, h, type, load, size, regions: known, library: card, ...metadata };
       room.pictures.set(id, picture);
-      pictureBytes += bytes.length;
+      pictureBytes += held?.length || 0;
       room.pictureIds.add(id);
       // A worksheet reaches the student only when the tutor gives it (or shares it on screen).
       if (picture.material === 'worksheet') {

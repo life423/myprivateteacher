@@ -149,7 +149,7 @@ describe('source-free teaching marks', () => {
 
   it('does not consume picture slots and honors the shared board-piece limit', async () => {
     const room = await open();
-    for (let n = 1; n <= MAX_PICTURES; n++) expect(realtime.pictures.add({ code: room.code, key: room.key, id: n.toString(16).repeat(32), w: 240, h: 240, type: 'image/jpeg', bytes: Buffer.alloc(100) }).status).toBe(201);
+    for (let n = 1; n <= MAX_PICTURES; n++) expect(realtime.pictures.add({ code: room.code, key: room.key, id: n.toString(16).padStart(32, '0'), w: 240, h: 240, type: 'image/jpeg', bytes: Buffer.alloc(100) }).status).toBe(201);
     for (let n = 0; n < MAX_PIECES; n++) await add(room, `bounded-${n}`, TEACHING_MARKS[n % TEACHING_MARKS.length].id);
     const { student } = await join(room);
     room.tutor.send({ t: 'piece:add', piece: markPiece('overflow') }); await barrier(room.tutor, student);

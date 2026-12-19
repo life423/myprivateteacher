@@ -1216,7 +1216,7 @@ describe('library cards in a session', () => {
     expect(realtime.pictures.add(upload).status).toBe(201); // nine library cards, and an upload still fits
   });
 
-  it('keeps a starter worksheet page a worksheet, outside the 24 worksheet uploads', async () => {
+  it('keeps a starter worksheet page a worksheet, outside the worksheet upload allowance', async () => {
     const { code, key } = await openRoom();
     const { student } = await joinRoom(code);
     const page = { code, key, id: 'f'.repeat(32), w: 1275, h: 1650, type: 'image/png', bytes: Buffer.alloc(10), library: 'starter-short-a-1', title: 'Short a words (Page 1)', material: 'worksheet' };
@@ -1256,9 +1256,9 @@ describe('upload allowances', () => {
     const { code, key } = await openRoom();
     const add = (n, material) => realtime.pictures.add({ code, key, id: n.toString(16).padStart(32, '0'), w: 850, h: 1100, type: 'image/jpeg', bytes: Buffer.alloc(10), ...(material ? { material, title: `P (Page ${n})` } : {}) }).status;
     for (let n = 1; n <= MAX_WORKSHEET_PAGES; n++) expect(add(n, 'worksheet')).toBe(201);
-    expect(add(100, 'worksheet')).toBe(409);
-    for (let n = 1; n <= MAX_PICTURES; n++) expect(add(200 + n)).toBe(201);
-    expect(add(300)).toBe(409);
+    expect(add(1000, 'worksheet')).toBe(409);
+    for (let n = 1; n <= MAX_PICTURES; n++) expect(add(2000 + n)).toBe(201);
+    expect(add(3000)).toBe(409);
   });
 });
 

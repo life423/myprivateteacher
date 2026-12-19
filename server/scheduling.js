@@ -1,4 +1,4 @@
-import { mongoClient } from './db.js';
+import { mongoClient, withIndex } from './db.js';
 import { DATABASE } from './library.js';
 import { isLessonId } from '../shared/lessons.js';
 import { MAX_APPOINTMENTS, MAX_OCCURRENCE_CHANGES, belongsToAppointment, cleanAppointment, cleanScheduleRange, expandAppointments, isScheduleDate, makeOccurrence, parseOccurrenceId, scheduleInstant, scheduleTimeZone } from '../shared/scheduling.js';
@@ -103,5 +103,5 @@ export function createSchedulingRepository({ collection, lessons, ownerExists = 
 
 export function connectScheduling({ uri = process.env.MONGODB_URI, lessons, ownerExists } = {}) {
   if (!uri) return null;
-  return createSchedulingRepository({ collection: mongoClient(uri).db(DATABASE).collection(SCHEDULE), lessons, ownerExists });
+  return createSchedulingRepository({ collection: withIndex(mongoClient(uri).db(DATABASE).collection(SCHEDULE), { ownerId: 1 }, SCHEDULE), lessons, ownerExists });
 }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mongoClient } from './db.js';
+import { mongoClient, withIndex } from './db.js';
 import { DATABASE } from './library.js';
 import { connectLessonAssets } from './lessonAssets.js';
 import { MAX_LESSONS, MAX_LESSON_ASSETS, cleanLessonInput, isLessonId } from '../shared/lessons.js';
@@ -220,5 +220,5 @@ export function createLessonRepository({ collection, assets, templates, ownerExi
 
 export function connectLessons({ uri = process.env.MONGODB_URI, account = process.env.AZURE_STORAGE_ACCOUNT, ownerExists, templates } = {}) {
   if (!uri || !account) return null;
-  return createLessonRepository({ collection: mongoClient(uri).db(DATABASE).collection(LESSONS), assets: connectLessonAssets({ account }), ownerExists, templates });
+  return createLessonRepository({ collection: withIndex(mongoClient(uri).db(DATABASE).collection(LESSONS), { ownerId: 1 }, LESSONS), assets: connectLessonAssets({ account }), ownerExists, templates });
 }

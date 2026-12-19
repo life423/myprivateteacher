@@ -35,6 +35,7 @@ export default function PicturesPanel({
   onCatalogViewChange,
   onViewerChange,
   onAddFromLibrary,
+  myUploads = null, // the tutor's own files: { onAdd, onGive, onOpenPdf }
   onGiveAll,
   onBrowse,
   layout = 'side', // Compact session list or expanded material browser.
@@ -408,7 +409,7 @@ export default function PicturesPanel({
       )}
       {catalogVisible && <LibraryCatalog
         {...{ library: pictureCards, libraryState, catalogReady, loadLibraryImage, onRetryLibrary, viewCard,
-          pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll, withheldIds, onTakeBack, access,
+          pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll, withheldIds, onTakeBack, access, uploads: myUploads,
           searchQuery, catalogQuery, setCatalogQuery, view, updateView,
           activity, libraryNote, setLibraryNote, dockFilter, emptyText: dockEmptyText, cardFilter, filterNote: cardFilterNote }}
       />}

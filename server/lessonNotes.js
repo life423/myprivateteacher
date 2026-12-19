@@ -1,4 +1,4 @@
-import { mongoClient } from './db.js';
+import { mongoClient, withIndex } from './db.js';
 import { DATABASE } from './library.js';
 import { isLessonId } from '../shared/lessons.js';
 
@@ -80,5 +80,5 @@ export function createLessonNotes({ collection, ownerExists = async () => true, 
 
 export function connectLessonNotes({ uri = process.env.MONGODB_URI, ownerExists } = {}) {
   if (!uri) return null;
-  return createLessonNotes({ collection: mongoClient(uri).db(DATABASE).collection(NOTES), ownerExists });
+  return createLessonNotes({ collection: withIndex(mongoClient(uri).db(DATABASE).collection(NOTES), { ownerId: 1 }, NOTES), ownerExists });
 }

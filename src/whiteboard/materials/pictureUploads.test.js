@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createPictureUploads, uploadPicture } from './pictureUploads.js';
+import { MAX_PICTURES } from '../../../shared/pieces.js';
 
 const room = { code: '6106', key: 'private-tutor-key' };
 const id = (n) => n.toString(16).padStart(32, '0');
@@ -53,8 +54,8 @@ describe('prepared worksheet uploads', () => {
   it('reserves the last upload slot before image decoding while library cards use a separate allowance', async () => {
     const waiting = deferred();
     const prepare = vi.fn(() => waiting.promise);
-    const images = Array.from({ length: 7 }, (_, i) => ({ id: id(i + 1), w: 100, h: 100 }));
-    images.push({ id: id(20), library: 'card', w: 100, h: 100 });
+    const images = Array.from({ length: MAX_PICTURES - 1 }, (_, i) => ({ id: id(i + 1), w: 100, h: 100 }));
+    images.push({ id: id(200), library: 'card', w: 100, h: 100 });
     const f = fixture({ images, prepare });
     const first = f.manager.addFile({ name: 'first.png' }, room);
     const second = await f.manager.addPrepared(page(), room);
@@ -62,7 +63,7 @@ describe('prepared worksheet uploads', () => {
     expect(f.prepare).toHaveBeenCalledTimes(1);
     waiting.resolve(page());
     expect(await first).toHaveProperty('id');
-    expect(f.pictures.size).toBe(9); // eight uploads and one library source
+    expect(f.pictures.size).toBe(MAX_PICTURES + 1); // every upload slot and one library source
   });
 
   it('does not render or upload if cancellation wins before preparation starts', async () => {
