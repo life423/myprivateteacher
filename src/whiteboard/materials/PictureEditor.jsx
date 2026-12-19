@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, BoxSelect, Check, ChevronLeft, ChevronRight, Eye, Gift, Plus, Undo2, Wand2, X } from 'lucide-react';
+import { ArrowLeft, BoxSelect, Check, ChevronLeft, ChevronRight, Eye, Send, Plus, Undo2, Wand2, X } from 'lucide-react';
 import { mergePictureRegions, regionAt } from './regions.js';
 import { pictureRegions } from './pictures.js';
 import { isFacePiece, nativePieceMetrics, pieceSize, startingWidth } from '../../../shared/pieces.js';
@@ -563,7 +563,7 @@ export function PictureEditor({
       {!cropMode && !student && face && !preparedPicture && <button type='button' disabled={busy || !src} onClick={(event) => place(defaultPictureCrop(pic), undefined, undefined, undefined, undefined, { keepOpen: keepPictureLibraryOpen(event, view.keepOpen) })} className={secondary}>Add whole card</button>}
       {!cropMode && !student && !preparedPicture && selection && !offered && (
         <button type='button' disabled={busy || !src} onClick={giveSelection} className={secondary}>
-          <Gift className='h-4 w-4' aria-hidden='true' />
+          <Send className='h-4 w-4' aria-hidden='true' />
           Give to student
         </button>
       )}
@@ -575,7 +575,7 @@ export function PictureEditor({
       </div>
       {!student && picOffers.length > 0 && onWithdraw && (
         <section data-editor-control aria-label='Parts given to your student' className='flex shrink-0 flex-col gap-1 rounded-xl border border-amber-200 bg-amber-50/60 p-1.5'>
-          <h4 className='flex items-center gap-1.5 px-1 text-xs font-bold text-amber-900'><Gift className='h-3.5 w-3.5' aria-hidden='true' />Given to your student</h4>
+          <h4 className='flex items-center gap-1.5 px-1 text-xs font-bold text-amber-900'><Send className='h-3.5 w-3.5' aria-hidden='true' />Given to your student</h4>
           <ul className='flex flex-col gap-1'>
             {picOffers.map((o, i) => (
               <li key={o.id} className='flex min-w-0 items-center gap-2 rounded-lg bg-white px-2 py-1'>
