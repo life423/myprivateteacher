@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BookOpen, CalendarDays, LogOut, PlayCircle, Receipt, ShieldCheck, UserCircle } from 'lucide-react';
+import { BookOpen, CalendarDays, FileText, LogOut, PlayCircle, Receipt, ShieldCheck, UserCircle } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { signOut } from './account.js';
 
@@ -63,6 +63,9 @@ export default function AccountMenu({ tutor }) {
           </Link>
           <Link to='/invoices' role='menuitem' className='flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
             <Receipt className='h-4 w-4 text-violet-600' aria-hidden='true' />Invoices
+          </Link>
+          <Link to='/reports' role='menuitem' className='flex min-h-11 items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'>
+            <FileText className='h-4 w-4 text-violet-600' aria-hidden='true' />Progress reports
           </Link>
           {tutor.owner && (
             <Link to='/admin' role='menuitem' className='flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50'>

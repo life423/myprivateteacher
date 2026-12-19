@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CalendarDays, BookOpen } from 'lucide-react';
+import { ArrowRight, CalendarDays, BookOpen, FileText } from 'lucide-react';
 import { Link, navigate } from '../router.jsx';
 import SiteHeader from '../landing/SiteHeader.jsx';
 import { buttonClass, focusRing } from '../landing/ui.js';
@@ -173,6 +173,7 @@ export default function LessonWrapUp() {
                 )}
               </div>
               <Link to='/lessons' className={nextLink}><span className='flex items-center gap-2'><BookOpen className='h-5 w-5 text-slate-500' aria-hidden='true' />Prepare the next lesson</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
+              <Link to={who ? `/reports?student=${encodeURIComponent(who)}` : '/reports'} className={nextLink}><span className='flex items-center gap-2'><FileText className='h-5 w-5 text-slate-500' aria-hidden='true' />Write a progress report</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
               <Link to='/calendar' className={nextLink}><span className='flex items-center gap-2'><CalendarDays className='h-5 w-5 text-slate-500' aria-hidden='true' />Calendar</span><ArrowRight className='h-4 w-4' aria-hidden='true' /></Link>
             </aside>
           </>
