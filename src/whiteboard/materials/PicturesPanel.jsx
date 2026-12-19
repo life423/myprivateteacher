@@ -4,6 +4,7 @@ import { card, primary, secondary } from './pictureStyles.js';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, Eye, LayoutGrid, Plus, X } from 'lucide-react';
 import PdfWorksheetImport from './PdfWorksheetImport.jsx';
+import StarterWorksheets from './StarterWorksheets.jsx';
 import { documentPages } from './worksheetPages.js';
 import { cleanCrop, uploadKind, uploadLimit } from '../../../shared/pieces.js';
 import { defaultPictureCrop, picturePlacement, worksheetPageWidth } from '../objects/picturePlacement.js';
@@ -119,6 +120,8 @@ export default function PicturesPanel({
   const catalogVisible = canAdd && showLibrary && !worksheet;
   const catalogReady = libraryState.status === 'ready';
   const catalogIds = useMemo(() => new Set(library.map((item) => item.id)), [library]);
+  // Starter worksheet pages live in the worksheet library, not among the pictures.
+  const pictureCards = useMemo(() => library.filter((item) => item.kind !== 'worksheet'), [library]);
   // A library card appears once in the tutor's catalog, even after it enters the lesson.
   const sessionPictures = catalogVisible ? scopedPictures.filter((item) => !item.library || (catalogReady && !catalogIds.has(item.library))) : scopedPictures;
   const shown = visiblePictures; // Source sheets back board pieces; they are not student worksheets.
@@ -279,6 +282,20 @@ export default function PicturesPanel({
     // The first page opens right here, ready for Magic select or to read together.
     onFinished={(pages) => { setPdfFile(null); openFirst(pages.find(page => page?.id)); onImportDone?.(); }} />;
   const activity = { busy, busyRef, working };
+  // Opens a starter worksheet: its pages join the lesson (once), then page 1 opens.
+  const openStarter = async (pages) => {
+    let first = null;
+    for (const page of pages) {
+      const result = pictures.find((item) => item.library === page.id) || await onAddFromLibrary(page);
+      if (result?.error || !result?.id) throw new Error(result?.error || 'That worksheet could not be opened. Please try again.');
+      first ??= result.id;
+    }
+    setNote(null);
+    if (onViewPicture) onViewPicture({ id: first });
+    else { onPlaced?.({ keepOpen: true, id: first }); setOpenId(first); }
+  };
+  const starters = worksheet && !student && canAdd && <StarterWorksheets library={library} loadLibraryImage={loadLibraryImage} ready={catalogReady}
+    query={recent ? '' : catalogQuery} onOpen={openStarter} compact={Boolean(recent)} />;
   // Turning pages of an open PDF without going back to the list.
   const docPages = worksheet && pic && !preparedPicture ? documentPages(pictures, pic.id) : [];
   const pageAt = docPages.findIndex(p => p.id === pic?.id);
@@ -325,6 +342,7 @@ export default function PicturesPanel({
           </li>;
         })}
       </ul> : <p className="text-sm leading-relaxed text-slate-600">{panelTitle} you add to this page will appear here.</p>}
+      {starters && <div className="mt-3">{starters}</div>}
     </>;
   }
 
@@ -370,7 +388,7 @@ export default function PicturesPanel({
         </p>
       )}
       {catalogVisible && <LibraryCatalog
-        {...{ library, libraryState, catalogReady, loadLibraryImage, onRetryLibrary, viewCard,
+        {...{ library: pictureCards, libraryState, catalogReady, loadLibraryImage, onRetryLibrary, viewCard,
           pictures, placedNote, guidePic, peerPic, pendingCards, addCard, onGiveAll, withheldIds, onTakeBack, access,
           searchQuery, catalogQuery, setCatalogQuery, view, updateView,
           activity, libraryNote, setLibraryNote, dockFilter, emptyText: dockEmptyText, cardFilter, filterNote: cardFilterNote }}
@@ -495,6 +513,7 @@ export default function PicturesPanel({
           ))}
         </ul>
       )}
+      {starters}
     </section></>
   );
 }
