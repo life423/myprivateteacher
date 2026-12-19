@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, FileText, Fish, Ship, Video } from 'lucide-react';
+import { ChevronDown, Copy, FileText, Fish, Ship, Video } from 'lucide-react';
 import LetterTile from './LetterTile.jsx';
 import CameraTile from './CameraTile.jsx';
 import { sectionLabel } from './ui.js';
@@ -105,8 +105,10 @@ const STEPS = [
   { title: 'Finish with a reading game', text: 'Play Word Ladder or another game on the same board. Your student can play it again at home, free.', points: ['Word Ladder, Sound Bingo, Phoneme Pop and Alphabet Bridge', 'Word Ladder can be played again solo, free'], Frame: PracticeFrame },
 ];
 
-// How far the page scrolls for each step while the lesson is pinned on wide screens.
-const STEP_SCROLL = 55; // vh
+// While the section is on screen, the open step moves on by itself every few seconds, so a
+// visitor who only looks still sees the whole lesson. Hovering or focusing the steps pauses it,
+// and picking a step stops it for good.
+const AUTO_ADVANCE_MS = 6000;
 
 function StepNumber({ index, active }) {
   return <LetterTile className='shrink-0 text-2xl' kind={active ? 'vowel' : 'consonant'} aria-hidden='true'>{index + 1}</LetterTile>;
@@ -114,22 +116,22 @@ function StepNumber({ index, active }) {
 
 export default function LessonStory() {
   const [active, setActive] = useState(0);
-  const markers = useRef([]);
+  const [inView, setInView] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [picked, setPicked] = useState(false);
+  const scene = useRef(null);
   useEffect(() => {
-    if (!('IntersectionObserver' in window)) return undefined;
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) if (entry.isIntersecting) setActive(Number(entry.target.dataset.step));
-    }, { rootMargin: '-50% 0px -50% 0px' });
-    markers.current.forEach((marker) => marker && observer.observe(marker));
+    if (!('IntersectionObserver' in window) || !scene.current) return undefined;
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.6 });
+    observer.observe(scene.current);
     return () => observer.disconnect();
   }, []);
-  // A step in the rail scrolls the page to where that step is shown.
-  const showStep = (index) => {
-    const marker = markers.current[index];
-    if (!marker) return;
-    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: marker.getBoundingClientRect().top + window.scrollY - window.innerHeight / 2 + 2, behavior: smooth ? 'smooth' : 'instant' });
-  };
+  useEffect(() => {
+    if (!inView || paused || picked || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timer = setTimeout(() => setActive((step) => (step + 1) % STEPS.length), AUTO_ADVANCE_MS);
+    return () => clearTimeout(timer);
+  }, [active, inView, paused, picked]);
+  const showStep = (index) => { setPicked(true); setActive(index); };
 
   return (
     <section id='features' aria-labelledby='story-title' data-landing-chapter className='scroll-mt-20 bg-white py-section'>
@@ -157,19 +159,19 @@ export default function LessonStory() {
           ))}
         </ol>
 
-        {/* Wide screens: the lesson is pinned while you scroll; the steps rail and board change together. */}
-        <div className='ls-scene relative mt-10 hidden lg:block' style={{ height: `calc(${STEPS.length} * ${STEP_SCROLL}vh + 560px)` }}>
-          {STEPS.map(({ title }, index) => (
-            <span key={title} ref={(element) => { markers.current[index] = element; }} data-step={index} aria-hidden='true' className='absolute left-0 w-px' style={{ top: `calc(280px + ${index} * ${STEP_SCROLL}vh)`, height: `${STEP_SCROLL}vh` }} />
-          ))}
-          <div className='ls-pinned grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] items-center gap-16'>
+        {/* Wide screens: the steps open one at a time and the board beside them follows. */}
+        <div ref={scene} className='mt-12 hidden grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] items-center gap-16 lg:grid'>
+          <div onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
             <ol className='ls-rail'>
               {STEPS.map(({ title, text, points }, index) => (
-                <li key={title} className={`ls-rail-step ${active === index ? 'is-active' : ''} ${index < active ? 'is-done' : ''}`}>
-                  <button type='button' onClick={() => showStep(index)} aria-current={active === index ? 'step' : undefined} className='flex w-full items-start gap-4 rounded-2xl text-left'>
+                <li key={title} className={`ls-rail-step ${active === index ? 'is-active' : ''}`}>
+                  <button type='button' onClick={() => showStep(index)} aria-expanded={active === index} className='flex w-full items-start gap-4 rounded-2xl text-left'>
                     <StepNumber index={index} active={active === index} />
-                    <span className='min-w-0'>
-                      <span className='block font-head text-card font-semibold'>{title}</span>
+                    <span className='min-w-0 flex-1'>
+                      <span className='flex items-center justify-between gap-3'>
+                        <span className='font-head text-card font-semibold'>{title}</span>
+                        <span className='ls-rail-chevron' aria-hidden='true'><ChevronDown className='h-5 w-5' /></span>
+                      </span>
                       <span className='ls-rail-detail'>
                         <span className='block min-h-0'>
                           <span className='mt-2 block text-lg leading-relaxed text-slate-600'>{text}</span>
@@ -183,12 +185,13 @@ export default function LessonStory() {
                 </li>
               ))}
             </ol>
-            <div aria-hidden='true'>
-              <div className='relative'>
-                {STEPS.map(({ title, Frame }, index) => <div key={title} className={`ls-frame ${active === index ? 'is-active' : ''}`}><Frame /></div>)}
-              </div>
-              <div className='ls-progress'>{STEPS.map(({ title }, index) => <span key={title} className={index <= active ? 'is-on' : ''} />)}</div>
+            <p className='ls-rail-hint'>Pick a step to see it on the board.</p>
+          </div>
+          <div aria-hidden='true'>
+            <div className='relative'>
+              {STEPS.map(({ title, Frame }, index) => <div key={title} className={`ls-frame ${active === index ? 'is-active' : ''}`}><Frame /></div>)}
             </div>
+            <div className='ls-progress'>{STEPS.map(({ title }, index) => <span key={title} className={index <= active ? 'is-on' : ''} />)}</div>
           </div>
         </div>
       </div>

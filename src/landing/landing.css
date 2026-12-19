@@ -153,7 +153,6 @@
 .ls-tray { display: flex; justify-content: center; margin-top: 10px; padding-bottom: 6px; border-bottom: 2px solid #e2e8f0; }
 .ls-cursor { position: absolute; right: 18%; bottom: 18%; padding: 1px 7px; border-radius: 7px 7px 7px 0; background: #d97706; color: #fff; font-size: 11px; font-weight: 600; }
 .ls-rung { font-size: 13px; font-weight: 600; color: #64748b; }
-.ls-pinned { position: sticky; top: calc(50vh - 260px); min-height: 520px; }
 .ls-frame { transition: opacity 0.35s ease, transform 0.35s ease; }
 .ls-frame:not(.is-active) { position: absolute; inset: 0 0 auto; opacity: 0; transform: translateY(10px); pointer-events: none; }
 .ls-progress { display: flex; gap: 6px; margin-top: 16px; }
@@ -163,10 +162,15 @@
 .ls-rail { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .ls-rail::before { content: ''; position: absolute; left: 21px; top: 24px; bottom: 24px; width: 2px; background: #efeadf; }
 .ls-rail-step { position: relative; }
-.ls-rail-step > button { padding: 12px 12px 12px 4px; color: #64748b; transition: color 0.25s, background-color 0.25s; }
-.ls-rail-step > button:hover { background: #fffdf8; color: #475569; }
-.ls-rail-step.is-done > button { color: #475569; }
-.ls-rail-step.is-active > button { color: #0f172a; background: #fffdf8; box-shadow: inset 0 0 0 1px #f1ece2; }
+.ls-rail-step > button { padding: 12px 12px 12px 4px; color: #334155; cursor: pointer; transition: color 0.25s, background-color 0.25s, box-shadow 0.25s; }
+.ls-rail-step:not(.is-active) > button:hover { background: #fffbeb; color: #0f172a; box-shadow: inset 0 0 0 1px #fde68a; }
+.ls-rail-step > button:focus-visible { outline: 3px solid #d97706; outline-offset: 2px; }
+.ls-rail-step.is-active > button { color: #0f172a; background: #fffdf8; box-shadow: inset 0 0 0 1px #f1ece2; cursor: default; }
+/* A chevron on every step says it opens; it turns over on the open one. */
+.ls-rail-chevron { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; transition: transform 0.3s ease, background-color 0.2s, color 0.2s, border-color 0.2s; }
+.ls-rail-step:not(.is-active) > button:hover .ls-rail-chevron { border-color: #d97706; background: #fef3c7; color: #b45309; transform: translateY(2px); }
+.ls-rail-step.is-active .ls-rail-chevron { transform: rotate(180deg); border-color: #fde68a; background: #fef3c7; color: #b45309; }
+.ls-rail-hint { margin: 6px 0 0 60px; font-size: 14px; color: #64748b; }
 .ls-rail-step .letter-tile { position: relative; z-index: 1; }
 .ls-rail-detail { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.35s ease; }
 .ls-rail-detail > span { overflow: hidden; }
@@ -200,7 +204,7 @@
   .ls-frame.is-active .ls-ladder-new { animation: wb-drop 600ms 300ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ls-frame, .sticky-start, .wb-tile, .ls-rail-detail, .ls-rail-step > button { transition: none; }
+  .ls-frame, .sticky-start, .wb-tile, .ls-rail-detail, .ls-rail-step > button, .ls-rail-chevron { transition: none; }
 }
 @keyframes wb-drop { from { transform: translateY(-24px) rotate(-5deg); opacity: 0; } }
 @keyframes wb-rise { from { transform: translateY(12px); opacity: 0; } }
