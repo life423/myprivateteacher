@@ -8,6 +8,18 @@ export const MAX_MESSAGES = 12;
 export const MAX_MESSAGE = 1500;
 const LIMIT = 40, WINDOW_MS = 10 * 60_000;
 const SOUND_WORDS = { new: 'new', working: 'working on', secure: 'secure' };
+export const MAX_WORDS = 12;
+// The answer, plus any practice words split into the tiles the tutor can put on the board.
+export const REPLY_SCHEMA = {
+  name: 'lesson_helper_reply',
+  schema: {
+    type: 'object', additionalProperties: false, required: ['reply', 'words'],
+    properties: {
+      reply: { type: 'string' },
+      words: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['word', 'tiles'], properties: { word: { type: 'string' }, tiles: { type: 'array', items: { type: 'string' } } } } },
+    },
+  },
+};
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const text = (value, max) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim().slice(0, max) : '');
@@ -48,12 +60,53 @@ export function lessonBrief({ student, context, notes = [] }) {
     'You are a helper for a reading and dyslexia tutor, used privately during a live one-to-one lesson. The child never sees your answers.',
     'Answer briefly and practically: the tutor is mid-lesson. Prefer short lists of words, quick activity ideas, or a one-line next step. Use structured literacy and Orton-Gillingham style practice where it fits.',
     'Word lists must be decodable for the sounds in question and suitable for children. Say so if you are unsure.',
+    'Stay on this lesson and on structured literacy: reading, spelling, phonics, handwriting and how to teach them. If asked about something else, say in one line that you can only help with the lesson, and offer a lesson idea instead.',
+    'Base every answer on the lesson details below. When the board is empty and no plan is open, help the tutor choose what to teach rather than guessing.',
+    latest.size ? 'Words you suggest should use only sounds [Student] has been taught (the sounds marked below, plus single consonants and short vowels already shown in the lesson), and the pattern being practised. Do not bring in untaught vowel teams or digraphs.' : 'Suggest simple words: single consonants and short vowels, plus the pattern being practised.',
     'Refer to the child only as [Student]. Never guess or invent a name, and never claim to know things not in the lesson details or notes below.',
     'Plain text only: no markdown headings or bold. Short lines and simple dashes for lists are fine.',
+    `Put your answer in "reply". Whenever you suggest single words to practise, also list them in "words" (at most ${MAX_WORDS}), each with "tiles": the word split into its sounds as letter tiles, keeping digraphs and vowel teams together (ship is sh, i, p; rain is r, ai, n; cake is c, a, k, e). Otherwise leave "words" empty. When you list words, "reply" can be one short line introducing them.`,
     '',
     'Lesson details:',
     ...lines,
   ].join('\n');
+}
+
+// Practice words as tiles. Tiles that do not spell the word fall back to one tile per letter.
+export function cleanWords(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const words = [];
+  for (const item of value) {
+    const word = typeof item?.word === 'string' ? item.word.trim().toLowerCase() : '';
+    if (!/^[a-z]{1,12}$/.test(word) || seen.has(word)) continue;
+    const tiles = Array.isArray(item.tiles) ? item.tiles.map((tile) => String(tile).trim().toLowerCase()).filter(Boolean) : [];
+    const good = tiles.length && tiles.every((tile) => /^[a-z]{1,4}$/.test(tile)) && tiles.join('') === word;
+    seen.add(word);
+    words.push({ word, tiles: good ? tiles : [...word] });
+    if (words.length >= MAX_WORDS) break;
+  }
+  return words;
+}
+
+// With no name, [Student] reads as "your student", capitalised where a sentence or line starts.
+export function unnamed(value) {
+  return value.replace(/(^|[.!?]["')]?\s+|\n[ \t]*(?:[-*•]\s*)?|)\[\s*student\s*\]/gi, (match, before, offset) => `${before}${offset === 0 || before ? 'Your' : 'your'} student`);
+}
+
+// Sounds the tutor confused in notes, such as "mixed up e and i" or "confused b with d".
+const MIXUP = /(?:confus\w*|mix\w*(?:\s+up)?|swap\w*|revers\w*)\s+(?:the\s+)?["“']?([a-z]{1,3})["”']?\s+(?:and|with|for|vs\.?)\s+["“']?([a-z]{1,3})\b/gi;
+export function studentProfile(notes = []) {
+  const sounds = new Map();
+  const mixups = new Map();
+  for (const note of notes) {
+    for (const { sound, status } of note.sounds || []) sounds.set(sound, status);
+    for (const match of String(note.note || '').matchAll(MIXUP)) {
+      const pair = [match[1].toLowerCase(), match[2].toLowerCase()];
+      if (pair[0] !== pair[1]) mixups.set(pair.join(' vs '), pair);
+    }
+  }
+  return { sounds: [...sounds].map(([sound, status]) => ({ sound, status })), mixups: [...mixups.values()].slice(-3) };
 }
 
 export function createLessonChat({ notes = null, writer = null, now = () => Date.now() }) {
@@ -63,8 +116,17 @@ export function createLessonChat({ notes = null, writer = null, now = () => Date
     if (recent.length >= LIMIT) fail(429, 'The helper needs a short break. Try again in a few minutes.');
     recent.push(now()); uses.set(owner, recent);
   };
+  const recentNotes = async (owner, student) => {
+    if (!student || !notes) return [];
+    try { return (await notes.forStudent(owner, student, 0, now())).slice(-5); } catch { return []; }
+  };
   return {
     available: Boolean(writer),
+    // What the helper's suggestion chips can use: the student's sound marks and mix-ups.
+    async profile(owner, input) {
+      if (!isLessonId(owner)) fail(401, 'Sign in first.');
+      return studentProfile(await recentNotes(owner, text(input?.student, 100)));
+    },
     async ask(owner, input) {
       if (!isLessonId(owner)) fail(401, 'Sign in first.');
       if (!writer) fail(503, 'The lesson helper is not set up yet.');
@@ -72,16 +134,15 @@ export function createLessonChat({ notes = null, writer = null, now = () => Date
       const student = text(input?.student, 100);
       const context = cleanLessonContext(input?.context);
       allow(owner);
-      let recent = [];
-      if (student && notes) {
-        try { recent = (await notes.forStudent(owner, student, 0, now())).slice(-5); } catch { recent = []; }
-      }
-      const reply = await writer.write({
+      const recent = await recentNotes(owner, student);
+      const answer = await writer.write({
         instructions: lessonBrief({ student, context, notes: recent }),
         input: messages.map((message) => ({ role: message.role, content: hideName(message.text, student) })),
-        maxOutputTokens: 700,
+        schema: REPLY_SCHEMA,
+        maxOutputTokens: 900,
       });
-      return student ? showName(reply, student) : reply.replace(/\[\s*student\s*\]/gi, 'your student');
+      const reply = typeof answer === 'string' ? answer : String(answer?.reply || '');
+      return { reply: student ? showName(reply, student) : unnamed(reply), words: cleanWords(answer?.words) };
     },
   };
 }
@@ -96,10 +157,14 @@ export function lessonChatRoutes({ chat, currentTutor, sameSite }) {
     req.chatOwner = tutor.id; next();
   });
   router.get('/', (req, res) => res.json({ available: Boolean(chat?.available) }));
+  router.post('/student', express.json({ limit: '4kb' }), async (req, res) => {
+    try { res.json(chat ? await chat.profile(req.chatOwner, req.body) : { sounds: [], mixups: [] }); }
+    catch (error) { res.status(error.status === 401 ? 401 : 503).json({ error: 'Could not read past notes.' }); }
+  });
   router.post('/', express.json({ limit: '64kb' }), async (req, res) => {
     try {
       if (!chat) throw Object.assign(new Error('The lesson helper is not set up yet.'), { status: 503 });
-      res.json({ reply: await chat.ask(req.chatOwner, req.body) });
+      res.json(await chat.ask(req.chatOwner, req.body));
     } catch (error) {
       const status = [400, 401, 429, 503].includes(error.status) ? error.status : 503;
       if (!error.status) console.warn('Lesson helper failed.');

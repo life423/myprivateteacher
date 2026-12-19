@@ -94,13 +94,15 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
   const frame = useRef(null);
   const [measuredConstrained, setConstrained] = useState(false);
   // The dock under the board is short by design: its header stays put and only the results scroll.
-  const constrained = measuredConstrained && dock !== 'bottom';
-  const scrollArea = constrained ? frame : area;
-  const uid = useId();
   const current = tabs.some((tab) => tab.id === view.active) ? view.active : tabs[0]?.id;
   const selected = tabs.find((tab) => tab.id === current);
+  // A tab that fills the panel (the lesson helper) shrinks its own list instead, keeping its input in view.
+  const constrained = measuredConstrained && dock !== 'bottom' && !selected?.fill;
+  const scrollArea = constrained ? frame : area;
+  const uid = useId();
   const gamesTab = dock && activity ? [{ id: 'games', label: 'Games' }] : [];
-  const tabList = [...tabs, ...gamesTab];
+  // A tab marked last (the lesson helper) sits after Games.
+  const tabList = [...tabs.filter((tab) => !tab.last), ...gamesTab, ...tabs.filter((tab) => tab.last)];
   const search = useRef(null);
   const activityTrigger = useRef(null), activityHeading = useRef(null);
   const lessonTrigger = useRef(null), lessonFrame = useRef(null), wasLessonOpen = useRef(false);
@@ -204,10 +206,12 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
     const scrollTop = scrollArea.current.scrollTop;
     setView((old) => ({ ...old, [current]: { ...old[current], scrollTop } }));
   };
+  // A tab that fills the panel (the lesson helper) keeps its own scrolling and its input at the bottom.
+  const fill = Boolean(selected?.fill) && !searching;
   const shownTab = searching ? null : dock && activityOpen ? 'games' : current;
   const tabStrip = (
     <div role='tablist' aria-label='Materials' aria-orientation={dock === 'bottom' ? 'vertical' : undefined} data-dock-tabs={dock || undefined}
-      className={dock === 'bottom' ? `grid ${tabList.length > 3 ? 'grid-cols-2' : 'grid-cols-3'} gap-1` : dock ? 'grid shrink-0 grid-cols-3 gap-1 rounded-2xl border border-slate-200 bg-white p-1' : 'grid grid-cols-3 gap-1 border-b border-slate-200'}>
+      className={dock === 'bottom' ? `grid ${tabList.length > 3 ? 'grid-cols-2' : 'grid-cols-3'} gap-1` : `grid ${tabList.length > 3 ? 'grid-cols-4' : 'grid-cols-3'} ${dock ? 'shrink-0 gap-1 rounded-2xl border border-slate-200 bg-white p-1' : 'gap-1 border-b border-slate-200'}`}>
       {tabList.map((tab, index) => <button key={tab.id} ref={(node) => { buttons.current[tab.id] = node; }} id={`${uid}-${tab.id}-tab`} role='tab' type='button' aria-selected={shownTab === tab.id} aria-controls={tab.id === 'games' ? `${uid}-games` : `${uid}-${tab.id}-panel`} tabIndex={shownTab === tab.id || (!shownTab && index === 0) ? 0 : -1} aria-haspopup={tab.browse ? 'dialog' : undefined} onClick={() => { choose(tab.id); tab.browse?.(); }} onKeyDown={(event) => {
         const forward = ['ArrowRight', ...(dock === 'bottom' ? ['ArrowDown'] : [])], back = ['ArrowLeft', ...(dock === 'bottom' ? ['ArrowUp'] : [])];
         const next = forward.includes(event.key) ? (index + 1) % tabList.length : back.includes(event.key) ? (index + tabList.length - 1) % tabList.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabList.length - 1 : null;
@@ -221,7 +225,8 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
   // In the dock the lesson's steps and starred cards are pinned above every category, and the
   // Lesson plans button sits in that row's header.
   // An empty row gives up its column in the short bottom strip; Lesson plans stays in the rail.
-  const row = dock && pinned && (pinned.items.length || dock !== 'bottom') ? <ThisLessonRow {...pinned} dock={dock} loadImage={pinned.loadImage}
+  // On a tablet's short sheet the helper's chat gets that room instead.
+  const row = dock && pinned && (pinned.items.length || dock !== 'bottom') && !(dock === 'sheet' && fill && !searching) ? <ThisLessonRow {...pinned} dock={dock} loadImage={pinned.loadImage}
     lesson={lesson && { onOpen: lesson.onOpen, label: pinned.planOpen ? 'Guide' : 'Lesson plans', detail: lesson.detail }} lessonTrigger={lesson?.trigger || lessonTrigger} /> : null;
   const navigation = !row && !lessonOpen && (lesson || activity) && (
     <TeachingNavigation
@@ -247,8 +252,8 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
         {!searching && <header className={`${dock && !selected?.actions && !selected?.browse ? 'sr-only' : ''} shrink-0 border-b border-slate-200 px-3 ${dock ? 'py-1' : selected?.browse ? 'pt-2' : constrained ? 'py-2' : 'pb-3 pt-2'}`}>
           <h2 data-workspace-heading className={dock || constrained || tabs.some(tab => tab.browse) ? 'sr-only' : 'mb-2 text-sm font-bold text-slate-800'}>Materials</h2>
           {!dock && tabStrip}
-          {selected?.search === false || (finding && !selected?.browse) ? <div className={`flex items-center gap-1 ${dock ? 'py-1' : 'mt-3'}`}>
-            <h3 className={dock ? 'sr-only' : 'text-sm font-semibold text-slate-800'}>{selected.heading || selected.label}</h3>
+          {selected?.search === false || (finding && !selected?.browse) ? <div className={`flex items-center gap-1 ${selected?.fill && !selected.actions ? 'sr-only' : dock ? 'py-1' : 'mt-3'}`}>
+            <h3 className={dock || selected.fill ? 'sr-only' : 'text-sm font-semibold text-slate-800'}>{selected.heading || selected.label}</h3>
             {selected.actions && <div key={current} data-materials-actions className='ml-auto flex shrink-0 items-center'>{selected.actions}</div>}
           </div> : selected?.browse ? <div className="flex items-center justify-between gap-1 pt-1">
             <h3 className="text-sm font-semibold text-slate-800">Recent</h3>
@@ -264,9 +269,9 @@ export default function MaterialsWorkspace({ scope, tabs: allTabs, activity, les
             {selected?.actions && <div key={current} data-materials-actions className='flex shrink-0 items-center'>{selected.actions}</div>}
           </div>}
         </header>}
-        <div ref={area} data-materials-scroll={!constrained || undefined} onScroll={rememberScroll} className={`min-h-0 p-3 ${constrained ? 'shrink-0' : 'flex-1 overflow-y-auto'}`} onWheel={stopRestoring} onPointerDown={stopRestoring} onKeyDownCapture={stopRestoring}>
+        <div ref={area} data-materials-scroll={!constrained || undefined} onScroll={rememberScroll} className={`min-h-0 ${fill ? 'flex flex-col' : 'p-3'} ${constrained ? 'shrink-0' : fill ? 'flex-1 overflow-hidden' : 'flex-1 overflow-y-auto'}`} onWheel={stopRestoring} onPointerDown={stopRestoring} onKeyDownCapture={stopRestoring}>
           {searching ? <div role='region' aria-label='Search results' className='min-w-0'>{finder.render(finderQuery.trim())}</div>
-            : <div key={current} id={`${uid}-${current}-panel`} role='tabpanel' aria-labelledby={`${uid}-${current}-tab`} className='min-w-0'>{selected?.content(finding ? '' : view[current]?.query || '')}</div>}
+            : <div key={current} id={`${uid}-${current}-panel`} role='tabpanel' aria-labelledby={`${uid}-${current}-tab`} className={fill ? 'flex min-h-0 min-w-0 flex-1 flex-col' : 'min-w-0'}>{selected?.content(finding ? '' : view[current]?.query || '')}</div>}
         </div>
       </section>
       {lesson && <div ref={lessonFrame} hidden={!lessonOpen} className={`${lessonOpen ? 'flex' : 'hidden'} min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white`}>{lesson.content}</div>}
