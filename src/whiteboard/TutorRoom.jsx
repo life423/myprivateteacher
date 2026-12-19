@@ -18,8 +18,6 @@ import TileSoundCard from './materials/TileSoundCard.jsx';
 import { SHELF_EVENT, loadLessonShelf } from './materials/libraryCatalog.js';
 import { tileKind } from '../../shared/tiles.js';
 import { isSoundCard } from './materials/soundShelf.js';
-import { chooseArrangement } from './layout/arrangement.js';
-const notSoundCard = (card) => !isSoundCard(card);
 import WorksheetView from './materials/WorksheetView.jsx';
 import { useSheetInk } from './materials/useSheetInk.js';
 import { documentPages } from './materials/worksheetPages.js';
@@ -684,7 +682,6 @@ export default function TutorRoom() {
       count={wb.pictures.length} onClear={wb.clearPictures} label={material === 'worksheet' ? 'Worksheet options' : 'Picture options'}
       disabled={!pictureProps.uploadsReady} />,
     content: () => <PicturesPanel {...pictureProps} embedded material={material} recent={recent}
-      dockFilter={material === 'picture' ? notSoundCard : undefined} dockEmptyText='Mouth cards are in Sounds. Upload your own pictures here.'
       browseOnly={Boolean(browsing) || gamesOpen || lessonOpen} onViewPicture={openPicture}
       onShow={() => layout.current?.show('materials')}
       onPlaced={({ id }) => { rememberMaterial(id); layout.current?.closeSheet(); }} />,
@@ -721,7 +718,12 @@ export default function TutorRoom() {
           onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />}
         renderSearch={(text) => <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery={text} dockFilter={isSoundCard}
           onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />} />
-        : libraryTab(shelfMaterial, '').content()}
+        : <>{libraryTab(shelfMaterial, '').content()}
+          {/* Every library card, mouth pictures included, right in the dock: no extra window. */}
+          {shelfView === 'pictures' && <div data-shelf-library className='mt-4 border-t border-slate-200 pt-3'>
+            <h3 className='mb-2 text-xs font-bold uppercase tracking-wide text-slate-500'>Picture library</h3>
+            <PicturesPanel {...pictureProps} embedded showLibrary browseOnly searchQuery='' onViewPicture={openPicture} onPlaced={({ id }) => rememberMaterial(id)} />
+          </div>}</>}
     </div>,
   };
 
@@ -764,11 +766,8 @@ export default function TutorRoom() {
   // one after another. Smaller screens keep the window.
   const worksheetDocked = worksheets && !marksOpen && Boolean(dockable);
   // Where the tutor has the Sounds tab (every layout but a phone's), mouth cards live there, not in the picture library.
-  const soundsTab = typeof window !== 'undefined' && chooseArrangement(window.innerWidth, window.innerHeight) !== 'floating';
   const libraryPanel = <PicturesPanel
         {...pictureProps}
-        cardFilter={soundsTab && browsing === 'picture' && !preparedMaterial ? notSoundCard : undefined}
-        cardFilterNote='Mouth cards are in the Sounds tab.'
         openPictureRequest={pictureOpenRequest}
         preparedPicture={preparedMaterial}
         onAddPreparedSource={addPreparedSource}
