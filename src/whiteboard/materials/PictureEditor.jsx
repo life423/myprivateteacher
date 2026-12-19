@@ -7,7 +7,7 @@ import { isFacePiece, nativePieceMetrics, pieceSize, startingWidth } from '../..
 import { TILE_HEIGHT, tileWidth } from '../../../shared/tiles.js';
 import Tile from '../stage/Tile.jsx';
 import NativePieceContent from '../objects/NativePieceContent.jsx';
-import { defaultPictureCrop, picturePlacement } from '../objects/picturePlacement.js';
+import { defaultPictureCrop, picturePlacement, worksheetPageWidth } from '../objects/picturePlacement.js';
 import { keepPictureLibraryOpen, libraryFaceCrop } from './libraryCatalog.js';
 import { DRAG_START, card, primary, secondary } from './pictureStyles.js';
 
@@ -127,11 +127,13 @@ export function PictureEditor({
   // or Draw a box there opens the page big, in a window of its own.
   const canEnlarge = layout === 'drawer' && worksheet && !student && !cropMode && !preparedPicture;
   const [big, setBig] = useState(false);
+  // Leaving the big page also turns selecting off again: a worksheet never highlights on its own.
+  const closeBig = () => { setBig(false); if (worksheet) { setMode(null); setSelection(null); setHover(null); } };
   const fitted = layout === 'drawer' || big;
   const strip = layout === 'drawer' && pageStrip && !big ? pageStrip : null;
   useEffect(() => {
     if (!big) return undefined;
-    const close = (event) => { if (event.key === 'Escape') { event.stopPropagation(); setBig(false); } };
+    const close = (event) => { if (event.key === 'Escape') { event.stopPropagation(); closeBig(); } };
     window.addEventListener('keydown', close, true);
     return () => window.removeEventListener('keydown', close, true);
   }, [big]);
@@ -261,14 +263,17 @@ export function PictureEditor({
       const metrics = nativePieceMetrics(content);
       const preferredWidth = metrics ? Math.min(content.kind === 'breve' ? 40 : metrics.w, bounds.w * 0.8, bounds.h * metrics.w / metrics.h * 0.8) : preparedPicture ? Math.min(bounds.w * 0.8, bounds.h * crop.w / crop.h * 0.8,
         teachingPart?.fontSize ? Math.max(120 / scale, 32 * crop.w / teachingPart.fontSize / scale) : 200 / scale * crop.w / Math.max(crop.w, crop.h)) : undefined;
-      let placement = picturePlacement(picture, centre, { bounds, crop, preferredWidth, content });
+      // A whole worksheet page goes on the board large, the same as from its card.
+      const wholePage = automatic && worksheet && !preparedPicture && !content && sameCrop(crop, defaultPictureCrop(picture));
+      const pageWidth = wholePage ? worksheetPageWidth(crop, bounds) : undefined;
+      let placement = picturePlacement(picture, centre, { bounds, crop, preferredWidth: preferredWidth ?? pageWidth, content });
       if (!placement) return false;
       if (!automatic) {
         const size = pieceSize(crop, metrics ? content.kind === 'breve' ? 40 : metrics.w : startingWidth(crop), content);
         placement = { pic: picture.id, crop, x: dropAt.x - size.w / 2, y: dropAt.y - size.h / 2, w: size.w };
       }
       const pieceId = onPlace({ ...placement, ...(content ? { content } : {}), offer: offerId, region: regionId,
-        ...(automatic ? { automatic: true, centre, bounds, preferredWidth } : {}) });
+        ...(automatic ? { automatic: true, centre, bounds, preferredWidth: preferredWidth ?? pageWidth, ...(pageWidth ? { shrink: true } : {}) } : {}) });
       const status = stageApi?.current?.placementStatus?.();
       if (!pieceId) {
         setNote(status?.error || 'This picture could not be added to the board. Please try again.');
@@ -338,6 +343,7 @@ export function PictureEditor({
       return;
     }
     let part = selection && inside(p, selection) ? selection : null;
+    if (!part && !mode) return; // nothing to pick with until Magic select or Draw a box is on
     if (!part) {
       const offer = offerAt(picOffers, p);
       if (offer) part = offer.crop;
@@ -404,6 +410,7 @@ export function PictureEditor({
     ? 'Finding selectable parts… You can still draw a box.'
     : 'Tap a photo, heading, diagram or text to select it. Draw a box for any other area.';
   if (selection) hint = big ? 'Add it to the board, or give it to your student. Then pick another part.' : 'Drag the selected part onto the board, or use the buttons below.';
+  if (!mode && !selection) hint = 'Turn on Magic select or Draw a box to pick parts of the page.';
   if (canEnlarge && !big && !selection) hint = 'Choose Magic select or Draw a box to open the page big and pick parts from it.';
   if (offered) hint = offered.taken ? 'Your student has taken this part.' : 'Your student can take this part once, while their tools are on.';
   if (student && takeable.length) {
@@ -464,7 +471,7 @@ export function PictureEditor({
       className={`${card} ${big ? 'picture-editor fixed inset-2 z-[81] mx-auto flex max-w-6xl flex-col gap-2 overflow-hidden shadow-2xl sm:inset-6' : layout === 'drawer' ? 'picture-editor h-full min-h-0 gap-2 overflow-hidden' : ''}`}>
       {/* Wraps as whole buttons, never squeezing a label onto two lines. */}
       <div data-editor-control data-editor-header className='flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 [&_button]:whitespace-nowrap'>
-      {big ? <button type='button' data-big-page-done onClick={() => setBig(false)} className='order-last ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700 hover:bg-slate-200'>
+      {big ? <button type='button' data-big-page-done onClick={closeBig} className='order-last ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-slate-100 px-3 text-sm font-bold text-slate-700 hover:bg-slate-200'>
         <X className='h-4 w-4' aria-hidden='true' />Done
       </button> : <button
         type='button'
@@ -599,7 +606,7 @@ export function PictureEditor({
   );
   if (!big) return editor;
   return createPortal(<>
-    <div aria-hidden='true' className='fixed inset-0 z-[80] bg-slate-900/50' onClick={() => setBig(false)} />
+    <div aria-hidden='true' className='fixed inset-0 z-[80] bg-slate-900/50' onClick={closeBig} />
     {editor}
   </>, document.body);
 }

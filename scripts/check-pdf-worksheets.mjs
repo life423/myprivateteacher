@@ -119,7 +119,11 @@ try {
   // Uploading from inside the library stays private, with page turns in the pane.
   await openSheets(tutor);
   await pane.waitFor();
-  await pane.getByRole('button', { name: /^Choose a part of worksheet \(Page 1\)/ }).click();
+  // The whole PDF is one worksheet card, not a card per page.
+  assert.equal(await pane.getByRole('button', { name: /^Choose a part of worksheet \(Page/ }).count(), 0, 'no card per page');
+  await pane.getByRole('button', { name: 'Open worksheet', exact: true }).click();
+  // Selecting starts off: nothing lights up under the mouse until Magic select is turned on.
+  for (const name of ['Magic select', 'Draw a box']) assert.equal(await pane.getByRole('button', { name }).getAttribute('aria-pressed'), 'false', `${name} starts off`);
   await pane.locator('[data-page-nav]').getByText(`Page 1 of ${PDF_PAGES}`).waitFor();
   await pane.getByRole('button', { name: 'Next page' }).click();
   await pane.locator('[data-page-nav]').getByText(`Page 2 of ${PDF_PAGES}`).waitFor();
@@ -133,7 +137,16 @@ try {
   await pane.waitFor();
   // A whole packet does not use up the picture uploads.
   assert.match(await pane.getByText(/^\d+\/\d+/).first().innerText(), new RegExp(`^${PDF_PAGES}/24`));
-  for (let p = 1; p <= PAGES; p += 1) await pane.getByRole('button', { name: `Add worksheet (Page ${p}) to board` }).click();
+  await pane.getByRole('button', { name: 'Open worksheet', exact: true }).click();
+  for (let p = 1; p <= PAGES; p += 1) {
+    await pane.locator('[data-page-nav]').getByText(`Page ${p} of ${PDF_PAGES}`).waitFor();
+    await pane.getByRole('button', { name: 'Add worksheet to board' }).click();
+    await tutor.waitForFunction(n => window.smokeSent.filter(m => m.t === 'piece:add').length >= n, p, { timeout: 5000 });
+    if (p < PAGES) {
+      if (!(await pane.isVisible())) { await openSheets(tutor); await pane.waitFor(); await pane.getByRole('button', { name: 'Open worksheet', exact: true }).click(); }
+      while (!(await pane.locator('[data-page-nav]').getByText(`Page ${p + 1} of ${PDF_PAGES}`).isVisible())) await pane.getByRole('button', { name: 'Next page' }).click();
+    }
+  }
   await tutor.waitForFunction(n => window.smokeSent.filter(m => m.t === 'piece:add').length >= n, PAGES, { timeout: 5000 });
   await tutor.waitForTimeout(800);
 
@@ -171,7 +184,7 @@ try {
   const boardBefore = await tutor.locator('main.wb-board').boundingBox();
   await openSheets(tutor);
   await pane.waitFor();
-  await pane.getByRole('button', { name: /^Choose a part of worksheet/ }).first().click();
+  await pane.getByRole('button', { name: 'Open worksheet', exact: true }).click();
   assert.equal(await tutor.locator('#tutor-picture-library[role=dialog]').isVisible(), false, 'the worksheet window should not open on a wide screen');
   assert.match(await pane.locator('[data-worksheet-privacy]').innerText(), /Only you/);
   const boardAfter = await tutor.locator('main.wb-board').boundingBox();
@@ -243,7 +256,7 @@ try {
   const studentBoardBefore = await studentBoard();
   await openSheets(tutor);
   await pane.waitFor();
-  await pane.getByRole('button', { name: /^Choose a part of worksheet/ }).first().click();
+  await pane.getByRole('button', { name: 'Open worksheet', exact: true }).click();
   await pane.locator('[data-worksheet-share]').getByRole('button', { name: 'Side by side' }).click();
   const tutorView = tutor.locator('[data-worksheet-view=tutor]');
   const studentView = student.locator('[data-worksheet-view=student]');
@@ -429,7 +442,7 @@ try {
   // Deleting an upload: an X on each page, Undo for a few seconds, then it is gone everywhere.
   await openSheets(tutor);
   await pane.waitFor();
-  const last = `worksheet (Page ${PDF_PAGES})`;
+  const last = 'worksheet'; // the whole PDF goes at once, with one Undo
   await pane.getByRole('button', { name: `Delete ${last}` }).click();
   await tutor.locator('[data-remove-undo]').waitFor();
   assert.equal(await pane.getByRole('button', { name: `Delete ${last}` }).count(), 0, 'the page disappears at once');
@@ -446,7 +459,7 @@ try {
   await starters.scrollIntoViewIfNeeded();
   assert((await starters.locator('[data-open-starter]').count()) >= 8, 'every starter worksheet is listed');
   await tutor.screenshot({ path: join(out, 'starter-list.png') });
-  const uploads = await pane.getByText(/^\d+\/24/).first().innerText();
+  const uploads = await pane.getByText(/^\d+\/24/).count();
   await starters.getByRole('button', { name: 'Open Short a words' }).click();
   await pane.locator('[data-page-strip] [data-page-id]').nth(1).waitFor({ timeout: 20_000 });
   assert.equal(await pane.locator('[data-page-strip] [data-page-id]').count(), 2, 'both pages of the starter worksheet, and only those');
@@ -462,7 +475,24 @@ try {
   if (await pane.isVisible()) { await pane.getByRole('button', { name: 'Close worksheet' }).click(); await pane.waitFor({ state: 'detached' }); }
   await openSheets(tutor);
   await pane.waitFor();
-  assert.equal(await pane.getByText(/^\d+\/24/).first().innerText(), uploads, 'starter pages are not uploads');
+  assert.equal(await pane.getByText(/^\d+\/24/).count(), uploads, 'starter pages are not uploads');
+  // The student has none of it until the tutor gives it, and then gets the whole worksheet.
+  await student.getByRole('tab', { name: 'Worksheets' }).first().click();
+  assert.equal(await student.getByRole('button', { name: 'Open Short a words' }).count(), 0, 'not given yet');
+  await starters.locator('xpath=..').getByRole('button', { name: 'Give Short a words to your student' }).first().click().catch(async () => {
+    await pane.getByRole('button', { name: 'Give Short a words to your student' }).first().click();
+  });
+  await student.getByRole('button', { name: 'Open Short a words' }).waitFor();
+  await student.getByRole('button', { name: 'Open Short a words' }).locator('img').evaluate(img => img.decode());
+  await student.screenshot({ path: join(out, 'starter-given-student.png') });
+  await tutor.screenshot({ path: join(out, 'starter-given-tutor.png') });
+  await pane.getByRole('button', { name: 'Take Short a words back from your student' }).first().click();
+  await student.getByRole('button', { name: 'Open Short a words' }).waitFor({ state: 'detached' });
+  // Each starter is also a real PDF, Letter size, to print.
+  const pdfHref = await starters.locator('[data-starter-pdf]').first().getAttribute('href');
+  const pdfResponse = await fetch(base + pdfHref);
+  assert.equal(pdfResponse.headers.get('content-type'), 'application/pdf');
+  assert.equal(Buffer.from(await pdfResponse.arrayBuffer()).subarray(0, 5).toString(), '%PDF-');
   const added = await tutor.evaluate(() => window.smokeReceived.filter(m => m.t === 'pic:add' && m.pic?.library?.startsWith('starter-')).length);
   await starters.getByRole('button', { name: 'Open Short a words' }).click();
   await pane.locator('[data-page-strip] [data-page-id]').nth(1).waitFor();

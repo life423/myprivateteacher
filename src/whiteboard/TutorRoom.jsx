@@ -24,7 +24,7 @@ import { tileKind } from '../../shared/tiles.js';
 import { isSoundCard } from './materials/soundShelf.js';
 import WorksheetView from './materials/WorksheetView.jsx';
 import { useSheetInk } from './materials/useSheetInk.js';
-import { documentPages } from './materials/worksheetPages.js';
+import { documentPages, pageOf } from './materials/worksheetPages.js';
 import SessionImageActions from './materials/SessionImageActions.jsx';
 import { popActivity } from '../phoneme-pop/components/PopControls.jsx';
 import { usePhonemeTutor } from '../phoneme-pop/game/usePhonemeTutor.js';
@@ -579,14 +579,17 @@ export default function TutorRoom() {
   const finishRemoving = (pending = removingRef.current) => {
     if (!pending) return;
     clearTimeout(pending.timer);
-    for (const id of pending.ids) wb.removePicture(id);
+    wb.removePicture(pending.ids.length === 1 ? pending.ids[0] : pending.ids);
     setRemoving(current => current === pending ? null : current);
   };
-  const removeUpload = (picture) => {
+  // One picture, or every page of a worksheet: gone at once, with one Undo.
+  const removeUpload = (target) => {
     finishRemoving();
-    if (sheetRef.current?.pic === picture.id) pushSheet(null);
-    if (pictureOpenRequest?.id === picture.id || paneOpenPic === picture.id) setPictureOpenRequest(null);
-    const pending = { ids: [picture.id], title: picture.title || 'Picture' };
+    const list = Array.isArray(target) ? target : [target];
+    const ids = list.map((picture) => picture.id);
+    if (ids.includes(sheetRef.current?.pic)) pushSheet(null);
+    if (ids.includes(pictureOpenRequest?.id) || ids.includes(paneOpenPic)) setPictureOpenRequest(null);
+    const pending = { ids, title: list.length > 1 ? pageOf(list[0].title).doc || 'Worksheet' : list[0]?.title || 'Picture' };
     pending.timer = setTimeout(() => finishRemoving(pending), 6000);
     setRemoving(pending);
   };

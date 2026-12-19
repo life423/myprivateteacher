@@ -121,25 +121,29 @@ export function createPieceHandlers({ allow, broadcast, canDraw, isTutor, otherS
     'pic:remove'(ws, msg) {
       const room = ws.room;
       if (!isTutor(ws) || room.restoring || !allow(ws, 'withhold', 10)) return;
-      const picture = room.pictures.get(msg.id);
-      if (!picture || picture.library) return;
-      for (const page of room.pages.values()) {
-        for (const [offerId, offer] of page.offers) {
-          if (offer.pic !== msg.id) continue;
-          page.offers.delete(offerId);
-          if (page === room.board) broadcast(room, { t: 'offer:remove', id: offerId });
+      // One picture, or every page of one worksheet in a single message.
+      const ids = Array.isArray(msg.ids) ? msg.ids.slice(0, 50) : [msg.id];
+      for (const id of ids) {
+        const picture = typeof id === 'string' ? room.pictures.get(id) : null;
+        if (!picture || picture.library) continue;
+        for (const page of room.pages.values()) {
+          for (const [offerId, offer] of page.offers) {
+            if (offer.pic !== id) continue;
+            page.offers.delete(offerId);
+            if (page === room.board) broadcast(room, { t: 'offer:remove', id: offerId });
+          }
+          for (const piece of [...page.pieces.values()]) if (piece.pic === id) removePiece(room, page, piece.id);
+          page.pictureIds.delete(id);
         }
-        for (const piece of [...page.pieces.values()]) if (piece.pic === msg.id) removePiece(room, page, piece.id);
-        page.pictureIds.delete(msg.id);
-      }
-      releasePicture(picture);
-      room.pictures.delete(msg.id);
-      room.withheld.delete(msg.id);
-      room.ink?.delete(msg.id);
-      broadcast(room, { t: 'pic:remove', id: msg.id });
-      if (room.sheet?.pic === msg.id) {
-        room.sheet = null;
-        broadcast(room, { t: 'sheet', sheet: null });
+        releasePicture(picture);
+        room.pictures.delete(id);
+        room.withheld.delete(id);
+        room.ink?.delete(id);
+        broadcast(room, { t: 'pic:remove', id });
+        if (room.sheet?.pic === id) {
+          room.sheet = null;
+          broadcast(room, { t: 'sheet', sheet: null });
+        }
       }
     },
     // Tutor only: take pictures back from the student, or give them back. A picture that is

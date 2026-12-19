@@ -1,5 +1,6 @@
-// Draws the starter worksheets every tutor gets in the worksheet library, as print-quality
-// letter pages (8.5 x 11 in at 150 dpi, 1275 x 1650 px), into server/starterWorksheets/pages.
+// Draws the starter worksheets every tutor gets in the worksheet library: print-quality letter
+// pages (8.5 x 11 in at 150 dpi, 1275 x 1650 px) in server/starterWorksheets/pages, and each
+// worksheet as one PDF in public/starter-worksheets.
 // The words and layouts are our own. Run: node scripts/make-starter-worksheets.mjs [--browser msedge]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +13,8 @@ const browserChannel = args.includes('--browser') ? args[args.indexOf('--browser
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = join(root, 'server/starterWorksheets/pages');
 mkdirSync(out, { recursive: true });
+const pdfs = join(root, 'public/starter-worksheets'); // served as /starter-worksheets/<id>.pdf
+mkdirSync(pdfs, { recursive: true });
 const font = readFileSync(join(root, 'node_modules/@fontsource-variable/lexend/files/lexend-latin-wght-normal.woff2')).toString('base64');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -35,11 +38,13 @@ const LAYOUTS = {
     <div class="end">You made <b>${esc(end)}</b>!</div></div>`,
 };
 
-const page = (sheet, p, n, total) => `<!doctype html><html><head><meta charset="utf-8"><style>
+const html = (sections) => `<!doctype html><html><head><meta charset="utf-8"><style>
 @font-face { font-family: Lexend; src: url(data:font/woff2;base64,${font}) format('woff2'); font-weight: 100 900; }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-body { width: 850px; height: 1100px; padding: 54px 62px 40px; font-family: Lexend, sans-serif; color: #0f172a; background: #fff; display: flex; flex-direction: column; }
+@page { size: letter; margin: 0; }
+.sheet { break-after: page; overflow: hidden; }
+.sheet { width: 850px; height: 1100px; padding: 54px 62px 40px; font-family: Lexend, sans-serif; color: #0f172a; background: #fff; display: flex; flex-direction: column; }
 header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #0f172a; padding-bottom: 12px; }
 .tag { font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #6d28d9; }
 h1 { margin: 4px 0 0; font-size: 38px; line-height: 1.1; font-weight: 800; letter-spacing: -.01em; }
@@ -76,25 +81,33 @@ main { flex: 1; }
 .hint::before { content: "\\2193  "; }
 .end { margin-top: 18px; font-size: 24px; color: #334155; }
 footer { display: flex; justify-content: space-between; font-size: 13px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 10px; }
-</style></head><body>
+</style></head><body>${sections}</body></html>`;
+
+const sheetPage = (sheet, p, n, total) => `<section class="sheet">
 <header><div><div class="tag">${esc(sheet.skill)}</div><h1>${esc(p.heading)}</h1></div>
 <div class="who"><div>Name<span></span></div><div>Date<span></span></div></div></header>
 <p class="task">${p.task}</p>
 <main>${LAYOUTS[p.layout](p)}</main>
 <footer><span>My Private Teacher · Starter worksheet</span><span>${total > 1 ? `Page ${n} of ${total}` : ''}</span></footer>
-</body></html>`;
+</section>`;
 
 const browser = await chromium.launch({ channel: browserChannel });
 try {
   const tab = await browser.newPage({ viewport: { width: 850, height: 1100 }, deviceScaleFactor: 1.5 });
   for (const sheet of STARTER_WORKSHEETS) {
     for (const [i, p] of sheet.pages.entries()) {
-      await tab.setContent(page(sheet, p, i + 1, sheet.pages.length), { waitUntil: 'load' });
+      await tab.setContent(html(sheetPage(sheet, p, i + 1, sheet.pages.length)), { waitUntil: 'load' });
       await tab.evaluate(() => document.fonts.ready);
       const file = join(out, `${sheet.id}-${i + 1}.png`);
       writeFileSync(file, await tab.screenshot({ type: 'png' }));
       console.log(file);
     }
+    // The same pages as one real PDF, Letter size, to print or keep.
+    await tab.setContent(html(sheet.pages.map((p, i) => sheetPage(sheet, p, i + 1, sheet.pages.length)).join('')), { waitUntil: 'load' });
+    await tab.evaluate(() => document.fonts.ready);
+    const pdf = join(pdfs, `${sheet.id}.pdf`);
+    writeFileSync(pdf, await tab.pdf({ format: 'Letter', scale: 816 / 850, printBackground: true, margin: { top: 0, right: 0, bottom: 0, left: 0 } }));
+    console.log(pdf);
   }
 } finally {
   await browser.close();
