@@ -663,7 +663,7 @@ export default function TutorRoom() {
   }, []);
   const [rowNote, setRowNote] = useState(null);
   const [tileCard, setTileCard] = useState(null);
-  const placeCard = async (card, placeAs = loadPictureLibraryView().placeAs) => {
+  const placeCard = async (card, placeAs = 'card') => {
     const result = await placeLibraryCard({ card, placeAs, pictures: wb.pictures, addFromLibrary: (item) => wb.addLibraryCard(item, room), place: wb.pieceActions.add, stageApi });
     if (result.placed?.length) rememberMaterial(wb.pictures.find((p) => p.library === card.id)?.id);
     setRowNote(result.error || null);
@@ -1034,7 +1034,7 @@ export default function TutorRoom() {
 
     />
     {tileCard && <MaterialDialog centered compact open id='tile-sound' title={`Sound for ${tileCard}`} icon={Smile} popupVideo={popupVideo} onClose={() => setTileCard(null)}>
-      <TileSoundCard key={tileCard} text={tileCard} library={library} placeAs={pictureLibraryView.placeAs || 'mouth'} onPlaceAs={(placeAs) => updatePictureLibraryView({ placeAs })} disabled={status !== 'open'}
+      <TileSoundCard key={tileCard} text={tileCard} library={library} disabled={status !== 'open'}
         onPlace={async (card, placeAs) => { const result = await placeCard(card, placeAs); if (result.placed?.length) setTileCard(null); }}
         onBuildWord={(tiles, boxes) => { if (boxes) wb.setBoxes(tiles.length); wb.addTiles(tiles.join(' ')); setTileCard(null); }} />
     </MaterialDialog>}
