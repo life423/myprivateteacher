@@ -239,6 +239,7 @@ function freeToolPage({ id, title, description }) {
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         provider: { '@id': ORGANIZATION['@id'] },
       },
+      ...(resource.reviewed ? [{ '@context': 'https://schema.org', '@type': 'WebPage', url: `${SITE_URL}${resource.path}`, name: resource.title, reviewedBy: { '@id': PERSON_ID } }] : []),
       breadcrumbs([['Free resources', '/resources'], [category.name, `/resources/${category.id}`], [resource.title, resource.path]]),
     ],
   };

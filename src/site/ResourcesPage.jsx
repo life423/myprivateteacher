@@ -11,7 +11,7 @@ import { FREE_RESOURCES, RESOURCE_CATEGORIES, REVIEWER, resourceHref } from '../
 // The files are made by scripts/make-free-resources.mjs.
 const ALL = {
   heading: 'Free printables and tools for reading tutors',
-  intro: 'Lesson plans, word lists and phonics charts for Orton-Gillingham and structured literacy tutoring, quick online calculators, and a checklist for parents. Download, print or use them online. No sign-up.',
+  intro: 'Lesson plans, word lists and phonics charts for Orton-Gillingham and structured literacy tutoring, quick online calculators, and a checklist for parents, each reviewed by a Licensed Dyslexia Therapist. Download, print or use them online. No sign-up.',
 };
 
 const inCategory = (id) => FREE_RESOURCES.filter((resource) => resource.category === id);
