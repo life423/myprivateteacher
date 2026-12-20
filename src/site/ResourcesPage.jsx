@@ -2,24 +2,55 @@ import { ArrowRight, Download, FileText } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import { card } from '../landing/blocks.jsx';
-import { buttonClass, textLink } from '../landing/ui.js';
-import { FREE_RESOURCES } from '../../shared/freeResources.js';
+import { buttonClass, focusRing, textLink } from '../landing/ui.js';
+import { FREE_RESOURCES, RESOURCE_CATEGORIES } from '../../shared/freeResources.js';
 
 // Free printables for tutors: each one a card with a picture of its first page, what it's for,
-// and a one-click download. No sign-up. The files are made by scripts/make-free-resources.mjs.
-export default function ResourcesPage() {
+// and a one-click download. No sign-up. Tabs narrow them by kind; each tab is its own page
+// (/resources/<category>) so it can be linked and found on its own. The files are made by
+// scripts/make-free-resources.mjs.
+const ALL = {
+  heading: 'Free printables for reading tutors',
+  intro: 'Lesson plans, word lists and phonics charts for Orton-Gillingham and structured literacy tutoring. Download, type in them or print them. No sign-up.',
+};
+
+export default function ResourcesPage({ category = null }) {
+  const current = RESOURCE_CATEGORIES.find((c) => c.id === category);
+  const shown = current ? FREE_RESOURCES.filter((r) => r.category === current.id) : FREE_RESOURCES;
+  const tabs = [{ id: null, name: 'All', to: '/resources', count: FREE_RESOURCES.length },
+    ...RESOURCE_CATEGORIES.map((c) => ({ id: c.id, name: c.name, to: `/resources/${c.id}`, count: FREE_RESOURCES.filter((r) => r.category === c.id).length }))];
   return (
     <SitePage current='resources'>
       <PageTop
-        label='Free resources'
-        title='Free printables for reading tutors'
-        intro='Lesson planning and progress sheets for Orton-Gillingham and structured literacy tutoring. Download, type in them or print them. No sign-up.'
+        trail={current ? [['Free resources', '/resources'], [current.name]] : undefined}
+        label={current ? undefined : 'Free resources'}
+        title={current ? current.heading : ALL.heading}
+        intro={current ? current.description : ALL.intro}
       >
-        <ul className='mt-10 grid gap-6 md:grid-cols-2 lg:gap-8'>
-          {FREE_RESOURCES.map((resource) => (
+        <nav aria-label='Kinds of resource' className='mt-8'>
+          <ul className='flex flex-wrap gap-2'>
+            {tabs.map((tab) => {
+              const active = tab.id === (current?.id ?? null);
+              return (
+                <li key={tab.to}>
+                  <Link
+                    to={tab.to}
+                    aria-current={active ? 'page' : undefined}
+                    className={`inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-base font-semibold transition-colors ${active ? 'border-ink bg-ink text-white' : 'border-slate-300 bg-white text-ink hover:border-ink'} ${focusRing}`}
+                  >
+                    {tab.name}
+                    <span className={`rounded-full px-2 text-sm ${active ? 'bg-white/20' : 'bg-slate-100 text-slate-600'}`}>{tab.count}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <ul className='mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-7'>
+          {shown.map((resource) => (
             <li key={resource.id} className='flex'>
               <article className={`flex w-full flex-col ${card} overflow-hidden`}>
-                <a href={`/resources/${resource.id}.pdf`} download className='group block bg-[#eef0f6] px-8 pt-8 sm:px-12 sm:pt-10' aria-label={`Download the ${resource.title} PDF`}>
+                <a href={`/resources/${resource.id}.pdf`} download className='group block bg-[#eef0f6] px-8 pt-8' aria-label={`Download the ${resource.title} PDF`}>
                   <img
                     src={`/resources/${resource.id}.webp`}
                     width='680'
@@ -27,11 +58,12 @@ export default function ResourcesPage() {
                     alt={`First page of the ${resource.title}`}
                     loading='lazy'
                     decoding='async'
-                    className='mx-auto block h-auto w-full max-w-[340px] rounded-t-lg shadow-[0_18px_40px_-20px_rgba(15,23,42,0.45)] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:group-hover:translate-y-0'
+                    className='mx-auto block h-auto w-full max-w-[300px] rounded-t-lg shadow-[0_18px_40px_-20px_rgba(15,23,42,0.45)] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:group-hover:translate-y-0'
                   />
                 </a>
-                <div className='flex flex-1 flex-col p-6 sm:p-7'>
-                  <h2 className='font-head text-card font-semibold'>{resource.title}</h2>
+                <div className='flex flex-1 flex-col p-6'>
+                  <p className='text-sm font-semibold text-violet-700'>{RESOURCE_CATEGORIES.find((c) => c.id === resource.category).name}</p>
+                  <h2 className='mt-1 font-head text-card font-semibold'>{resource.title}</h2>
                   <p className='mt-2 text-base leading-relaxed text-slate-600'>{resource.line}</p>
                   <p className='mt-3 flex items-center gap-2 text-sm text-slate-600'>
                     <FileText className='h-4 w-4 shrink-0' aria-hidden='true' /> {resource.format}

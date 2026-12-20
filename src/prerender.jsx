@@ -18,6 +18,9 @@ const PAGES = {
   '/how-it-works': () => import('./site/HowItWorksPage.jsx'),
   '/about': () => import('./site/AboutPage.jsx'),
   '/resources': () => import('./site/ResourcesPage.jsx'),
+  '/resources/lesson-planning': () => import('./site/ResourcesPage.jsx').then(tab('lesson-planning')),
+  '/resources/word-lists': () => import('./site/ResourcesPage.jsx').then(tab('word-lists')),
+  '/resources/charts': () => import('./site/ResourcesPage.jsx').then(tab('charts')),
   '/word-ladder': () => import('./ladder/LadderSolo.jsx'),
   '/sound-bingo': () => import('./bingo/BingoSolo.jsx'),
   '/phoneme-pop': () => import('./phoneme-pop/components/PhonemeSeparationGame.jsx'),
@@ -25,6 +28,11 @@ const PAGES = {
   '/terms': () => import('./legal/TermsPage.jsx'),
   '/privacy': () => import('./legal/PrivacyPage.jsx'),
 };
+
+// One tab of the resources page: the same page, showing one kind.
+function tab(category) {
+  return ({ default: Page }) => ({ default: () => <Page category={category} /> });
+}
 
 const escape = (value) => String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

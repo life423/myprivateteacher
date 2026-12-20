@@ -4,7 +4,7 @@
 import { isRoomCode } from './whiteboard.js';
 import { isLessonId } from './lessons.js';
 import { FOUNDER } from './founder.js';
-import { FREE_RESOURCES } from './freeResources.js';
+import { FREE_RESOURCES, RESOURCE_CATEGORIES } from './freeResources.js';
 
 export const SITE_NAME = 'My Private Teacher';
 export const SITE_URL = 'https://myprivateteacher.com';
@@ -171,6 +171,48 @@ export const TOOL_PAGES = [
   }),
 ];
 
+// The free printables page, or one of its tabs: a list of the PDFs it shows.
+function resourcesPage({ path, title, description, category = null, priority }) {
+  const shown = category ? FREE_RESOURCES.filter((resource) => resource.category === category.id) : FREE_RESOURCES;
+  return {
+    path,
+    title,
+    description,
+    prerender: true,
+    changefreq: 'monthly',
+    priority,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: category ? category.heading : 'Free resources',
+        url: `${SITE_URL}${path}`,
+        mainEntity: {
+          '@type': 'ItemList',
+          itemListElement: shown.map((resource, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            item: {
+              '@type': 'LearningResource',
+              name: resource.title,
+              description: resource.line,
+              url: `${SITE_URL}/resources/${resource.id}.pdf`,
+              encodingFormat: 'application/pdf',
+              image: `${SITE_URL}/resources/${resource.id}.webp`,
+              learningResourceType: 'Printable',
+              isAccessibleForFree: true,
+              inLanguage: 'en',
+              audience: { '@type': 'EducationalAudience', educationalRole: 'teacher' },
+              publisher: { '@id': ORGANIZATION['@id'] },
+            },
+          })),
+        },
+      },
+      breadcrumbs(category ? [['Free resources', '/resources'], [category.name, path]] : [['Free resources', '/resources']]),
+    ],
+  };
+}
+
 // Public pages, in sitemap order.
 export const PUBLIC_PAGES = [
   {
@@ -241,43 +283,19 @@ export const PUBLIC_PAGES = [
     ],
   },
   ...GAME_PAGES,
-  {
+  resourcesPage({
     path: '/resources',
-    title: `Free Orton-Gillingham lesson plan template and printables · ${SITE_NAME}`,
-    description: 'Free printables for reading tutors: an Orton-Gillingham lesson plan template and a phonics scope and sequence. Download the PDFs, type in them or print them. No sign-up.',
-    prerender: true,
-    changefreq: 'monthly',
+    title: `Free Orton-Gillingham printables for reading tutors · ${SITE_NAME}`,
+    description: 'Free printables for reading tutors: an Orton-Gillingham lesson plan template, scope and sequence, nonsense word lists, sentence ladders and phonics charts. PDFs, no sign-up.',
     priority: 0.9,
-    jsonLd: [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: 'Free resources',
-        url: `${SITE_URL}/resources`,
-        mainEntity: {
-          '@type': 'ItemList',
-          itemListElement: FREE_RESOURCES.map((resource, index) => ({
-            '@type': 'ListItem',
-            position: index + 1,
-            item: {
-              '@type': 'LearningResource',
-              name: resource.title,
-              description: resource.line,
-              url: `${SITE_URL}/resources/${resource.id}.pdf`,
-              encodingFormat: 'application/pdf',
-              image: `${SITE_URL}/resources/${resource.id}.webp`,
-              learningResourceType: 'Printable',
-              isAccessibleForFree: true,
-              inLanguage: 'en',
-              audience: { '@type': 'EducationalAudience', educationalRole: 'teacher' },
-              publisher: { '@id': ORGANIZATION['@id'] },
-            },
-          })),
-        },
-      },
-      breadcrumbs([['Free resources', '/resources']]),
-    ],
-  },
+  }),
+  ...RESOURCE_CATEGORIES.map((category) => resourcesPage({
+    path: `/resources/${category.id}`,
+    title: `${category.title} · ${SITE_NAME}`,
+    description: category.description,
+    category,
+    priority: 0.8,
+  })),
   {
     path: '/how-it-works',
     title: `How online dyslexia tutoring works, start to finish · ${SITE_NAME}`,

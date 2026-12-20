@@ -1,7 +1,33 @@
-// The free printables on /resources. Each is our own writing: a lesson plan built around the
-// usual parts of a multisensory reading lesson, and a phonics order of our own. Neither copies
-// a published program's forms, sequence or wording, and neither claims to be official.
-// scripts/make-free-resources.mjs draws each PDF and its preview picture from this list.
+// The free printables on /resources. Each is our own writing: lesson plans, word lists and
+// charts built from common phonics knowledge, in our own words and order. None copies a
+// published program's forms, sequence or wording, none copies the app's own tools, and none
+// claims to be official. scripts/make-free-resources.mjs draws each PDF and its preview picture.
+
+// The tabs on /resources: each is its own page (/resources/<id>) with its own search title.
+export const RESOURCE_CATEGORIES = [
+  {
+    id: 'lesson-planning',
+    name: 'Lesson planning',
+    heading: 'Free lesson planning printables',
+    title: 'Free Orton-Gillingham lesson plan template (PDF)',
+    description: 'A free Orton-Gillingham lesson plan template you can type in or print, and a free phonics scope and sequence with a mastery checklist. PDFs, no sign-up.',
+  },
+  {
+    id: 'word-lists',
+    name: 'Word lists',
+    heading: 'Free word lists and sentence practice',
+    title: 'Free nonsense word lists and decodable sentence ladders',
+    description: 'Free printable nonsense word lists by phonics pattern, with scoring, and decodable sentence ladders from short vowels to bossy r. PDFs for tutors, no sign-up.',
+  },
+  {
+    id: 'charts',
+    name: 'Charts and posters',
+    heading: 'Free phonics charts and posters',
+    title: 'Free syllable types chart and spelling rules chart',
+    description: 'Free printable phonics charts: the six syllable types and the spelling rules tutors teach most, FLOSS, doubling, drop e and more, each with a practice page.',
+  },
+];
+
 export const FREE_RESOURCES = [
   {
     id: 'orton-gillingham-lesson-plan-template',
@@ -10,6 +36,7 @@ export const FREE_RESOURCES = [
     forWho: 'Dyslexia therapists and structured literacy tutors',
     format: 'PDF · 2 pages · type in it or print it',
     pages: 2,
+    category: 'lesson-planning',
     // The app does this too: say so on the card, as a pointer, not a copy.
     inApp: { text: 'Plan a lesson in My Private Teacher and teach it live from one shared board.', to: '/how-it-works' },
   },
@@ -20,9 +47,103 @@ export const FREE_RESOURCES = [
     forWho: 'Tutors planning what to teach next',
     format: 'PDF · 2 pages · printable checklist',
     pages: 2,
+    category: 'lesson-planning',
     inApp: { text: 'Every step marked Ready lesson has a ready-made lesson in My Private Teacher.', to: '/how-it-works' },
   },
+  {
+    id: 'nonsense-word-lists',
+    title: 'Nonsense word lists by phonics pattern',
+    line: 'Six graded lists of made-up words, from short vowels to bossy r, so you can check decoding without memorized words getting in the way.',
+    format: 'PDF · 2 pages · score box on every list',
+    pages: 2,
+    category: 'word-lists',
+    inApp: { text: 'Build any word on letter tiles and read it together in a live lesson.', to: '/letter-tiles' },
+  },
+  {
+    id: 'decodable-sentence-ladders',
+    title: 'Decodable sentence ladders',
+    line: 'Ten sentence ladders that grow one step at a time, each using one phonics pattern, from short a to bossy r.',
+    format: 'PDF · 2 pages · tick each rung',
+    pages: 2,
+    category: 'word-lists',
+    inApp: { text: 'Write sentences on handwriting lines with your student in a live lesson.', to: '/phonics-whiteboard' },
+  },
+  {
+    id: 'syllable-types-chart',
+    title: 'Six syllable types chart',
+    line: 'Closed, open, silent e, vowel team, r-controlled and consonant-le on one chart, with a rule in plain words and example words for each, plus a sorting page.',
+    format: 'PDF · 2 pages · chart and practice',
+    pages: 2,
+    category: 'charts',
+    inApp: { text: 'Split words into sounds with sound boxes in a live lesson.', to: '/sound-boxes' },
+  },
+  {
+    id: 'spelling-rules-chart',
+    title: 'Spelling rules chart',
+    line: 'Eight spelling rules tutors teach most, FLOSS, -ck, -tch, -dge, doubling, drop e, y to i and c or k, each with examples, plus a practice page.',
+    format: 'PDF · 2 pages · chart and practice',
+    pages: 2,
+    category: 'charts',
+    inApp: { text: 'Practice spelling with letter tiles in sound colors.', to: '/letter-tiles' },
+  },
 ];
+
+// Made-up words for decoding checks, chosen by hand: none is a real English word, a common
+// name or slang, and each follows the usual spelling of its pattern.
+export const NONSENSE_WORDS = [
+  { pattern: 'Short vowels (CVC)', words: ['vop', 'mib', 'tep', 'lun', 'faz', 'hig', 'dov', 'rup', 'wem', 'zat', 'nid', 'gop', 'kev', 'yat', 'jum', 'pib', 'lom', 'vut', 'tav', 'mef'] },
+  { pattern: 'Digraphs: sh, ch, th, wh, ck, ng', words: ['shom', 'chab', 'thip', 'vack', 'whem', 'lish', 'chot', 'thab', 'jeck', 'whid', 'shap', 'chun', 'thog', 'rish', 'zeck', 'chim', 'whov', 'thel', 'shib', 'vung'] },
+  { pattern: 'Beginning and ending blends', words: ['blom', 'frip', 'stug', 'clat', 'grob', 'drem', 'plov', 'trab', 'snup', 'glep', 'crot', 'swib', 'flet', 'brun', 'smod', 'prub', 'nast', 'telp', 'fusk', 'lond'] },
+  { pattern: 'Silent e (vowel-consonant-e)', words: ['bape', 'kime', 'sote', 'fube', 'vabe', 'pede', 'dite', 'zope', 'jate', 'tibe', 'hune', 'gade', 'rabe', 'fipe', 'vone', 'dume', 'shabe', 'thake', 'pime', 'sude'] },
+  { pattern: 'Vowel teams', words: ['bain', 'feep', 'loat', 'deat', 'moob', 'zoit', 'vaw', 'roud', 'taim', 'keeb', 'goam', 'seap', 'zay', 'chool', 'thoin', 'jaut', 'sneet', 'groak', 'pight', 'blay'] },
+  { pattern: 'R-controlled vowels', words: ['barp', 'fird', 'morg', 'turb', 'sern', 'vorn', 'lurp', 'kirt', 'gerb', 'zart', 'nirb', 'forp', 'hurb', 'darp', 'cherp', 'thorm', 'blirt', 'smarg', 'wern', 'torb'] },
+];
+
+// Each ladder adds words on every rung and keeps to one pattern (plus a few tricky words).
+export const SENTENCE_LADDERS = [
+  { pattern: 'Short a', rungs: ['The cat sat.', 'The fat cat sat.', 'The fat cat sat on a mat.', 'The fat cat sat on a mat and had a nap.'] },
+  { pattern: 'Short i', rungs: ['Liz hid.', 'Liz hid the pin.', 'Liz hid the pin in a tin.', 'Liz hid the pin in a tin in the pit.'] },
+  { pattern: 'Short o', rungs: ['Mom has a pot.', 'Mom has a hot pot.', 'Mom has a hot pot on top.', 'Mom has a hot pot on top of the log.'] },
+  { pattern: 'Short u', rungs: ['Gus can run.', 'Gus can run up.', 'Gus can run up the hill.', 'Gus can run up the hill in the sun.'] },
+  { pattern: 'Short e', rungs: ['Ben has a pen.', 'Ben has a red pen.', 'Ben has a red pen and a net.', 'Ben has a red pen and a net in his den.'] },
+  { pattern: 'Digraphs', rungs: ['Chad sat.', 'Chad sat on a ship.', 'Chad sat on a ship with Beth.', 'Chad sat on a ship with Beth and a fish.'] },
+  { pattern: 'Blends', rungs: ['Fran can swim.', 'Fran can swim fast.', 'Fran can swim fast in the pond.', 'Fran can swim fast in the pond and splash.'] },
+  { pattern: 'Silent e', rungs: ['Jane made a cake.', 'Jane made a cute cake.', 'Jane made a cute cake at home.', 'Jane made a cute cake at home with Mike.'] },
+  { pattern: 'Vowel teams', rungs: ['The goat can eat.', 'The goat can eat oats.', 'The goat can eat oats in the rain.', 'The goat can eat oats in the rain by the road.'] },
+  { pattern: 'Bossy r', rungs: ['Bart has a car.', 'Bart has a dark car.', 'Bart has a dark car with a horn.', 'Bart has a dark car with a horn on the farm.'] },
+];
+
+// The six syllable types, in our own words. [name, rule, examples, sort words]
+export const SYLLABLE_TYPES = [
+  { name: 'Closed', rule: 'One vowel, closed in by a consonant. The vowel is short.', examples: ['cat', 'nap', 'rab · bit'] },
+  { name: 'Open', rule: 'The syllable ends with one vowel. The vowel says its name.', examples: ['go', 'me', 'ro · bot'] },
+  { name: 'Silent e', rule: 'Vowel, consonant, then e. The e is silent and the vowel says its name.', examples: ['cake', 'kite', 'in · side'] },
+  { name: 'Vowel team', rule: 'Two letters work together to spell one vowel sound.', examples: ['rain', 'boat', 'mon · key'] },
+  { name: 'R-controlled', rule: 'A vowel followed by r. The r changes the vowel sound.', examples: ['car', 'fork', 'tur · tle'] },
+  { name: 'Consonant-le', rule: 'A final syllable of a consonant plus le. The e is silent.', examples: ['ta · ble', 'lit · tle', 'puz · zle'] },
+];
+export const SYLLABLE_SORT = ['hat', 'she', 'bike', 'seed', 'farm', 'nim', 'hi', 'tone', 'coat', 'bird', 'dle', 'plum', 'fro', 'shine', 'pain', 'corn', 'ple', 'stop'];
+
+// The spelling rules on the chart, in our own words. [name, rule, examples]
+export const SPELLING_RULES = [
+  { name: 'FLOSS: double f, l, s, z', rule: 'After one short vowel at the end of a one-syllable word, double f, l, s or z.', examples: ['puff', 'bell', 'kiss', 'buzz'] },
+  { name: '-ck or -k', rule: 'Right after one short vowel, spell /k/ with ck. After anything else, use k.', examples: ['duck', 'back', 'milk', 'cook'] },
+  { name: '-tch or -ch', rule: 'Right after one short vowel, spell /ch/ with tch. After anything else, use ch. A few words break this: much, such, rich, which.', examples: ['catch', 'itch', 'lunch', 'beach'] },
+  { name: '-dge or -ge', rule: 'Right after one short vowel, spell /j/ with dge. After anything else, use ge.', examples: ['badge', 'fudge', 'cage', 'large'] },
+  { name: 'Doubling (1-1-1)', rule: 'One syllable, one short vowel, one final consonant: double it before a vowel suffix.', examples: ['hop · hopping', 'sit · sitting', 'big · bigger'] },
+  { name: 'Drop silent e', rule: 'Drop the silent e before a suffix that starts with a vowel. Keep it before a consonant suffix.', examples: ['make · making', 'hope · hoping', 'hope · hopeful'] },
+  { name: 'Change y to i', rule: 'After a consonant, change y to i before a suffix, unless the suffix starts with i.', examples: ['cry · cried', 'happy · happiness', 'cry · crying'] },
+  { name: 'c or k at the start', rule: 'Use k before e, i or y. Use c before a, o, u or a consonant.', examples: ['kit', 'keg', 'cat', 'cup', 'clap'] },
+];
+// Practice: [the word with a gap, the choices]. Answers are in SPELLING_ANSWERS.
+export const SPELLING_PRACTICE = [
+  ['du__', ['ck', 'k']], ['mil__', ['ck', 'k']], ['ma__', ['tch', 'ch']], ['pin__', ['tch', 'ch']],
+  ['bri__', ['dge', 'ge']], ['pa__', ['dge', 'ge']], ['cli__', ['ff', 'f']], ['ma__', ['ss', 's']],
+  ['__it', ['k', 'c']], ['__up', ['k', 'c']], ['run + ing', []], ['bake + ing', []],
+  ['hope + ful', []], ['try + ed', []], ['play + ed', []], ['big + est', []],
+  ['ri__', ['dge', 'ge']], ['spi__', ['ll', 'l']], ['stop + ed', []], ['happy + er', []],
+];
+export const SPELLING_ANSWERS = ['duck', 'milk', 'match', 'pinch', 'bridge', 'page', 'cliff', 'mass', 'kit', 'cup', 'running', 'baking', 'hopeful', 'tried', 'played', 'biggest', 'ridge', 'spill', 'stopped', 'happier'];
 
 // The parts of a lesson on the plan, in teaching order. [name, what to do, minutes]
 export const LESSON_PARTS = [

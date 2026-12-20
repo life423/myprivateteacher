@@ -4,6 +4,7 @@ import { PageBoundary, PageLoading, lazyPage } from './lazyPage.jsx';
 import { isRoomCode } from '../shared/whiteboard.js';
 import { isLessonId } from '../shared/lessons.js';
 import { pageFor } from '../shared/seo.js';
+import { RESOURCE_CATEGORIES } from '../shared/freeResources.js';
 
 const SITE = 'My Private Teacher';
 
@@ -97,6 +98,7 @@ function page(rawPath) {
   if (path === '/how-it-works') return one('How it works', HowItWorksPage);
   if (path === '/about') return one('About', AboutPage);
   if (path === '/resources') return one('Free resources', ResourcesPage);
+  if (path.startsWith('/resources/') && RESOURCE_CATEGORIES.some((c) => c.id === path.slice('/resources/'.length))) return one('Free resources', ResourcesPage, { category: path.slice('/resources/'.length) });
   if (path === '/games') return one('Reading games', GamesPage);
   // The old activities page moved to /games; keep its links and bookmarks working.
   if (path === '/activities') return { title: 'Reading games', needs: [GamesPage], element: <MovedTo to='/games' /> };
