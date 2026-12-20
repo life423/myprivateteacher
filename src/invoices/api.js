@@ -31,3 +31,7 @@ export const paymentSettings = async options => (await request('/payment-setting
 export const connectPayments = options => request('/connect', { ...options, method: 'POST' });
 export const managePayments = options => request('/api/invoice-payments/dashboard', { ...options, method: 'POST' });
 export const invoiceFromAppointment = (id, options) => request(`/from-appointment/${segment(id)}`, options);
+// Filling in invoices: names seen before, a family's details, and the AI reading a sentence.
+export const helperPeople = options => request('/helper/people', options);
+export const helperPrefill = (body, options) => request('/helper/prefill', json('POST', body, options));
+export const helperFill = (body, options) => request('/helper/fill', json('POST', body, options));
