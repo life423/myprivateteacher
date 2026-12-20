@@ -27,7 +27,7 @@ export default function AboutPage() {
       <PageTop
         label='About'
         title='Why we built My Private Teacher'
-        intro='Reading tutors teach with their hands. They lay out letter tiles, push counters into sound boxes, point at a mouth shape and watch a student write on lined paper. Most video calls and general whiteboards were not made for any of that.'
+        intro='Reading tutors teach with their hands. They lay out letter tiles, push counters into sound boxes, point at a mouth shape and watch a student write on lined paper. Most video calls and general whiteboards were not made for any of that, so a dyslexia therapist and her son built one that was.'
       />
 
 
@@ -43,7 +43,7 @@ export default function AboutPage() {
             </div>
           </figure>
           <div className='min-w-0'>
-            <p className='text-sm font-semibold text-[#7a5a44]'>Meet the founders</p>
+            <p className='text-sm font-semibold text-[#7a5a44]'>Who we are</p>
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
             <div className='mt-8 border-l-4 border-[#b69680] pl-5'>
               <p className='font-head text-card font-semibold text-[#181e2c]'>{FOUNDER.name}<span className='font-normal text-[#685345]'>, {FOUNDER.letters}</span></p>
