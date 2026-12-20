@@ -62,3 +62,14 @@ export function soundsForTile(text) {
   const also = ALL.filter((item) => !own.includes(item) && item.graphemes.includes(wanted));
   return [...own, ...also];
 }
+
+// The mouth card a lesson step names by its sound: the card made for that sound first, then any
+// mouth card that matches it, so a lesson keeps working when the library's cards change.
+export function mouthCardFor(library = [], id) {
+  const item = soundById(id);
+  if (!item) return null;
+  const usable = (card) => card && card.kind !== 'worksheet' && card.kind !== 'sound-picture';
+  return library.find((card) => usable(card) && card.id === `phoneme-${id}`)
+    || library.find((card) => usable(card) && isSoundCard(card) && cardMatchesSound(card, item))
+    || library.find((card) => usable(card) && cardMatchesSound(card, item)) || null;
+}

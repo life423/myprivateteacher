@@ -5,6 +5,15 @@ export const MAX_LESSON_ACTIVITIES = 24;
 export const MAX_LESSON_ASSETS = 8;
 export const MAX_LESSONS = 100;
 const LESSON_TYPES = ['review', 'build', 'dictation', 'read'];
+// Tutor-only helpers an activity can carry: the sounds whose mouth cards to offer, a starter
+// worksheet to open, and a game to start (with an optional ladder chain or bingo deck).
+export const LESSON_GAMES = ['phoneme', 'ladder', 'bingo', 'bridge'];
+export const MAX_ACTIVITY_SOUNDS = 8;
+const SOUND_ID = /^[a-z][a-z-]{0,23}$/;
+export const parseLessonGame = value => {
+  const [id, option = ''] = String(value || '').split(':');
+  return LESSON_GAMES.includes(id) ? { id, option } : null;
+};
 export const isLessonId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
 const invalid = message => { throw Object.assign(new Error(message), { status: 400 }); };
 function text(value, limit, label) {
@@ -35,6 +44,12 @@ export function cleanLessonInput(value) {
     if (tokens.length > MAX_TILES || tokens.some(token => cleanTileText(token) !== token)) invalid(`Use up to ${MAX_TILES} space-separated letter tiles.`);
     if (activity.boxes !== undefined && !BOX_COUNTS.includes(activity.boxes)) invalid('Choose no sound boxes, or two to five boxes.');
     if (activity.reviewNextTime !== undefined && typeof activity.reviewNextTime !== 'boolean') invalid('Review next time must be on or off.');
+    const sounds = activity.sounds ?? [];
+    if (!Array.isArray(sounds) || sounds.length > MAX_ACTIVITY_SOUNDS || sounds.some(id => typeof id !== 'string' || !SOUND_ID.test(id)) || new Set(sounds).size !== sounds.length) invalid('Choose valid sounds for the mouth cards.');
+    const worksheet = activity.worksheet ?? '';
+    if (worksheet !== '' && !isLessonId(worksheet)) invalid('Choose a valid starter worksheet.');
+    const game = activity.game ?? '';
+    if (game !== '' && (typeof game !== 'string' || !/^[a-z]+(:[a-z0-9-]{1,24})?$/.test(game) || !parseLessonGame(game))) invalid('Choose a valid game.');
     return {
       id: activity.id, type: activity.type,
       title: text(activity.title, 120, 'Activity title'),
@@ -42,6 +57,7 @@ export function cleanLessonInput(value) {
       targets: text(activity.targets, 10000, 'Practice targets'),
       letters: tokens.join(' '), cardIds: ids(activity.cardIds, 32, 'cards'), assetIds: ids(activity.assetIds, MAX_LESSON_ASSETS, 'worksheet pages'),
       marks: teachingMarks(activity.marks),
+      sounds: [...sounds], worksheet, game,
       boxes: activity.boxes ?? 0, reviewNextTime: activity.reviewNextTime === true,
       reviewNote: text(activity.reviewNote, 1000, 'Review note'),
     };

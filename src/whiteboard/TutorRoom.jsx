@@ -22,7 +22,8 @@ import RemoveAllPictures from './materials/RemoveAllPictures.jsx';
 const SHOW_DOCK_SEARCH = false;
 import { SHELF_EVENT, loadLessonShelf } from './materials/libraryCatalog.js';
 import { tileKind } from '../../shared/tiles.js';
-import { isSoundCard } from './materials/soundShelf.js';
+import { isSoundCard, mouthCardFor } from './materials/soundShelf.js';
+import { lessonGameStart, starterWorksheetPages } from './materials/lessonTools.js';
 import WorksheetView from './materials/WorksheetView.jsx';
 import { useSheetInk } from './materials/useSheetInk.js';
 import { documentPages, pageOf } from './materials/worksheetPages.js';
@@ -694,6 +695,33 @@ export default function TutorRoom() {
     setRowNote(result.error || null);
     return result;
   };
+  // A lesson step's starter worksheet opens in the worksheet pane (its pages join the lesson once),
+  // and its game starts in one tap, with the step's ladder chain or bingo deck when it names one.
+  const openLessonWorksheet = async (pages) => {
+    let first = null;
+    for (const page of pages) {
+      const result = wb.pictures.find((item) => item.library === page.id) || await wb.addLibraryCard(page, room);
+      if (result?.error || !result?.id) { setRowNote(result?.error || 'That worksheet could not be opened. Please try again.'); return; }
+      first ??= result.id;
+    }
+    setRowNote(null);
+    openPicture({ id: first, material: 'worksheet' });
+  };
+  const playLessonGame = (value) => {
+    const start = lessonGameStart(value);
+    if (!start) return;
+    if (start.setup) setSetup(start.id); else startGame(start.id, start.option);
+  };
+  const lessonToolItems = (step) => {
+    const pages = starterWorksheetPages(library, step.worksheet);
+    const start = lessonGameStart(step.game);
+    const name = start && GAMES.find((game) => game.id === start.id)?.name;
+    const sheetName = pages.length ? pageOf(pages[0].title).doc : '';
+    return [
+      ...(pages.length ? [{ key: `sheet-${step.id}`, kind: 'worksheet', card: pages[0], label: sheetName, aria: `Open the worksheet ${sheetName}`, disabled: status !== 'open', onClick: () => { void openLessonWorksheet(pages); } }] : []),
+      ...(name ? [{ key: `game-${step.id}`, kind: 'game', detail: name, label: `Play ${name}`, aria: `Start ${name}`, disabled: status !== 'open', onClick: () => playLessonGame(step.game) }] : []),
+    ];
+  };
   const plan = lessonRunner.lesson;
   const STEP_NAMES = { review: 'Review', build: 'Build words', dictation: 'Dictation', read: 'Read' };
   const cardById = (id) => library.find((card) => card.id === id);
@@ -707,7 +735,9 @@ export default function TutorRoom() {
       const tiles = (step.letters || '').split(/\s+/).filter(Boolean);
       return [item,
         ...(tiles.length ? [{ key: `tiles-${step.id}`, kind: 'tiles', label: `Tiles: ${tiles.join(' ')}`, aria: `Add tiles ${tiles.join(' ')}`, tiles: tiles.map((text) => ({ text, tone: tileKind(text) })), onClick: () => wb.addTiles(tiles.join(' ')) }] : []),
-        ...step.cardIds.map(cardById).filter(Boolean).map((card) => ({ key: `card-${step.id}-${card.id}`, kind: 'card', card, label: card.title, aria: `Add ${card.title}`, onClick: () => { void placeCard(card); } }))];
+        ...[...new Set((step.sounds || []).map((id) => mouthCardFor(library, id)).filter(Boolean))].map((card) => ({ key: `mouth-${step.id}-${card.id}`, kind: 'mouth', card, label: card.title, aria: `Add the mouth card ${card.title}`, onClick: () => { void placeCard(card); } })),
+        ...step.cardIds.map(cardById).filter(Boolean).map((card) => ({ key: `card-${step.id}-${card.id}`, kind: 'card', card, label: card.title, aria: `Add ${card.title}`, onClick: () => { void placeCard(card); } })),
+        ...lessonToolItems(step)];
     }) : []),
     ...shelf.map(cardById).filter(Boolean).map((card) => ({ key: `star-${card.id}`, kind: 'card', starred: true, card, label: card.title, aria: `Add ${card.title}`, onClick: () => { void placeCard(card); } })),
   ];
@@ -1074,7 +1104,7 @@ export default function TutorRoom() {
         : <LadderSetup ladder={ladder} onStart={chain => startGame('ladder', chain)} />}
     </MaterialDialog>}
     <TutorGuide popupVideo={popupVideo} title={lessonRunner.lesson ? 'Tutor guide' : 'Lesson plans'} open={lessonOpen} onClose={closeGuide} returnFocusRef={guideTrigger} actions={room.code && lessonRunner.lesson ? <span className='min-[360px]:hidden'><CopyButton compact text={`${window.location.origin}/whiteboard/${room.code}`} label='Copy lesson link' /></span> : null}>
-      <LessonPanel runner={lessonRunner} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={openLessonMaterial} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || gameOn} />
+      <LessonPanel runner={lessonRunner} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={openLessonMaterial} toolsFor={lessonToolItems} onAddMark={addTeachingMark} marksDisabled={status !== 'open' || gameOn} />
     </TutorGuide>
     <MaterialDialog centered compact={marksOpen} popupVideo={popupVideo} id="tutor-picture-library" icon={worksheets ? FileText : LayoutGrid}
       title={marksOpen ? 'Teaching marks' : preparedMaterial ? 'Choose teaching pieces' : worksheets ? 'Worksheet library' : 'Picture library'}
