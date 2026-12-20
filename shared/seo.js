@@ -4,6 +4,7 @@
 import { isRoomCode } from './whiteboard.js';
 import { isLessonId } from './lessons.js';
 import { FOUNDER } from './founder.js';
+import { FREE_RESOURCES } from './freeResources.js';
 
 export const SITE_NAME = 'My Private Teacher';
 export const SITE_URL = 'https://myprivateteacher.com';
@@ -157,14 +158,14 @@ export const TOOL_PAGES = [
   tool({
     path: '/mouth-pictures',
     name: 'Mouth pictures',
-    title: 'Mouth pictures: how each English sound is made',
-    description: 'Free mouth pictures for phonics. Pick a sound to see the mouth from the front and the side, read what the lips and tongue do, and hear the sound.',
+    title: 'Phonics mouth pictures: mouth shapes for every sound',
+    description: 'Free phonics mouth pictures. Pick a sound to see the mouth shape from the front and the side, read what the lips and tongue do, and hear the sound.',
     skill: 'Articulation of English speech sounds',
   }),
   tool({
     path: '/phonics-whiteboard',
     name: 'Phonics whiteboard',
-    title: 'An online phonics whiteboard for reading tutors',
+    title: 'Online whiteboard for tutoring reading and phonics',
     description: 'A shared online whiteboard for reading and spelling lessons: handwriting lines, pens, letter tiles, sound boxes, pages, your own worksheets and video, on any device. Try the writing paper free.',
     skill: 'Handwriting, reading and spelling instruction',
   }),
@@ -174,8 +175,8 @@ export const TOOL_PAGES = [
 export const PUBLIC_PAGES = [
   {
     path: '/',
-    title: `${SITE_NAME}: an online whiteboard for dyslexia tutors`,
-    description: 'Teach reading and phonics online on one shared whiteboard with video, letter tiles, sound boxes, your worksheets and reading games. Designed by a dyslexia therapist for Orton-Gillingham tutors.',
+    title: `Online whiteboard for Orton-Gillingham & dyslexia tutoring · ${SITE_NAME}`,
+    description: 'An online whiteboard for Orton-Gillingham and dyslexia tutoring: letter tiles, Elkonin sound boxes, mouth pictures, your worksheets, video and phonics games. Designed by a dyslexia therapist.',
     prerender: true,
     changefreq: 'weekly',
     priority: 1,
@@ -198,8 +199,8 @@ export const PUBLIC_PAGES = [
   },
   {
     path: '/tools',
-    title: `Free phonics tools for reading tutors · ${SITE_NAME}`,
-    description: 'Free online phonics tools for reading tutors: sound boxes, letter tiles, mouth pictures and a phonics whiteboard. Try each one free, then use them together in a live lesson.',
+    title: `Free online phonics tools for tutors · ${SITE_NAME}`,
+    description: 'Free multisensory phonics tools for online tutoring: Elkonin sound boxes, digital letter tiles, phonics mouth pictures and a phonics whiteboard. Try each free, no sign-up.',
     prerender: true,
     changefreq: 'monthly',
     priority: 0.9,
@@ -220,7 +221,7 @@ export const PUBLIC_PAGES = [
   ...TOOL_PAGES,
   {
     path: '/games',
-    title: `Free reading and phonics games · ${SITE_NAME}`,
+    title: `Free phonics games online for reading practice · ${SITE_NAME}`,
     description: 'Free phonics games for reading and spelling practice: Word Ladder, Sound Bingo, Phoneme Pop and Alphabet Bridge. Play on your own, or use them in a live lesson.',
     prerender: true,
     changefreq: 'weekly',
@@ -241,8 +242,45 @@ export const PUBLIC_PAGES = [
   },
   ...GAME_PAGES,
   {
+    path: '/resources',
+    title: `Free Orton-Gillingham lesson plan template and printables · ${SITE_NAME}`,
+    description: 'Free printables for reading tutors: an Orton-Gillingham lesson plan template and a phonics scope and sequence. Download the PDFs, type in them or print them. No sign-up.',
+    prerender: true,
+    changefreq: 'monthly',
+    priority: 0.9,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Free resources',
+        url: `${SITE_URL}/resources`,
+        mainEntity: {
+          '@type': 'ItemList',
+          itemListElement: FREE_RESOURCES.map((resource, index) => ({
+            '@type': 'ListItem',
+            position: index + 1,
+            item: {
+              '@type': 'LearningResource',
+              name: resource.title,
+              description: resource.line,
+              url: `${SITE_URL}/resources/${resource.id}.pdf`,
+              encodingFormat: 'application/pdf',
+              image: `${SITE_URL}/resources/${resource.id}.webp`,
+              learningResourceType: 'Printable',
+              isAccessibleForFree: true,
+              inLanguage: 'en',
+              audience: { '@type': 'EducationalAudience', educationalRole: 'teacher' },
+              publisher: { '@id': ORGANIZATION['@id'] },
+            },
+          })),
+        },
+      },
+      breadcrumbs([['Free resources', '/resources']]),
+    ],
+  },
+  {
     path: '/how-it-works',
-    title: `How it works: an online reading lesson, start to finish · ${SITE_NAME}`,
+    title: `How online dyslexia tutoring works, start to finish · ${SITE_NAME}`,
     description: 'How an online reading lesson works: plan the words and worksheets, share a four-digit code, teach on one shared board with video, and finish with a game. Works on laptops, iPads and phones.',
     prerender: true,
     changefreq: 'monthly',

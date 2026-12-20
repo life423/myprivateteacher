@@ -17,6 +17,7 @@ const PAGES = {
   '/games': () => import('./games/GamesPage.jsx'),
   '/how-it-works': () => import('./site/HowItWorksPage.jsx'),
   '/about': () => import('./site/AboutPage.jsx'),
+  '/resources': () => import('./site/ResourcesPage.jsx'),
   '/word-ladder': () => import('./ladder/LadderSolo.jsx'),
   '/sound-bingo': () => import('./bingo/BingoSolo.jsx'),
   '/phoneme-pop': () => import('./phoneme-pop/components/PhonemeSeparationGame.jsx'),

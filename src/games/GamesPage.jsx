@@ -56,7 +56,7 @@ export default function GamesPage() {
       <main className='bg-gradient-to-b from-violet-50 via-[#fcfbfe] to-[#f8f6fc]'>
         <div className='mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14 lg:py-20'>
           <p className='text-xs font-bold uppercase tracking-[0.14em] text-violet-700'>Free reading games</p>
-          <h1 className='mt-3 max-w-3xl text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]'>Games that build reading skills</h1>
+          <h1 className='mt-3 max-w-3xl text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]'>Free phonics games that build reading skills</h1>
           <p className='mt-4 max-w-2xl text-lg leading-relaxed text-slate-600'>
             Play on your own on any phone, tablet or computer, or with your tutor in a live lesson. No sign-up needed.
           </p>
