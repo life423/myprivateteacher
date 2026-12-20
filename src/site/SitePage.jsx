@@ -1,6 +1,7 @@
 import { ArrowRight, Check } from 'lucide-react';
 import { Link } from '../router.jsx';
-import { hasAccess, useAccount } from '../account/account.js';
+import { useAccount } from '../account/account.js';
+import { DESK } from '../account/TeacherNav.jsx';
 import SiteHeader from '../landing/SiteHeader.jsx';
 import SiteFooter from '../landing/SiteFooter.jsx';
 import LetterTile from '../landing/LetterTile.jsx';
@@ -27,8 +28,8 @@ export function SitePage({ current, children }) {
 export function StartButton({ className = '' }) {
   const { tutor } = useAccount();
   return (
-    <Link to={START} className={`${buttonClass('primary')} ${className}`}>
-      {hasAccess(tutor) ? 'Start teaching' : 'Start teaching free'} <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
+    <Link to={tutor ? DESK.to : START} className={`${buttonClass('primary')} ${className}`}>
+      {tutor ? `Go to ${DESK.label.toLowerCase()}` : 'Start teaching free'} <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
     </Link>
   );
 }

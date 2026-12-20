@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, KeyRound, Menu, X } from 'lucide-react';
+import { ArrowRight, BookOpen, KeyRound, LayoutDashboard, Menu, PlayCircle, X } from 'lucide-react';
 import { Link } from '../router.jsx';
-import AccountMenu from '../account/AccountMenu.jsx';
-import { TUTOR_PAGES } from '../account/TeacherNav.jsx';
-import { hasAccess, signOut, useAccount } from '../account/account.js';
+import AccountMenu, { Avatar } from '../account/AccountMenu.jsx';
+import { DESK, TUTOR_PAGES } from '../account/TeacherNav.jsx';
+import { signOut, useAccount } from '../account/account.js';
 import { buttonClass, focusRing, studentButton } from './ui.js';
 
 // The public site's top bar, shared by every public page. Each link is a page of its own.
@@ -74,7 +74,8 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           <span className='min-w-0 font-head text-base font-semibold leading-tight tracking-tight max-[389px]:sr-only sm:text-lg'>My Private Teacher</span>
         </Link>
         <div className='hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex'>{LINKS.map((link) => navLink(link, false))}</div>
-        {/* Wide screens: Sign in, Join a lesson, and one primary button for the main action. */}
+        {/* Wide screens. Signed out: Sign in, Join a lesson, Start teaching free. Signed in: the
+            account menu, Join a lesson, and the way back to their desk as the one primary button. */}
         <div className='ml-auto hidden items-center gap-2 lg:flex'>
           {tutor ? (
             <AccountMenu tutor={tutor} />
@@ -86,9 +87,9 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           <JoinLink {...joinProps} className={`${studentButton} student-shimmer`} aria-label="I'm a student: join a lesson">
             <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
           </JoinLink>
-          {hasAccess(tutor) ? (
-            <Link to='/whiteboard/teach' className={buttonClass('primary', 'sm')}>
-              Start teaching <ArrowRight className='h-4 w-4' aria-hidden='true' />
+          {tutor ? (
+            <Link to={DESK.to} data-desk-link className={buttonClass('primary', 'sm')}>
+              <LayoutDashboard className='h-4 w-4' aria-hidden='true' /> {DESK.label}
             </Link>
           ) : (
             <Link to='/whiteboard/teach' className={buttonClass('primary', 'sm')}>
@@ -96,10 +97,17 @@ export default function SiteHeader({ current = 'home', onJoin }) {
             </Link>
           )}
         </div>
-        {/* Phones and tablets: a Join button for students, and the menu for everything else. */}
-        <JoinLink {...joinProps} className={`${studentButton} student-shimmer ml-auto shrink-0 lg:hidden`} aria-label="I'm a student: join a lesson">
-          <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
-        </JoinLink>
+        {/* Phones and tablets: students get the Join button; a signed-in tutor gets their desk
+            instead (Join moves into the menu). The menu holds everything else. */}
+        {tutor ? (
+          <Link to={DESK.to} data-desk-link className={`${buttonClass('primary', 'sm')} ml-auto shrink-0 lg:hidden`}>
+            <LayoutDashboard className='h-4 w-4' aria-hidden='true' /> {DESK.label}
+          </Link>
+        ) : (
+          <JoinLink {...joinProps} className={`${studentButton} student-shimmer ml-auto shrink-0 lg:hidden`} aria-label="I'm a student: join a lesson">
+            <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
+          </JoinLink>
+        )}
         <button
           ref={menuButtonRef}
           type='button'
@@ -124,37 +132,46 @@ export default function SiteHeader({ current = 'home', onJoin }) {
             <div className='mt-3 grid gap-2'>
               {tutor ? (
                 <>
+                  <div className='flex items-center gap-3 border-t border-slate-200 px-2 pb-1 pt-4'>
+                    <Avatar tutor={tutor} size={36} />
+                    <div className='min-w-0'>
+                      <p className='truncate font-bold text-slate-900'>{tutor.name || 'Tutor'}</p>
+                      <p className='truncate text-sm text-slate-500'>{DESK.label}: your lessons, calendar, invoices and reports</p>
+                    </div>
+                  </div>
                   <div className='grid grid-cols-2 gap-2'>
                     {TUTOR_PAGES.map(({ to, key, label, Icon }) => (
-                      <Link key={key} to={to} className='flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 font-semibold text-ink hover:border-violet-300 hover:bg-violet-50'>
+                      <Link key={key} to={to} onClick={() => setMenu(false)} className={`flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 font-semibold text-ink hover:border-violet-300 hover:bg-violet-50 ${focusRing}`}>
                         <Icon className='h-4 w-4 shrink-0 text-violet-600' aria-hidden='true' />{label}
                       </Link>
                     ))}
+                    <Link to='/whiteboard/teach' onClick={() => setMenu(false)} className={`flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 font-semibold text-ink hover:border-violet-300 hover:bg-violet-50 ${focusRing}`}>
+                      <PlayCircle className='h-4 w-4 shrink-0 text-violet-600' aria-hidden='true' />Start a lesson
+                    </Link>
                   </div>
+                  <JoinLink {...joinProps} className={`${studentButton} mt-1 w-full`} aria-label="I'm a student: join a lesson">
+                    <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
+                  </JoinLink>
                   <button
                     type='button'
                     onClick={() => {
                       setMenu(false);
                       signOut();
                     }}
-                    className='rounded-xl px-4 py-3 text-center font-semibold text-slate-700 hover:bg-slate-50'
+                    className={`rounded-xl px-4 py-3 text-center font-semibold text-slate-700 hover:bg-slate-50 ${focusRing}`}
                   >
-                    Log out ({tutor.name || tutor.email})
+                    Sign out ({tutor.name || tutor.email})
                   </button>
                 </>
               ) : (
-                <Link to='/login' className='rounded-xl px-4 py-3 text-center font-semibold text-ink hover:bg-slate-50'>
-                  Sign in
-                </Link>
-              )}
-              {hasAccess(tutor) ? (
-                <Link to='/whiteboard/teach' className={buttonClass('primary')}>
-                  Start teaching <ArrowRight className='h-4 w-4' aria-hidden='true' />
-                </Link>
-              ) : (
-                <Link to='/whiteboard/teach' className={buttonClass('primary')}>
-                  Start teaching free <ArrowRight className='h-4 w-4' aria-hidden='true' />
-                </Link>
+                <>
+                  <Link to='/login' className='rounded-xl px-4 py-3 text-center font-semibold text-ink hover:bg-slate-50'>
+                    Sign in
+                  </Link>
+                  <Link to='/whiteboard/teach' className={buttonClass('primary')}>
+                    Start teaching free <ArrowRight className='h-4 w-4' aria-hidden='true' />
+                  </Link>
+                </>
               )}
             </div>
           </div>
