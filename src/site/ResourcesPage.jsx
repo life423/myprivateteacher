@@ -1,24 +1,25 @@
-import { ArrowRight, Download, FileText } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Download, FileText } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import { card } from '../landing/blocks.jsx';
 import { buttonClass, focusRing, textLink } from '../landing/ui.js';
-import { FREE_RESOURCES, RESOURCE_CATEGORIES } from '../../shared/freeResources.js';
+import { FREE_RESOURCES, RESOURCE_CATEGORIES, REVIEWER } from '../../shared/freeResources.js';
 
 // Free printables for tutors: each one a card with a picture of its first page, what it's for,
-// and a one-click download. No sign-up. Tabs narrow them by kind; each tab is its own page
-// (/resources/<category>) so it can be linked and found on its own. The files are made by
-// scripts/make-free-resources.mjs.
+// who reviewed it, and a one-click download. No sign-up. The All tab groups them by kind; each
+// other tab is its own page (/resources/<category>) so it can be linked and found on its own.
+// The files are made by scripts/make-free-resources.mjs.
 const ALL = {
   heading: 'Free printables for reading tutors',
-  intro: 'Lesson plans, word lists and phonics charts for Orton-Gillingham and structured literacy tutoring. Download, type in them or print them. No sign-up.',
+  intro: 'Lesson plans, word lists and phonics charts for Orton-Gillingham and structured literacy tutoring, each reviewed by a Licensed Dyslexia Therapist. Download, type in them or print them. No sign-up.',
 };
+
+const inCategory = (id) => FREE_RESOURCES.filter((resource) => resource.category === id);
 
 export default function ResourcesPage({ category = null }) {
   const current = RESOURCE_CATEGORIES.find((c) => c.id === category);
-  const shown = current ? FREE_RESOURCES.filter((r) => r.category === current.id) : FREE_RESOURCES;
   const tabs = [{ id: null, name: 'All', to: '/resources', count: FREE_RESOURCES.length },
-    ...RESOURCE_CATEGORIES.map((c) => ({ id: c.id, name: c.name, to: `/resources/${c.id}`, count: FREE_RESOURCES.filter((r) => r.category === c.id).length }))];
+    ...RESOURCE_CATEGORIES.map((c) => ({ id: c.id, name: c.name, to: `/resources/${c.id}`, count: inCategory(c.id).length }))];
   return (
     <SitePage current='resources'>
       <PageTop
@@ -46,50 +47,78 @@ export default function ResourcesPage({ category = null }) {
             })}
           </ul>
         </nav>
-        <ul className='mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-7'>
-          {shown.map((resource) => (
-            <li key={resource.id} className='flex'>
-              <article className={`flex w-full flex-col ${card} overflow-hidden`}>
-                <a href={`/resources/${resource.id}.pdf`} download className='group block bg-[#eef0f6] px-8 pt-8' aria-label={`Download the ${resource.title} PDF`}>
-                  <img
-                    src={`/resources/${resource.id}.webp`}
-                    width='680'
-                    height='880'
-                    alt={`First page of the ${resource.title}`}
-                    loading='lazy'
-                    decoding='async'
-                    className='mx-auto block h-auto w-full max-w-[300px] rounded-t-lg shadow-[0_18px_40px_-20px_rgba(15,23,42,0.45)] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:group-hover:translate-y-0'
-                  />
-                </a>
-                <div className='flex flex-1 flex-col p-6'>
-                  <p className='text-sm font-semibold text-violet-700'>{RESOURCE_CATEGORIES.find((c) => c.id === resource.category).name}</p>
-                  <h2 className='mt-1 font-head text-card font-semibold'>{resource.title}</h2>
-                  <p className='mt-2 text-base leading-relaxed text-slate-600'>{resource.line}</p>
-                  <p className='mt-3 flex items-center gap-2 text-sm text-slate-600'>
-                    <FileText className='h-4 w-4 shrink-0' aria-hidden='true' /> {resource.format}
-                  </p>
-                  <div className='mt-auto flex flex-col gap-4 pt-6'>
-                    <a href={`/resources/${resource.id}.pdf`} download className={`${buttonClass('primary')} self-start`}>
-                      <Download className='h-5 w-5 shrink-0' aria-hidden='true' /> Download PDF
-                    </a>
-                    <p className='text-sm leading-relaxed text-slate-600'>
-                      {resource.inApp.text}{' '}
-                      <Link to={resource.inApp.to} className={`${textLink} inline-flex items-center gap-1`}>
-                        See how <ArrowRight className='h-3.5 w-3.5' aria-hidden='true' />
-                      </Link>
-                    </p>
-                  </div>
+        {current ? (
+          <Cards resources={inCategory(current.id)} headingLevel='h2' className='mt-8' />
+        ) : (
+          RESOURCE_CATEGORIES.map((c) => (
+            <section key={c.id} aria-labelledby={`kind-${c.id}`} className='mt-12 first-of-type:mt-10'>
+              <div className='flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b border-paper-edge pb-3'>
+                <div>
+                  <h2 id={`kind-${c.id}`} className='font-head text-title font-bold'>{c.name}</h2>
+                  <p className='mt-1 text-base text-slate-600'>{c.intro}</p>
                 </div>
-              </article>
-            </li>
-          ))}
-        </ul>
-        <p className='mt-8 max-w-2xl text-base leading-relaxed text-slate-600'>
+                <Link to={`/resources/${c.id}`} className={`${textLink} inline-flex items-center gap-1 text-base`}>
+                  Only {c.name.toLowerCase()} <ArrowRight className='h-4 w-4' aria-hidden='true' />
+                </Link>
+              </div>
+              <Cards resources={inCategory(c.id)} headingLevel='h3' className='mt-6' />
+            </section>
+          ))
+        )}
+        <p className='mt-10 max-w-2xl text-base leading-relaxed text-slate-600'>
           Free to use with your students and to share with other tutors. Looking for something to use on screen?{' '}
           <Link to='/tools' className={textLink}>Try the free online phonics tools</Link>.
         </p>
       </PageTop>
       <StartBand title='Teach the lesson you planned, online' text='Letter tiles, sound boxes, writing lines, games and video on one shared board. Free during early access.' />
     </SitePage>
+  );
+}
+
+function Cards({ resources, headingLevel: Heading, className }) {
+  return (
+    <ul className={`grid gap-6 md:grid-cols-2 lg:gap-7 ${className}`}>
+      {resources.map((resource) => (
+        <li key={resource.id} className='flex'>
+          <article className={`flex w-full flex-col ${card} overflow-hidden`}>
+            <a href={`/resources/${resource.id}.pdf`} download className='group flex justify-center bg-[#eef0f6] px-8 pt-8' aria-label={`Download the ${resource.title} PDF`}>
+              <img
+                src={`/resources/${resource.id}.webp`}
+                width='680'
+                height='880'
+                alt={`First page of the ${resource.title}`}
+                loading='lazy'
+                decoding='async'
+                className='block h-auto w-full max-w-[280px] rounded-t-lg shadow-[0_18px_40px_-20px_rgba(15,23,42,0.45)] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:group-hover:translate-y-0'
+              />
+            </a>
+            <div className='flex flex-1 flex-col p-6'>
+              <Heading className='font-head text-card font-semibold leading-snug'>{resource.title}</Heading>
+              <p className='mt-2 text-base leading-relaxed text-slate-600'>{resource.line}</p>
+              <p className='mt-3 flex items-center gap-2 text-sm text-slate-600'>
+                <FileText className='h-4 w-4 shrink-0' aria-hidden='true' /> {resource.format}
+              </p>
+              {resource.reviewed && (
+                <p className='mt-1.5 flex items-center gap-2 text-sm text-slate-600'>
+                  <BadgeCheck className='h-4 w-4 shrink-0 text-good' aria-hidden='true' />
+                  <span>Reviewed by <Link to='/about' className={textLink}>{REVIEWER}</Link></span>
+                </p>
+              )}
+              <div className='mt-auto flex flex-col gap-3 pt-5'>
+                <a href={`/resources/${resource.id}.pdf`} download className={`${buttonClass('primary')} self-start`}>
+                  <Download className='h-5 w-5 shrink-0' aria-hidden='true' /> Download PDF
+                </a>
+                <p className='text-sm leading-relaxed text-slate-600'>
+                  {resource.inApp.text}{' '}
+                  <Link to={resource.inApp.to} className={`${textLink} inline-flex items-center gap-1`}>
+                    See how <ArrowRight className='h-3.5 w-3.5' aria-hidden='true' />
+                  </Link>
+                </p>
+              </div>
+            </div>
+          </article>
+        </li>
+      ))}
+    </ul>
   );
 }
