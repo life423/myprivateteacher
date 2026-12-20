@@ -4,7 +4,7 @@
 import { isRoomCode } from './whiteboard.js';
 import { isLessonId } from './lessons.js';
 import { FOUNDER } from './founder.js';
-import { FREE_RESOURCES, RESOURCE_CATEGORIES } from './freeResources.js';
+import { FREE_RESOURCES, RESOURCE_CATEGORIES, resourceHref } from './freeResources.js';
 
 export const SITE_NAME = 'My Private Teacher';
 export const SITE_URL = 'https://myprivateteacher.com';
@@ -171,7 +171,7 @@ export const TOOL_PAGES = [
   }),
 ];
 
-// The free printables page, or one of its tabs: a list of the PDFs it shows.
+// The free printables page, or one of its tabs: a list of the PDFs and online tools it shows.
 function resourcesPage({ path, title, description, category = null, priority }) {
   const shown = category ? FREE_RESOURCES.filter((resource) => resource.category === category.id) : FREE_RESOURCES;
   return {
@@ -198,13 +198,13 @@ function resourcesPage({ path, title, description, category = null, priority }) 
               '@type': 'LearningResource',
               name: resource.title,
               description: resource.line,
-              url: `${SITE_URL}/resources/${resource.id}.pdf`,
-              encodingFormat: 'application/pdf',
+              url: `${SITE_URL}${resourceHref(resource)}`,
+              ...(resource.kind === 'pdf' ? { encodingFormat: 'application/pdf' } : {}),
               image: `${SITE_URL}/resources/${resource.id}.webp`,
-              learningResourceType: 'Printable',
+              learningResourceType: resource.kind === 'pdf' ? 'Printable' : 'Interactive tool',
               isAccessibleForFree: true,
               inLanguage: 'en',
-              audience: { '@type': 'EducationalAudience', educationalRole: 'teacher' },
+              audience: { '@type': 'EducationalAudience', educationalRole: resource.category === 'for-parents' ? 'parent' : 'teacher' },
               publisher: { '@id': ORGANIZATION['@id'] },
             },
           })),
@@ -214,6 +214,53 @@ function resourcesPage({ path, title, description, category = null, priority }) 
     ],
   };
 }
+
+// A free online tool on /resources: its own page, under its tab in the trail.
+function freeToolPage({ id, title, description }) {
+  const resource = FREE_RESOURCES.find((r) => r.id === id);
+  const category = RESOURCE_CATEGORIES.find((c) => c.id === resource.category);
+  return {
+    path: resource.path,
+    title: `${title} · ${SITE_NAME}`,
+    description,
+    prerender: true,
+    changefreq: 'monthly',
+    priority: 0.8,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'WebApplication',
+        name: resource.title,
+        url: `${SITE_URL}${resource.path}`,
+        description: resource.line,
+        applicationCategory: 'EducationalApplication',
+        operatingSystem: 'Web browser',
+        isAccessibleForFree: true,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        provider: { '@id': ORGANIZATION['@id'] },
+      },
+      breadcrumbs([['Free resources', '/resources'], [category.name, `/resources/${category.id}`], [resource.title, resource.path]]),
+    ],
+  };
+}
+
+export const FREE_TOOL_PAGES = [
+  freeToolPage({
+    id: 'reading-fluency-calculator',
+    title: 'Free reading fluency calculator (WCPM) with timer',
+    description: 'Free reading fluency calculator: time a reading, enter words read and errors, and get words correct per minute (WCPM) and accuracy. Built-in one-minute timer and a progress record.',
+  }),
+  freeToolPage({
+    id: 'nonsense-word-generator',
+    title: 'Nonsense word generator for phonics, free and printable',
+    description: 'Free nonsense word generator for phonics: pick CVC, digraphs, blends, silent e, vowel teams or r-controlled vowels and get a fresh list of made-up words to print or copy.',
+  }),
+  freeToolPage({
+    id: 'tutoring-rate-calculator',
+    title: 'Tutoring rate calculator: what to charge per session',
+    description: 'Free tutoring rate calculator: work out what to charge per session from your income goal, costs, cancellations and unpaid planning time, with your real hourly rate.',
+  }),
+];
 
 // Public pages, in sitemap order.
 export const PUBLIC_PAGES = [
@@ -287,8 +334,8 @@ export const PUBLIC_PAGES = [
   ...GAME_PAGES,
   resourcesPage({
     path: '/resources',
-    title: `Free Orton-Gillingham printables for reading tutors · ${SITE_NAME}`,
-    description: 'Free printables for reading tutors: an Orton-Gillingham lesson plan template, scope and sequence, nonsense word lists, sentence ladders and phonics charts. PDFs, no sign-up.',
+    title: `Free Orton-Gillingham printables and tools for tutors · ${SITE_NAME}`,
+    description: 'Free for reading tutors: an Orton-Gillingham lesson plan template, nonsense word lists, phonics charts, a fluency calculator, a word generator and a dyslexia checklist for parents.',
     priority: 0.9,
   }),
   ...RESOURCE_CATEGORIES.map((category) => resourcesPage({
@@ -298,6 +345,7 @@ export const PUBLIC_PAGES = [
     category,
     priority: 0.8,
   })),
+  ...FREE_TOOL_PAGES,
   {
     path: '/how-it-works',
     title: `How online dyslexia tutoring works, start to finish · ${SITE_NAME}`,

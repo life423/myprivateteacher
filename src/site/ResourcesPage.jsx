@@ -1,17 +1,17 @@
-import { ArrowRight, BadgeCheck, Download, FileText } from 'lucide-react';
+import { ArrowRight, BadgeCheck, Calculator, Download, FileText } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import { card } from '../landing/blocks.jsx';
 import { buttonClass, focusRing, textLink } from '../landing/ui.js';
-import { FREE_RESOURCES, RESOURCE_CATEGORIES, REVIEWER } from '../../shared/freeResources.js';
+import { FREE_RESOURCES, RESOURCE_CATEGORIES, REVIEWER, resourceHref } from '../../shared/freeResources.js';
 
-// Free printables for tutors: each one a card with a picture of its first page, what it's for,
-// who reviewed it, and a one-click download. No sign-up. The All tab groups them by kind; each
+// Free printables and online tools for tutors: each one a card with a picture (a PDF's first
+// page, or the tool), what it's for, who reviewed it, and a one-click download or open. No sign-up. The All tab groups them by kind; each
 // other tab is its own page (/resources/<category>) so it can be linked and found on its own.
 // The files are made by scripts/make-free-resources.mjs.
 const ALL = {
-  heading: 'Free printables for reading tutors',
-  intro: 'Lesson plans, word lists and phonics charts for Orton-Gillingham and structured literacy tutoring, each reviewed by a Licensed Dyslexia Therapist. Download, type in them or print them. No sign-up.',
+  heading: 'Free printables and tools for reading tutors',
+  intro: 'Lesson plans, word lists and phonics charts for Orton-Gillingham and structured literacy tutoring, quick online calculators, and a checklist for parents. Download, print or use them online. No sign-up.',
 };
 
 const inCategory = (id) => FREE_RESOURCES.filter((resource) => resource.category === id);
@@ -78,25 +78,29 @@ export default function ResourcesPage({ category = null }) {
 function Cards({ resources, headingLevel: Heading, className }) {
   return (
     <ul className={`grid gap-6 md:grid-cols-2 lg:gap-7 ${className}`}>
-      {resources.map((resource) => (
+      {resources.map((resource) => {
+        const tool = resource.kind === 'tool';
+        const Go = tool ? Link : 'a';
+        const go = tool ? { to: resource.path } : { href: resourceHref(resource), download: true };
+        return (
         <li key={resource.id} className='flex'>
           <article className={`flex w-full flex-col ${card} overflow-hidden`}>
-            <a href={`/resources/${resource.id}.pdf`} download className='group flex justify-center bg-[#eef0f6] px-8 pt-8' aria-label={`Download the ${resource.title} PDF`}>
+            <Go {...go} className='group flex justify-center bg-[#eef0f6] px-8 pt-8' aria-label={tool ? `Open the ${resource.title}` : `Download the ${resource.title} PDF`}>
               <img
                 src={`/resources/${resource.id}.webp`}
                 width='680'
                 height='880'
-                alt={`First page of the ${resource.title}`}
+                alt={tool ? `The ${resource.title}` : `First page of the ${resource.title}`}
                 loading='lazy'
                 decoding='async'
                 className='block h-auto w-full max-w-[280px] rounded-t-lg shadow-[0_18px_40px_-20px_rgba(15,23,42,0.45)] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:group-hover:translate-y-0'
               />
-            </a>
+            </Go>
             <div className='flex flex-1 flex-col p-6'>
               <Heading className='font-head text-card font-semibold leading-snug'>{resource.title}</Heading>
               <p className='mt-2 text-base leading-relaxed text-slate-600'>{resource.line}</p>
               <p className='mt-3 flex items-center gap-2 text-sm text-slate-600'>
-                <FileText className='h-4 w-4 shrink-0' aria-hidden='true' /> {resource.format}
+                {tool ? <Calculator className='h-4 w-4 shrink-0' aria-hidden='true' /> : <FileText className='h-4 w-4 shrink-0' aria-hidden='true' />} {resource.format}
               </p>
               {resource.reviewed && (
                 <p className='mt-1.5 flex items-center gap-2 text-sm text-slate-600'>
@@ -105,9 +109,9 @@ function Cards({ resources, headingLevel: Heading, className }) {
                 </p>
               )}
               <div className='mt-auto flex flex-col gap-3 pt-5'>
-                <a href={`/resources/${resource.id}.pdf`} download className={`${buttonClass('primary')} self-start`}>
-                  <Download className='h-5 w-5 shrink-0' aria-hidden='true' /> Download PDF
-                </a>
+                <Go {...go} className={`${buttonClass('primary')} self-start`}>
+                  {tool ? <>{resource.action} <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' /></> : <><Download className='h-5 w-5 shrink-0' aria-hidden='true' /> Download PDF</>}
+                </Go>
                 <p className='text-sm leading-relaxed text-slate-600'>
                   {resource.inApp.text}{' '}
                   <Link to={resource.inApp.to} className={`${textLink} inline-flex items-center gap-1`}>
@@ -118,7 +122,8 @@ function Cards({ resources, headingLevel: Heading, className }) {
             </div>
           </article>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }

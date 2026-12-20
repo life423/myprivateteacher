@@ -1,18 +1,20 @@
 // Draws the free printables on /resources (shared/freeResources.js): each one as a Letter PDF in
 // public/resources/<id>.pdf, and a preview of its first page as public/resources/<id>.webp for
 // its card. The lesson plan's boxes become form fields, so it can be typed in as well as printed.
-// Every page carries a small footer back to the site. Run: node scripts/make-free-resources.mjs [--browser msedge]
+// Every page carries a small footer back to the site, naming the reviewer once Donna has checked it.
+// Run: node scripts/make-free-resources.mjs [--browser msedge] [--only <id>]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import {
-  FREE_RESOURCES, REVIEWER, LESSON_PARTS, NONSENSE_WORDS, SCOPE_AND_SEQUENCE, SENTENCE_LADDERS, SPELLING_ANSWERS, SPELLING_PRACTICE, SPELLING_RULES, SYLLABLE_SORT, SYLLABLE_TYPES,
+  FREE_RESOURCES, REVIEWER, DYSLEXIA_NEXT_STEPS, DYSLEXIA_SIGNS, LESSON_PARTS, NONSENSE_WORDS, SCOPE_AND_SEQUENCE, SENTENCE_LADDERS, SPELLING_ANSWERS, SPELLING_PRACTICE, SPELLING_RULES, SYLLABLE_SORT, SYLLABLE_TYPES,
 } from '../shared/freeResources.js';
 
 const args = process.argv.slice(2);
 const browserChannel = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : undefined;
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const root = fileURLToPath(new URL('../', import.meta.url));
 const out = join(root, 'public/resources'); // served as /resources/<id>.pdf and .webp
 mkdirSync(out, { recursive: true });
@@ -115,9 +117,21 @@ footer b { color: #6d28d9; font-weight: 600; }
 .practice .q { width: 150px; white-space: nowrap; font-weight: 600; letter-spacing: .02em; }
 .practice .opts { font-size: 12px; color: #64748b; width: 74px; }
 .practice .field { flex: 1; height: 30px; border-bottom: 1.5px solid #94a3b8; }
+.signs { display: grid; gap: 8px; flex: 1; align-content: start; }
+.age { border: 2px solid #cbd5e1; border-radius: 14px; padding: 7px 14px 6px; }
+.age h2 { margin: 0 0 4px; font-size: 15px; color: #6d28d9; }
+.sign { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.4; padding: 3px 0; }
+.sign .check { flex: none; margin-top: 0; width: 17px; height: 17px; border-radius: 4px; }
+.notdx { margin-top: 10px; border-radius: 12px; background: #fef3c7; padding: 10px 14px; font-size: 12.5px; line-height: 1.45; color: #78350f; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.steps div { border: 2px solid #cbd5e1; border-radius: 12px; padding: 10px 13px; }
+.steps h2 { margin: 0 0 4px; display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
+.steps h2 i { font-style: normal; width: 22px; height: 22px; border-radius: 50%; background: #6d28d9; color: #fff; display: grid; place-items: center; font-size: 11.5px; flex: none; }
+.steps p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #334155; }
 .answers { margin-top: 10px; font-size: 10.5px; color: #94a3b8; transform: rotate(180deg); text-align: right; }`;
 
-const footer = (n, total) => `<footer><span>Reviewed by <b>${esc(REVIEWER)}</b> · Free from <b>myprivateteacher.com</b></span><span>Page ${n} of ${total}</span></footer>`;
+let reviewed = true; // set for each resource as it is drawn
+const footer = (n, total) => `<footer><span>${reviewed ? `Reviewed by <b>${esc(REVIEWER)}</b> · ` : ''}Free from <b>myprivateteacher.com</b></span><span>Page ${n} of ${total}</span></footer>`;
 const who = (pairs) => `<div class="who">${pairs.map(([label, name]) => `<label>${label}${field(name)}</label>`).join('')}</div>`;
 
 const lessonPlan = () => [
@@ -224,7 +238,26 @@ const spelling = () => [
 </main>${footer(2, 2)}</section>`,
 ];
 
+const parentChecklist = () => [
+  `<section class="sheet">${top('Free checklist for parents', 'Signs of dyslexia', [['Child', 'child'], ['Date', 'date']])}
+<main><p class="intro">Tick the signs you have noticed more than once. Most children show one or two of these now and then. Several signs that last, especially with a family history, are worth talking about with your child's teacher or a specialist.</p>
+<div class="signs">${DYSLEXIA_SIGNS.map(({ age, signs }) => `<div class="age"><h2>${esc(age)}</h2>${signs.map((sign) => `<div class="sign"><span class="check" data-check></span>${esc(sign)}</div>`).join('')}</div>`).join('')}</div>
+<p class="notdx"><b>This is not a test.</b> It cannot tell you whether a child has dyslexia. Only a full evaluation by a qualified professional can. Use it to write down what you see, and take it with you.</p>
+</main>${footer(1, 2)}</section>`,
+  `<section class="sheet">${top('What to do next', 'Next steps and notes', [['Child', 'child-2']])}
+<main><p class="intro">Dyslexia is common, and children with dyslexia can learn to read well with the right teaching. The sooner it starts, the easier it is.</p>
+<div class="steps">${DYSLEXIA_NEXT_STEPS.map(([title, text], i) => `<div><h2><i>${i + 1}</i>${esc(title)}</h2><p>${esc(text)}</p></div>`).join('')}</div>
+<div class="notes">
+<div class="note"><b>What I noticed</b><p>Examples, in your child's words or in their writing.</p>${field('noticed', { multi: true })}</div>
+<div class="note"><b>When and how often</b><p>At home, at school, with homework.</p>${field('when', { multi: true })}</div>
+<div class="note wide"><b>Questions for the teacher or evaluator</b><p>Write them here so you remember them at the meeting.</p>${field('questions', { multi: true })}</div>
+</div>
+<div class="app"><div class="tiles"><span>r</span><span class="v">ea</span><span>d</span></div><div><strong>Finding a tutor?</strong> Many dyslexia tutors teach online now. See how an online reading lesson works at myprivateteacher.com</div></div>
+</main>${footer(2, 2)}</section>`,
+];
+
 const PAGES = {
+  'signs-of-dyslexia-checklist': parentChecklist,
   'orton-gillingham-lesson-plan-template': lessonPlan,
   'phonics-scope-and-sequence': scope,
   'nonsense-word-lists': nonsense,
@@ -237,7 +270,8 @@ const PX_TO_PT = 0.72; // 850 css px is 8.5 in: 612 pt
 const browser = await chromium.launch({ channel: browserChannel });
 try {
   const tab = await browser.newPage({ viewport: { width: 850, height: 1100 }, deviceScaleFactor: 2 });
-  for (const resource of FREE_RESOURCES) {
+  for (const resource of FREE_RESOURCES.filter((r) => r.kind === 'pdf' && (!only || r.id === only))) {
+    reviewed = resource.reviewed;
     const sheets = PAGES[resource.id]();
     if (sheets.length !== resource.pages) throw new Error(`${resource.id}: ${sheets.length} pages, catalog says ${resource.pages}`);
     await tab.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head><body>${sheets.join('')}</body></html>`, { waitUntil: 'load' });
@@ -268,7 +302,7 @@ try {
     doc.setTitle(`${resource.title} · My Private Teacher`);
     doc.setAuthor('My Private Teacher');
     doc.setSubject(resource.line);
-    doc.setKeywords(['Orton-Gillingham', 'structured literacy', 'dyslexia', 'phonics', 'myprivateteacher.com']);
+    doc.setKeywords(resource.category === 'for-parents' ? ['dyslexia', 'signs of dyslexia', 'checklist', 'parents', 'myprivateteacher.com'] : ['Orton-Gillingham', 'structured literacy', 'dyslexia', 'phonics', 'myprivateteacher.com']);
     doc.setCreator('myprivateteacher.com');
     if (doc.getPageCount() !== resource.pages) throw new Error(`${resource.id}: PDF has ${doc.getPageCount()} pages`);
     const form = doc.getForm();
