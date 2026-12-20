@@ -187,6 +187,8 @@ function resourcesPage({ path, title, description, category = null, priority }) 
         '@type': 'CollectionPage',
         name: category ? category.heading : 'Free resources',
         url: `${SITE_URL}${path}`,
+        // Donna checks every printable before it goes up.
+        ...(shown.every((resource) => resource.reviewed) ? { reviewedBy: { '@id': PERSON_ID } } : {}),
         mainEntity: {
           '@type': 'ItemList',
           itemListElement: shown.map((resource, index) => ({

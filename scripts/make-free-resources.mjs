@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import {
-  FREE_RESOURCES, LESSON_PARTS, NONSENSE_WORDS, SCOPE_AND_SEQUENCE, SENTENCE_LADDERS, SPELLING_ANSWERS, SPELLING_PRACTICE, SPELLING_RULES, SYLLABLE_SORT, SYLLABLE_TYPES,
+  FREE_RESOURCES, REVIEWER, LESSON_PARTS, NONSENSE_WORDS, SCOPE_AND_SEQUENCE, SENTENCE_LADDERS, SPELLING_ANSWERS, SPELLING_PRACTICE, SPELLING_RULES, SYLLABLE_SORT, SYLLABLE_TYPES,
 } from '../shared/freeResources.js';
 
 const args = process.argv.slice(2);
@@ -117,7 +117,7 @@ footer b { color: #6d28d9; font-weight: 600; }
 .practice .field { flex: 1; height: 30px; border-bottom: 1.5px solid #94a3b8; }
 .answers { margin-top: 10px; font-size: 10.5px; color: #94a3b8; transform: rotate(180deg); text-align: right; }`;
 
-const footer = (n, total) => `<footer><span>Free from <b>myprivateteacher.com</b> · Online whiteboard for Orton-Gillingham and structured literacy tutoring</span><span>Page ${n} of ${total}</span></footer>`;
+const footer = (n, total) => `<footer><span>Reviewed by <b>${esc(REVIEWER)}</b> · Free from <b>myprivateteacher.com</b></span><span>Page ${n} of ${total}</span></footer>`;
 const who = (pairs) => `<div class="who">${pairs.map(([label, name]) => `<label>${label}${field(name)}</label>`).join('')}</div>`;
 
 const lessonPlan = () => [

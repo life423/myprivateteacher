@@ -3,7 +3,13 @@
 // published program's forms, sequence or wording, none copies the app's own tools, and none
 // claims to be official. scripts/make-free-resources.mjs draws each PDF and its preview picture.
 
+import { FOUNDER } from './founder.js';
+
+// Who checks every printable before it goes up, as the PDFs and cards name her.
+export const REVIEWER = `${FOUNDER.name}, ${[FOUNDER.degree, ...FOUNDER.credentials.filter((c) => c.short === 'LDT' || c.short === 'CALT').map((c) => c.short)].join(', ')}`;
+
 // The tabs on /resources: each is its own page (/resources/<id>) with its own search title.
+// intro: the short line over the tab's cards on the All tab.
 export const RESOURCE_CATEGORIES = [
   {
     id: 'lesson-planning',
@@ -11,6 +17,7 @@ export const RESOURCE_CATEGORIES = [
     heading: 'Free lesson planning printables',
     title: 'Free Orton-Gillingham lesson plan template (PDF)',
     description: 'A free Orton-Gillingham lesson plan template you can type in or print, and a free phonics scope and sequence with a mastery checklist. PDFs, no sign-up.',
+    intro: 'Plan each lesson in the same order, and know what to teach next.',
   },
   {
     id: 'word-lists',
@@ -18,6 +25,7 @@ export const RESOURCE_CATEGORIES = [
     heading: 'Free word lists and sentence practice',
     title: 'Free nonsense word lists and decodable sentence ladders',
     description: 'Free printable nonsense word lists by phonics pattern, with scoring, and decodable sentence ladders from short vowels to bossy r. PDFs for tutors, no sign-up.',
+    intro: 'Words and sentences for reading practice and quick decoding checks, sorted by pattern.',
   },
   {
     id: 'charts',
@@ -25,6 +33,7 @@ export const RESOURCE_CATEGORIES = [
     heading: 'Free phonics charts and posters',
     title: 'Free syllable types chart and spelling rules chart',
     description: 'Free printable phonics charts: the six syllable types and the spelling rules tutors teach most, FLOSS, doubling, drop e and more, each with a practice page.',
+    intro: 'Rules to keep in sight during a lesson, each with a practice page.',
   },
 ];
 
@@ -37,6 +46,7 @@ export const FREE_RESOURCES = [
     format: 'PDF · 2 pages · type in it or print it',
     pages: 2,
     category: 'lesson-planning',
+    reviewed: true, // Donna has checked it (2026-12-20)
     // The app does this too: say so on the card, as a pointer, not a copy.
     inApp: { text: 'Plan a lesson in My Private Teacher and teach it live from one shared board.', to: '/how-it-works' },
   },
@@ -48,6 +58,7 @@ export const FREE_RESOURCES = [
     format: 'PDF · 2 pages · printable checklist',
     pages: 2,
     category: 'lesson-planning',
+    reviewed: true, // Donna has checked it (2026-12-20)
     inApp: { text: 'Every step marked Ready lesson has a ready-made lesson in My Private Teacher.', to: '/how-it-works' },
   },
   {
@@ -57,6 +68,7 @@ export const FREE_RESOURCES = [
     format: 'PDF · 2 pages · score box on every list',
     pages: 2,
     category: 'word-lists',
+    reviewed: true,
     inApp: { text: 'Build any word on letter tiles and read it together in a live lesson.', to: '/letter-tiles' },
   },
   {
@@ -66,6 +78,7 @@ export const FREE_RESOURCES = [
     format: 'PDF · 2 pages · tick each rung',
     pages: 2,
     category: 'word-lists',
+    reviewed: true,
     inApp: { text: 'Write sentences on handwriting lines with your student in a live lesson.', to: '/phonics-whiteboard' },
   },
   {
@@ -75,6 +88,7 @@ export const FREE_RESOURCES = [
     format: 'PDF · 2 pages · chart and practice',
     pages: 2,
     category: 'charts',
+    reviewed: true,
     inApp: { text: 'Split words into sounds with sound boxes in a live lesson.', to: '/sound-boxes' },
   },
   {
@@ -84,6 +98,7 @@ export const FREE_RESOURCES = [
     format: 'PDF · 2 pages · chart and practice',
     pages: 2,
     category: 'charts',
+    reviewed: true,
     inApp: { text: 'Practice spelling with letter tiles in sound colors.', to: '/letter-tiles' },
   },
 ];
