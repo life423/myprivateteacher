@@ -12,7 +12,7 @@ export const ARTICULATION_CARDS = [
   { id: 'alveolar-stop', frontPhotoKey: 'neutral-open', title: 'Tongue Tapper', name: 'Alveolar', sounds: ['t', 'd', 'n'], instruction: 'Tongue touches the ridge. Pop for /t/ and /d/; hum for /n/.' },
   { id: 'alveolar-fricative', frontPhotoKey: 'teeth-close', title: 'Snake Sound', name: 'Alveolar fricative', sounds: ['s', 'z'], instruction: 'Teeth close. Air hisses over the tongue.' },
   { id: 'lateral-l', frontPhotoKey: 'neutral-open', title: 'Tongue Lifter', name: 'Lateral', sounds: ['l'], instruction: 'Tongue tip lifts to the ridge.' },
-  { id: 'postalveolar', frontPhotoKey: 'slightly-rounded', title: 'Quiet Sound', name: 'Postalveolar fricative', sounds: ['sh', 'zh'], instruction: 'Lips round. Air flows over the tongue.' },
+  { id: 'postalveolar', frontPhotoKey: 'slightly-rounded', title: 'Quiet Sound', name: 'Postalveolar fricative', sounds: ['sh', 'zh'], instruction: 'Tongue pulls back behind the ridge. Lips round.' },
   { id: 'postalveolar-affricate', frontPhotoKey: 'slightly-rounded', title: 'Chomper', name: 'Postalveolar affricate', sounds: ['ch', 'j'], instruction: 'Tongue presses up, then air bursts out.' },
   { id: 'velar', frontPhotoKey: 'neutral-open', title: 'Back Tongue Sound', name: 'Velar', sounds: ['k', 'g', 'ng'], instruction: 'Back of the tongue lifts up.' },
   { id: 'glottal-h', frontPhotoKey: 'neutral-open', title: 'Breathy Sound', name: 'Glottal', sounds: ['h'], instruction: 'Mouth open. Air breathes out.' },
@@ -20,7 +20,7 @@ export const ARTICULATION_CARDS = [
   { id: 'rhotic-r', frontPhotoKey: 'rhotic', title: 'R Sound', name: 'Rhotic', sounds: ['r'], instruction: 'Tongue pulls back. Sides brace against back teeth.' },
   { id: 'palatal-y', frontPhotoKey: 'neutral-open', title: 'Y Sound', name: 'Palatal glide', sounds: ['y'], instruction: 'Middle of the tongue lifts up.' },
   { id: 'vowel-front', frontPhotoKey: 'smile-vowel', title: 'Smile Vowel', name: 'Front vowel', sounds: ['ee', 'i', 'e'], instruction: 'Tongue stays forward. Open more for /e/ than /ee/.' },
-  { id: 'vowel-open', frontPhotoKey: 'open-vowel', title: 'Open Mouth Vowel', name: 'Open vowel', sounds: ['a', 'ah', 'o'], instruction: 'Jaw drops. Lips stay relaxed and unrounded.' },
+  { id: 'vowel-open', frontPhotoKey: 'open-vowel', title: 'Open Mouth Vowel', name: 'Open vowel', sounds: ['o'], instruction: 'Jaw drops. Lips stay relaxed and unrounded.' },
   { id: 'vowel-rounded-back', frontPhotoKey: 'strongly-rounded', title: 'Round Vowel', name: 'Rounded back vowel', sounds: ['oh', 'oo'], instruction: 'Lips round. Tongue lifts toward the back.' },
 ];
 
@@ -46,7 +46,9 @@ export const FRONT_PHOTOS = {
 export const FRONT_PHOTO_STAND_INS = {};
 
 // How each sound is written on a card. Two sounds share the spelling th, so they say which.
-const SOUND_LABELS = { th: '/th/ as in think', dh: '/th/ as in this', j: '/j/ as in jump', y: '/y/ as in yes', a: '/a/ as in cat', o: '/o/ as in hot', oh: '/oh/ as in go' };
+// Vowel spellings that read differently in phonetic notation (/i/ is ee there) say which sound they mean.
+const SOUND_LABELS = { th: '/th/ as in think', dh: '/th/ as in this', j: '/j/ as in jump', y: '/y/ as in yes', a: '/a/ as in cat', o: '/o/ as in hot', oh: '/oh/ as in go',
+  ee: '/ee/ as in see', i: '/i/ as in sit', e: '/e/ as in bed', oo: '/oo/ as in moon' };
 export const soundLabel = (sound) => SOUND_LABELS[sound] || `/${sound}/`;
 
 // The line at the bottom of a card: Makes the /f/ and /v/ sounds.
