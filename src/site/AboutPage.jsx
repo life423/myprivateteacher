@@ -67,14 +67,6 @@ export default function AboutPage() {
             <p className='mt-4 text-lg leading-relaxed text-slate-800'>
               {FOUNDER.firstName} is the {FOUNDER.role} of <strong className='font-semibold text-[#181e2c]'>My Private Teacher</strong>, a curriculum-independent platform designed to support dyslexia therapists in managing their instructional, professional, and business responsibilities.
             </p>
-            <h3 id='training' className='mt-6 flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-[#7a5a44] after:h-px after:flex-1 after:bg-[#e4d7c9]'>Structured literacy training</h3>
-            {/* Three equal columns, and a multiple of three programs, so no chip is ever alone on a row. */}
-            <ul aria-labelledby='training' className='mt-3 grid max-w-xl grid-cols-3 gap-2'>
-              {FOUNDER.training.map((name) => (
-                <li key={name} className='flex items-center justify-center rounded-lg border border-[#e4d7c9] bg-[#efe6dc] px-2 py-1.5 text-center text-xs font-medium leading-snug text-[#50321e] sm:text-sm'>{name}</li>
-              ))}
-            </ul>
-            <p className='mt-6 text-balance font-head text-xl font-semibold text-[#181e2c]'>Your expertise. Your curriculum. Your practice. One platform.</p>
           </div>
         </div>
       </section>
@@ -103,6 +95,7 @@ export default function AboutPage() {
 
 
       <Band inner='grid gap-4 md:grid-cols-2 lg:gap-6'>
+          <p className='text-balance pb-2 text-center font-head text-xl font-semibold text-[#181e2c] max-sm:text-lg sm:text-2xl md:col-span-2 md:whitespace-nowrap'>Your expertise. Your curriculum. Your practice. One platform.</p>
           <div className='rounded-3xl border border-paper-edge bg-paper p-6 sm:p-8'>
             <h2 className='font-head text-card font-semibold'>Built with tutors, in the open</h2>
             <p className='mt-3 text-lg leading-relaxed text-slate-700'>
