@@ -6,14 +6,18 @@ import { buttonClass } from '../landing/ui.js';
 import { Band, Callout, SectionHeading, card } from '../landing/blocks.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import ToolArt from './ToolArt.jsx';
+import Photo from '../landing/Photo.jsx';
+import { BUILDER, FOUNDER } from './founders.js';
 
-// Why the site exists: the problem, what we built, what we believe, and how to reach us.
+// Who made the site and why: the founders, the problem, what we built, what we believe, and how
+// to reach us. The founders band takes its colors from the portrait (navy blazer, walnut shelves,
+// warm lamp light) so the photo and the page read as one piece.
 const link = 'font-semibold text-violet-700 underline decoration-violet-300 underline-offset-4 hover:decoration-violet-700';
 
 const BELIEFS = [
   { tile: 'a', kind: 'vowel', text: 'Reading is taught one sound at a time, in a clear order, with lots of practice.' },
   { tile: 'sh', kind: 'team', text: 'Students should spend the lesson reading, not logging in. They join with a code.' },
-  { tile: 'p', kind: 'consonant', text: 'Tutors should be able to use the worksheets and materials they already trust.' },
+  { tile: 'p', kind: 'consonant', text: 'Therapists should keep the program they are trained in, and the worksheets and materials they already trust.' },
   { tile: 'ee', kind: 'team', text: 'Practice should be free for students, at home as well as in lessons.' },
 ];
 
@@ -25,6 +29,40 @@ export default function AboutPage() {
         title='Why we built My Private Teacher'
         intro='Reading tutors teach with their hands. They lay out letter tiles, push counters into sound boxes, point at a mouth shape and watch a student write on lined paper. Most video calls and general whiteboards were not made for any of that.'
       />
+
+
+      <section aria-labelledby='founders' className='bg-[#f8f3ed] py-section'>
+        <div className='mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16'>
+          <figure className='relative mx-auto w-full max-w-sm md:max-w-none'>
+            {/* An amber vowel-tile block behind the portrait, offset like a tile's deeper edge, ties the photo to the site's sound colors. */}
+            <div aria-hidden='true' className='absolute inset-0 translate-x-3 translate-y-3 rounded-[28px] border-2 border-b-[6px] border-tile-vowel-edge bg-tile-vowel sm:translate-x-4 sm:translate-y-4' />
+            <LetterTile kind='vowel' aria-hidden='true' className='absolute -left-3 -top-3 z-10 text-3xl sm:-left-4 sm:-top-4'>a</LetterTile>
+            <div className='relative overflow-hidden rounded-[28px] border border-[#e4d7c9] bg-[#ddd1c4] shadow-[0_28px_56px_-30px_rgba(80,50,30,0.55)]'>
+              <Photo {...FOUNDER.photo} widths={[480, 800, 1200]} sizes='(min-width: 1152px) 420px, (min-width: 768px) 40vw, (min-width: 400px) 384px, 100vw'
+                alt={`${FOUNDER.name} in a navy blazer in front of a bookshelf`} className='block aspect-[4/5] h-auto w-full object-cover' />
+            </div>
+          </figure>
+          <div className='min-w-0'>
+            <p className='text-sm font-semibold text-[#7a5a44]'>Meet the founders</p>
+            <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
+            <div className='mt-8 border-l-4 border-[#b69680] pl-5'>
+              <p className='font-head text-card font-semibold text-[#181e2c]'>{FOUNDER.name}<span className='font-normal text-[#685345]'>, {FOUNDER.letters}</span></p>
+              <ul className='mt-3 flex flex-wrap gap-2'>
+                {FOUNDER.credentials.map((item) => (
+                  <li key={item} className='rounded-full border border-[#d9c8b6] bg-white px-3 py-1 text-sm font-medium text-[#181e2c]'>{item}</li>
+                ))}
+              </ul>
+            </div>
+            <p className='mt-6 text-lg leading-relaxed text-slate-800'>
+              {FOUNDER.firstName} has spent 25 years teaching students with dyslexia. She knows what a therapist needs in a lesson and what eats up the hours around it, so she leads what goes into My Private Teacher: the teaching tools, the materials, the lesson routines and the progress reports.
+            </p>
+            <p className='mt-4 text-lg leading-relaxed text-slate-700'>
+              Her son {BUILDER.name} builds it. {FOUNDER.firstName} teaches with it, tells him what gets in the way, and he changes it, often the same day.
+            </p>
+            <p className='mt-6 font-head text-xl font-semibold text-[#181e2c]'>Your expertise. Your curriculum. Your practice. One platform.</p>
+          </div>
+        </div>
+      </section>
 
       <Band aria-labelledby='what' inner='grid items-center gap-10 lg:grid-cols-2 lg:gap-16'>
           <SectionHeading id='what' label='What we built' title='A lesson space for structured literacy'
@@ -62,6 +100,11 @@ export default function AboutPage() {
               <Mail className='h-5 w-5 shrink-0' aria-hidden='true' /> {LEGAL.email}
             </a>
           </Callout>
+      </Band>
+      <Band className='!pt-0'>
+        <p className='max-w-3xl text-base leading-relaxed text-slate-600'>
+          My Private Teacher is designed with the principles of the Academic Language Therapy Association (ALTA), the International Dyslexia Association (IDA) and the Texas Dyslexia Handbook in mind. It is not endorsed by these organizations, and it is not a diagnostic tool. Therapists keep their own program, records and professional judgment.
+        </p>
       </Band>
       <StartBand />
     </SitePage>
