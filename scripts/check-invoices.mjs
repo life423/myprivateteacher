@@ -56,9 +56,9 @@ const check = async (viewport, name, action) => {
 };
 async function fillInvoice(page, recipient, price, online = false) {
   await page.getByLabel('Bill to', { exact: true }).fill(recipient);
-  await page.getByText('Contact details and student', { exact: false }).click();
+  await page.locator('summary', { hasText: 'Contact details' }).click();
   await page.getByLabel('Recipient email (optional)', { exact: true }).fill('parent@example.test');
-  await page.getByText('Contact details and student', { exact: false }).click();
+  await page.locator('summary', { hasText: 'Contact details' }).click();
   await page.getByLabel('Price (USD)', { exact: true }).fill(price);
   await page.getByLabel('Allow online payment', { exact: true }).setChecked(online);
 }
@@ -177,7 +177,7 @@ try {
     let onlineId;
     await check(viewport.name, 'online payment link, authoritative payment refresh and full refund', async () => {
       await page.goto(`${origin}/invoices/new`); await page.getByLabel('Bill to', { exact: true }).waitFor(); await fillInvoice(page, 'Online Parent', '50', true);
-      assert(await page.getByText(/A 5% platform fee applies/).isVisible());
+      assert(await page.getByText(/My Private Teacher takes no fee/).first().isVisible());
       await issue(page); await page.waitForURL(/\/invoices\/(?!new)[^/?]+$/); onlineId = page.url().split('/').pop();
       const share = page.getByRole('region', { name: 'Share invoice' });
       const emailButton = share.getByRole('button', { name: 'Email payment link' });
@@ -245,7 +245,7 @@ try {
     });
     await check(viewport.name, 'appointment prefill and existing-invoice reuse', async () => {
       await page.goto(`${origin}/invoices/new?appointment=series~2026-11-24`); await page.getByLabel('Bill to', { exact: true }).waitFor();
-      await page.getByText('Contact details and student', { exact: false }).click();
+      await page.locator('summary', { hasText: 'Contact details' }).click();
       assert.equal(await page.getByLabel('Student (optional)', { exact: true }).inputValue(), 'Scheduled Student');
       await page.getByLabel('Price (USD)', { exact: true }).fill('45'); await page.getByRole('button', { name: 'Save draft', exact: true }).click(); await page.waitForURL(/\/invoices\/(?!new)[^/?]+$/);
       const id = page.url().split('/').pop(); await page.goto(`${origin}/invoices/new?appointment=series~2026-11-24`); await page.waitForURL(new RegExp(`/invoices/${id}$`));

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Copy, ExternalLink, Mail, Plus, Printer, Trash2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, CalendarPlus, Copy, Download, ExternalLink, Mail, Plus, Printer, Sparkles, Trash2 } from 'lucide-react';
 import { Link, navigate, useNavigationGuard } from '../router.jsx';
 import { useAccount } from '../account/account.js';
 import GoogleButton from '../account/GoogleButton.jsx';
 import TeacherNav from '../account/TeacherNav.jsx';
 import { cleanInvoiceInput, formatInvoiceMoney as money, INVOICE_CURRENCIES, MAX_INVOICE_LINES, moneyInput, parseMoney } from '../../shared/invoices.js';
 import * as api from './api.js';
+import { statusLabels } from './layout.js';
 import './invoices.css';
 
 const button = 'inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50';
@@ -13,10 +14,10 @@ const primary = `${button} bg-violet-600 text-white hover:bg-violet-700`;
 const secondary = `${button} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`;
 const field = 'min-h-11 w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-violet-500 focus:outline-none focus:ring-2 focus:ring-violet-200 disabled:bg-slate-50';
 const label = 'mb-1.5 block text-sm font-semibold text-slate-700';
-const statusLabels = { draft: 'Draft', issuing: 'Issuing…', issued: 'Unpaid', overdue: 'Overdue', 'partially-paid': 'Part paid', paid: 'Paid', void: 'Void', voiding: 'Voiding…', refunded: 'Refunded', 'partially-refunded': 'Part refunded', disputed: 'Disputed', 'refund-pending': 'Refund pending', settled: 'Settled' };
 const dateLabel = value => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const localDate = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const laterDate = date => new Date(new Date(`${date}T12:00:00Z`).getTime() + 14 * 86400000).toISOString().slice(0, 10);
+const laterDate = (date, days = 14) => new Date(new Date(`${date}T12:00:00Z`).getTime() + days * 86400000).toISOString().slice(0, 10);
+const shortDate = value => new Date(`${value}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const draftFor = tutor => ({ id: crypto.randomUUID(), senderName: tutor.name || '', senderDetails: tutor.email || '', recipientName: '', recipientEmail: '', recipientAddress: '', studentName: '', issueDate: localDate(), dueDate: laterDate(localDate()), currency: 'USD', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, lines: [{ description: 'Tutoring lesson', quantity: '1', price: '' }], notes: '', allowOnline: false, schedulingOccurrenceId: null });
 const editable = invoice => ({ ...invoice, lines: invoice.lines.map(line => ({ ...line, quantity: String(line.quantity), price: moneyInput(line.unitCents) })) });
 const payload = draft => cleanInvoiceInput({ ...draft, lines: draft.lines.map(line => ({ description: line.description, quantity: Number(line.quantity), unitCents: parseMoney(line.price) })) });
@@ -71,7 +72,92 @@ function TextField({ title, value, onChange, optional = false, multiline = false
   const Tag = multiline ? 'textarea' : 'input';
   return <label className='block min-w-0'><span className={label}>{title}{optional && <span className='font-normal text-slate-500'> (optional)</span>}</span><Tag value={value} onChange={event => onChange(event.target.value)} className={field} {...(multiline ? { rows: 3 } : {})} {...props} /></label>;
 }
-function InvoiceDraft({ draft, setDraft, settings, disabled }) {
+// Lines that are still the empty starting line can be replaced by filled-in ones.
+const blankLines = lines => lines.every(line => ['', 'Tutoring lesson'].includes(line.description.trim()) && String(line.quantity) === '1');
+const formLine = (line, rateCents) => ({ description: line.description, quantity: String(line.quantity), price: Number.isSafeInteger(line.unitCents) ? moneyInput(line.unitCents) : Number.isSafeInteger(rateCents) ? moneyInput(rateCents) : '' });
+const addLines = (current, lines) => (blankLines(current) ? lines : [...current, ...lines]).slice(0, MAX_INVOICE_LINES);
+
+// Fills the form in as the tutor works: their usual details on a new invoice, a family's details
+// when a known name is entered, calendar lessons when there are any, and the AI reading a sentence.
+function useInvoiceHelper({ draft, setDraft, autofill, initial }) {
+  const [people, setPeople] = useState({ students: [], recipients: [], writing: false, defaults: null });
+  const [hint, setHint] = useState(null), [ask, setAsk] = useState(''), [filling, setFilling] = useState(false), [note, setNote] = useState(''), [problem, setProblem] = useState('');
+  const looked = useRef(''), asked = useRef(''), draftRef = useRef(draft), rate = useRef(null);
+  draftRef.current = draft;
+  const fresh = Boolean(initial);
+  const untouched = (current, name) => fresh && current[name] === initial[name];
+  useEffect(() => {
+    const controller = new AbortController();
+    api.helperPeople({ signal: controller.signal }).then(result => {
+      if (controller.signal.aborted) return;
+      setPeople({ students: result.students || [], recipients: result.recipients || [], writing: Boolean(result.writing), defaults: result.defaults || null });
+      const defaults = result.defaults;
+      if (!defaults) return;
+      rate.current = Number.isSafeInteger(defaults.rateCents) ? defaults.rateCents : null;
+      if (fresh) autofill(current => ({
+        ...current,
+        ...(untouched(current, 'senderName') && defaults.senderName ? { senderName: defaults.senderName } : {}),
+        ...(untouched(current, 'senderDetails') && defaults.senderDetails ? { senderDetails: defaults.senderDetails } : {}),
+        ...(untouched(current, 'dueDate') && Number.isInteger(defaults.dueDays) ? { dueDate: laterDate(current.issueDate, defaults.dueDays) } : {}),
+        lines: rate.current ? current.lines.map(line => line.price === '' ? { ...line, price: moneyInput(rate.current) } : line) : current.lines,
+      }));
+    }).catch(() => { /* filling in is a convenience; the form works without it */ });
+    return () => controller.abort();
+  }, []);
+  const lookUp = async value => {
+    const name = value.trim();
+    if (!name || name.toLowerCase() === looked.current) return;
+    looked.current = name.toLowerCase(); setProblem('');
+    try {
+      const result = await api.helperPrefill({ name, timeZone: draftRef.current.timeZone });
+      if (looked.current !== name.toLowerCase()) return;
+      if (Number.isSafeInteger(result.rateCents)) rate.current = result.rateCents;
+      const family = result.family, sender = result.sender;
+      setDraft(current => ({
+        ...current,
+        ...(family ? {
+          recipientName: current.recipientName || family.recipientName, studentName: current.studentName || family.studentName,
+          recipientEmail: current.recipientEmail || family.recipientEmail, recipientAddress: current.recipientAddress || family.recipientAddress,
+          ...(untouched(current, 'currency') && family.currency ? { currency: family.currency, ...(family.currency !== 'USD' ? { allowOnline: false } : {}) } : {}),
+        } : {}),
+        ...(sender && untouched(current, 'senderName') && sender.senderName ? { senderName: sender.senderName } : {}),
+        ...(sender && untouched(current, 'senderDetails') && sender.senderDetails ? { senderDetails: sender.senderDetails } : {}),
+        ...(untouched(current, 'dueDate') && Number.isInteger(result.dueDays) ? { dueDate: laterDate(current.issueDate, result.dueDays) } : {}),
+        lines: rate.current ? current.lines.map(line => line.price === '' ? { ...line, price: moneyInput(rate.current) } : line) : current.lines,
+      }));
+      setNote(family ? `Filled in from the last invoice for ${family.studentName || family.recipientName}. Check the details before you issue.` : '');
+      setHint(result.lessons?.length ? { name: family?.studentName || name, lessons: result.lessons } : null);
+    } catch { looked.current = ''; }
+  };
+  const addCalendar = () => {
+    if (!hint) return;
+    setDraft(current => ({ ...current, lines: addLines(current.lines, hint.lessons.map(lesson => formLine({ description: `Tutoring lesson · ${shortDate(lesson.date)} · ${lesson.minutes} minutes`, quantity: 1 }, rate.current))) }));
+    setNote(`Added ${hint.lessons.length} lesson${hint.lessons.length === 1 ? '' : 's'} from your calendar.`); setHint(null);
+  };
+  const fill = async () => {
+    const text = ask.trim();
+    if (!text || text === asked.current || filling) return;
+    asked.current = text; setFilling(true); setProblem(''); setNote('');
+    const current = draftRef.current;
+    const typed = current.lines.map(line => parseMoney(line.price)).find(cents => cents > 0);
+    try {
+      const result = await api.helperFill({ text, currency: current.currency, rateCents: rate.current || typed || undefined, issueDate: current.issueDate, names: [current.recipientName, current.studentName, ...people.students, ...people.recipients].filter(Boolean).slice(0, 200) });
+      setDraft(latest => ({
+        ...latest,
+        lines: addLines(latest.lines, result.lines.map(line => formLine(line, null))),
+        ...(result.dueDate ? { dueDate: result.dueDate } : {}),
+        ...(!latest.notes.trim() && result.note ? { notes: result.note } : {}),
+      }));
+      const missing = result.lines.some(line => !Number.isSafeInteger(line.unitCents));
+      setNote(`Filled in ${result.lines.length} item${result.lines.length === 1 ? '' : 's'} below.${missing ? ' Add the prices that are blank.' : ''} Check them before you issue.`);
+    } catch (failure) { asked.current = ''; setProblem(failure.message || 'That could not be filled in. Please try again.'); }
+    finally { setFilling(false); }
+  };
+  return { people, hint, ask, setAsk, filling, note, problem, lookUp, addCalendar, fill };
+}
+
+function InvoiceDraft({ draft, setDraft, settings, disabled, autofill, initial }) {
+  const helper = useInvoiceHelper({ draft, setDraft, autofill, initial });
   const set = (name, value) => setDraft(current => ({ ...current, [name]: value, ...(name === 'currency' && !(settings?.supportedCurrencies || ['USD']).includes(value) ? { allowOnline: false } : {}) }));
   const line = (index, name, value) => setDraft(current => ({ ...current, lines: current.lines.map((item, position) => position === index ? { ...item, [name]: value } : item) }));
   const setupHelp = settings?.reason || (settings?.connected && settings.onboardingComplete
@@ -79,13 +165,19 @@ function InvoiceDraft({ draft, setDraft, settings, disabled }) {
     : settings?.connected ? 'Continue payment setup from Invoices to enable online payment.'
       : 'Connect payments from Invoices to enable online payment.');
   return <fieldset disabled={disabled} className='space-y-5 disabled:opacity-70'>
+    <datalist id='invoice-recipients'>{helper.people.recipients.map(name => <option key={name} value={name} />)}</datalist>
+    <datalist id='invoice-students'>{helper.people.students.map(name => <option key={name} value={name} />)}</datalist>
     <section className='rounded-2xl border border-slate-200 bg-white p-4 sm:p-6'><h2 className='mb-4 text-lg font-bold'>Invoice details</h2><div className='grid gap-4 sm:grid-cols-2'>
-      <TextField title='Bill to' value={draft.recipientName} onChange={value => set('recipientName', value)} maxLength={160} required />
+      <TextField title='Bill to' value={draft.recipientName} onChange={value => set('recipientName', value)} onBlur={event => helper.lookUp(event.target.value)} list='invoice-recipients' autoComplete='off' maxLength={160} required />
+      <TextField title='Student' optional value={draft.studentName} onChange={value => set('studentName', value)} onBlur={event => helper.lookUp(event.target.value)} list='invoice-students' maxLength={160} autoComplete='off' />
       <TextField title='Your name or business' value={draft.senderName} onChange={value => set('senderName', value)} maxLength={160} autoComplete='organization' required />
-      <div className='grid grid-cols-2 gap-3 sm:col-span-2'><TextField title='Invoice date' value={draft.issueDate} onChange={value => set('issueDate', value)} type='date' required min='2000-01-01' max='2099-12-31' /><TextField title='Due date' value={draft.dueDate} onChange={value => set('dueDate', value)} type='date' required min={draft.issueDate} max='2099-12-31' /></div>
-      <details className='rounded-xl border border-slate-200 sm:col-span-2'><summary className='min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-slate-700'>Contact details and student <span className='font-normal text-slate-500'>(optional)</span></summary><div className='grid gap-4 border-t border-slate-100 p-3 sm:grid-cols-2'><TextField title='Recipient email' optional value={draft.recipientEmail} onChange={value => set('recipientEmail', value)} type='email' maxLength={254} autoComplete='off' /><TextField title='Student' optional value={draft.studentName} onChange={value => set('studentName', value)} maxLength={160} autoComplete='off' /><TextField title='Your contact details' optional value={draft.senderDetails} onChange={value => set('senderDetails', value)} maxLength={600} multiline /><TextField title='Recipient address' optional value={draft.recipientAddress} onChange={value => set('recipientAddress', value)} maxLength={600} multiline /></div></details>
+      <div className='grid grid-cols-2 gap-3'><TextField title='Invoice date' value={draft.issueDate} onChange={value => set('issueDate', value)} type='date' required min='2000-01-01' max='2099-12-31' /><TextField title='Due date' value={draft.dueDate} onChange={value => set('dueDate', value)} type='date' required min={draft.issueDate} max='2099-12-31' /></div>
+      {helper.note && <p role='status' className='text-sm leading-6 text-violet-800 sm:col-span-2'>{helper.note}</p>}
+      <details className='rounded-xl border border-slate-200 sm:col-span-2'><summary className='min-h-11 cursor-pointer px-3 py-3 text-sm font-semibold text-slate-700'>Contact details <span className='font-normal text-slate-500'>(optional)</span></summary><div className='grid gap-4 border-t border-slate-100 p-3 sm:grid-cols-2'><TextField title='Recipient email' optional value={draft.recipientEmail} onChange={value => set('recipientEmail', value)} type='email' maxLength={254} autoComplete='off' /><TextField title='Your contact details' optional value={draft.senderDetails} onChange={value => set('senderDetails', value)} maxLength={600} multiline /><TextField title='Recipient address' optional value={draft.recipientAddress} onChange={value => set('recipientAddress', value)} maxLength={600} multiline /></div></details>
     </div></section>
     <section className='rounded-2xl border border-slate-200 bg-white p-4 sm:p-6'><div className='mb-4 flex flex-wrap items-end justify-between gap-3'><h2 className='text-lg font-bold'>Lesson fees</h2><label className='w-32'><span className={label}>Currency</span><select aria-label='Currency' value={draft.currency} onChange={event => set('currency', event.target.value)} className={field}>{INVOICE_CURRENCIES.map(currency => <option key={currency}>{currency}</option>)}</select></label></div>
+      {helper.people.writing && <div className='mb-4 rounded-xl border border-violet-200 bg-violet-50 p-3 sm:p-4'><label className='block'><span className={`${label} flex items-center gap-2`}><Sparkles aria-hidden='true' className='h-4 w-4 text-violet-600' />What are you billing for? <span className='font-normal text-slate-500'>(optional)</span></span><input type='text' value={helper.ask} onChange={event => helper.setAsk(event.target.value)} onBlur={helper.fill} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); helper.fill(); } }} enterKeyHint='done' maxLength={600} placeholder='For example: 4 lessons in November at $60, plus a $15 workbook' className={field} /></label><p role='status' aria-live='polite' className='mt-2 text-xs leading-5 text-slate-600'>{helper.filling ? 'Filling in the items…' : helper.problem || 'Press Enter and the items below fill themselves in. You can change anything after.'}</p></div>}
+      {helper.hint && <div className='mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3'><p className='text-sm leading-6 text-slate-700'>{helper.hint.lessons.length} lesson{helper.hint.lessons.length === 1 ? '' : 's'} with {helper.hint.name} on your calendar since the last invoice.</p><button type='button' onClick={helper.addCalendar} className={secondary}><CalendarPlus aria-hidden='true' className='h-4 w-4' />Add {helper.hint.lessons.length === 1 ? 'it' : 'them'}</button></div>}
       <ol className='space-y-4'>{draft.lines.map((item, index) => <li key={index} className='rounded-xl border border-slate-200 p-3 sm:p-4'><TextField title={`Item ${index + 1}`} value={item.description} onChange={value => line(index, 'description', value)} maxLength={240} required /><div className='mt-3 grid grid-cols-[5rem_minmax(0,1fr)_auto] items-end gap-3 sm:grid-cols-[6rem_10rem_1fr_auto]'><TextField title='Quantity' type='number' min='1' max='1000' step='1' value={item.quantity} onChange={value => line(index, 'quantity', value)} required /><TextField title={`Price (${draft.currency})`} inputMode='decimal' value={item.price} onChange={value => line(index, 'price', value)} placeholder='0.00' required /><p className='hidden pb-3 text-right text-sm font-semibold tabular-nums sm:block'>{money((parseMoney(item.price) || 0) * (Number(item.quantity) || 0), draft.currency)}</p><button type='button' aria-label={`Remove item ${index + 1}`} title={`Remove item ${index + 1}`} disabled={draft.lines.length === 1} className={`${button} border border-slate-200 p-2 text-slate-600 hover:bg-slate-50`} onClick={() => set('lines', draft.lines.filter((_value, position) => position !== index))}><Trash2 className='h-4 w-4' aria-hidden='true' /></button></div></li>)}</ol>
       <div className='mt-4 flex flex-wrap items-center justify-between gap-4'><button type='button' disabled={draft.lines.length >= MAX_INVOICE_LINES} onClick={() => set('lines', [...draft.lines, { description: '', quantity: '1', price: '' }])} className={secondary}><Plus aria-hidden='true' className='h-4 w-4' />Add item</button><p className='text-lg font-bold tabular-nums'>Total {money(draftTotal(draft), draft.currency)} <span className='text-xs font-normal text-slate-600'>{draft.currency}</span></p></div>
     </section>
@@ -127,7 +219,7 @@ function InvoiceSharing({ invoice, busy, onEmail, onCopy, testMode }) {
 
 function InvoiceDetail({ id, tutor }) {
   const isNew = id === 'new';
-  const [invoice, setInvoice] = useState(null), [draft, setDraft] = useState(() => isNew ? draftFor(tutor) : null), [savedDraft, setSavedDraft] = useState(() => isNew ? JSON.stringify(draft) : null), [settings, setSettings] = useState(null), [loading, setLoading] = useState(!isNew), [error, setError] = useState(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(null), [paymentOpen, setPaymentOpen] = useState(false), [payment, setPayment] = useState({ amount: '', date: localDate(), method: 'cash', note: '' });
+  const [invoice, setInvoice] = useState(null), [draft, setDraft] = useState(() => isNew ? draftFor(tutor) : null), [savedDraft, setSavedDraft] = useState(() => isNew ? JSON.stringify(draft) : null), [settings, setSettings] = useState(null), [loading, setLoading] = useState(!isNew), [error, setError] = useState(null), [message, setMessage] = useState(''), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState(null), [paymentOpen, setPaymentOpen] = useState(false), [payment, setPayment] = useState({ amount: '', date: localDate(), method: 'cash', note: '' }), [downloading, setDownloading] = useState(null), [initial] = useState(() => isNew ? draft : null);
   const alive = useRef(true), busyRef = useRef(false), paymentId = useRef(null), refundId = useRef(null), draftRef = useRef(draft), savedRef = useRef(savedDraft), invoiceRef = useRef(invoice), confirmation = useRef(null), confirmationOpener = useRef(null);
   draftRef.current = draft; savedRef.current = savedDraft; invoiceRef.current = invoice;
   const dirty = draft && JSON.stringify(draft) !== savedDraft;
@@ -141,6 +233,25 @@ function InvoiceDetail({ id, tutor }) {
       paymentId.current = null; setPaymentOpen(false); setPayment({ amount: '', date: localDate(), method: 'cash', note: '' }); setError(null); setMessage('Payment recorded.');
     } else if (current.pendingPayment?.id === paymentId.current) setPaymentOpen(false);
     if (refundId.current && current.refunds?.some(item => item.id === refundId.current)) { refundId.current = null; setError(null); setMessage('Refund requested. Status updates after Stripe confirms it.'); }
+  };
+  // Fills in a new invoice without counting as an unsaved change when nothing was typed yet.
+  const autofill = update => {
+    const pristine = !dirtyNow(), next = update(draftRef.current);
+    setDraft(next); draftRef.current = next;
+    if (pristine && !invoiceRef.current) { const signature = JSON.stringify(next); setSavedDraft(signature); savedRef.current = signature; }
+  };
+  // A Word or PDF copy of a saved invoice, made the same way as progress reports. A draft with
+  // changes is saved first so the file matches what is on screen.
+  const download = async kind => {
+    if (busyRef.current || downloading) return;
+    setDownloading(kind); setError(null);
+    try {
+      let current = invoiceRef.current;
+      if (current?.state === 'draft' && dirtyNow()) { current = await persist(); if (alive.current) { accept(current); setMessage('Draft saved.'); } }
+      const { downloadInvoice } = await import('./exporters.js');
+      await downloadInvoice(current, kind);
+    } catch (failure) { if (alive.current) setError(failure); }
+    finally { if (alive.current) setDownloading(null); }
   };
   const askConfirm = value => { confirmationOpener.current = document.activeElement; setConfirm(value); };
   useEffect(() => {
@@ -215,12 +326,12 @@ function InvoiceDetail({ id, tutor }) {
   const pending = invoice?.pendingPayment || invoice?.pendingReversal || invoice?.pendingRefund;
   const canRecord = invoice?.state === 'issued' && invoice.balanceCents > 0 && !pending && (!invoice.allowOnline || Boolean(settings?.offlinePaymentsSupported));
   return <div className='invoice-print-shell mt-6 space-y-5'>
-    <div className='invoice-no-print'><Link to='/invoices' className={`${button} -ml-3 text-slate-600 hover:bg-slate-100`}><ArrowLeft aria-hidden='true' className='h-4 w-4' />Invoices</Link><div className='mt-3 flex flex-wrap items-start justify-between gap-4'><div><h1 className='text-2xl font-extrabold tracking-tight sm:text-3xl'>{issued ? invoice.number || 'Issuing invoice' : isNew ? 'New invoice' : 'Edit draft'}</h1><p className='mt-2 text-sm leading-6 text-slate-600'>{issued ? 'Your issued details stay in the invoice record.' : 'Save a draft first, or issue it when the details are ready.'}</p></div><div className='flex flex-wrap gap-2'>{!issued ? <><button type='button' disabled={busy || !dirty} onClick={save} className={secondary}>{busy ? 'Saving…' : 'Save draft'}</button><button type='button' disabled={busy} onClick={() => { try { payload(draft); setError(null); askConfirm('issue'); } catch (failure) { setError(failure); } }} className={primary}>Issue invoice</button></> : <><button type='button' disabled={busy} onClick={() => window.print()} className={secondary}><Printer aria-hidden='true' className='h-4 w-4' />Print / save PDF</button>{invoice.allowOnline && <button type='button' disabled={busy} onClick={() => run(() => api.syncInvoice(invoice.id), 'Payment status refreshed.')} className={secondary}>Refresh payment status</button>}</>}</div></div>
+    <div className='invoice-no-print'><Link to='/invoices' className={`${button} -ml-3 text-slate-600 hover:bg-slate-100`}><ArrowLeft aria-hidden='true' className='h-4 w-4' />Invoices</Link><div className='mt-3 flex flex-wrap items-start justify-between gap-4'><div><h1 className='text-2xl font-extrabold tracking-tight sm:text-3xl'>{issued ? invoice.number || 'Issuing invoice' : isNew ? 'New invoice' : 'Edit draft'}</h1><p className='mt-2 text-sm leading-6 text-slate-600'>{issued ? 'Your issued details stay in the invoice record.' : 'Save a draft first, or issue it when the details are ready.'}</p></div><div className='flex flex-wrap gap-2'>{!issued ? <><button type='button' disabled={busy || !dirty} onClick={save} className={secondary}>{busy ? 'Saving…' : 'Save draft'}</button><button type='button' disabled={busy} onClick={() => { try { payload(draft); setError(null); askConfirm('issue'); } catch (failure) { setError(failure); } }} className={primary}>Issue invoice</button></> : <><button type='button' disabled={busy} onClick={() => window.print()} className={secondary}><Printer aria-hidden='true' className='h-4 w-4' />Print</button>{invoice.allowOnline && <button type='button' disabled={busy} onClick={() => run(() => api.syncInvoice(invoice.id), 'Payment status refreshed.')} className={secondary}>Refresh payment status</button>}</>}{invoice && <><button type='button' disabled={busy || Boolean(downloading)} onClick={() => download('pdf')} className={secondary}><Download aria-hidden='true' className='h-4 w-4' />{downloading === 'pdf' ? 'Preparing…' : 'Download PDF'}</button><button type='button' disabled={busy || Boolean(downloading)} onClick={() => download('docx')} className={secondary}><Download aria-hidden='true' className='h-4 w-4' />{downloading === 'docx' ? 'Preparing…' : 'Download Word'}</button></>}</div></div>
       <p role='status' aria-live='polite' className='mt-3 min-h-6 text-sm text-slate-600'>{busy ? 'Saving your update…' : message || (!issued ? dirty ? 'Unsaved changes' : invoice ? 'Draft saved' : '' : '')}</p>
       {(draft.allowOnline || invoice?.allowOnline) && <TestMode settings={settings} invoice={invoice} />}<Notice error={error}>{error?.status === 409 && <button type='button' disabled={busy} onClick={reload} className={secondary}>Reload latest invoice</button>}{error?.status === 401 && <Link to='/login' className={secondary}>Sign in again</Link>}</Notice>
       {confirm === 'issue' && <div ref={confirmation} role='region' aria-label='Confirm issue invoice' tabIndex={-1} className='mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4'><h2 className='font-bold'>Issue this invoice?</h2><p className='mt-2 text-sm leading-6'>{draft.recipientName} · {money(draftTotal(draft), draft.currency)} {draft.currency}. The amount and recipient details will be kept as issued.{draft.allowOnline ? ' You will get a payment link to share.' : ''} No email is sent.</p><div className='mt-4 flex flex-wrap gap-2'><button type='button' disabled={busy} onClick={issue} className={primary}>{busy ? 'Issuing…' : 'Issue invoice'}</button><button type='button' disabled={busy} onClick={() => setConfirm(null)} className={secondary}>Keep editing</button></div></div>}
     </div>
-    {!issued ? <div className='invoice-no-print'><InvoiceDraft draft={draft} setDraft={setDraft} settings={settings} disabled={busy} /><div className='mt-5 flex flex-wrap items-center justify-between gap-3'><p className='text-xs leading-5 text-slate-500'>Only you can see a draft. Invoice details are shared through the payment link or a copy you provide.</p>{invoice && <button type='button' disabled={busy} onClick={() => askConfirm('delete')} className={`${button} text-rose-700 hover:bg-rose-50`}><Trash2 className='h-4 w-4' aria-hidden='true' />Delete draft</button>}</div></div> : <>
+    {!issued ? <div className='invoice-no-print'><InvoiceDraft draft={draft} setDraft={setDraft} settings={settings} disabled={busy} autofill={autofill} initial={initial} /><div className='mt-5 flex flex-wrap items-center justify-between gap-3'><p className='text-xs leading-5 text-slate-500'>Only you can see a draft. Invoice details are shared through the payment link or a copy you provide.</p>{invoice && <button type='button' disabled={busy} onClick={() => askConfirm('delete')} className={`${button} text-rose-700 hover:bg-rose-50`}><Trash2 className='h-4 w-4' aria-hidden='true' />Delete draft</button>}</div></div> : <>
       {invoice.state === 'issuing' && <div className='invoice-no-print rounded-xl border border-amber-200 bg-amber-50 p-4'><p className='text-sm leading-6'>Issuing has not finished yet. Retrying uses the same invoice and payment request.</p><button type='button' disabled={busy} onClick={() => run(() => api.issueInvoice(invoice.id, invoice.revision), 'Invoice issued.')} className={`${primary} mt-3`}>Finish issuing invoice</button></div>}
       {invoice.state === 'voiding' && <div className='invoice-no-print rounded-xl border border-amber-200 bg-amber-50 p-4'><p className='text-sm'>Voiding has not finished. Retry to disable the payment link.</p><button type='button' disabled={busy} onClick={() => run(() => api.voidInvoice(invoice.id, invoice.revision), 'Invoice voided.')} className={`${secondary} mt-3`}>Finish voiding invoice</button></div>}
       {invoice.state === 'issued' && invoice.allowOnline && invoice.online?.hostedInvoiceUrl && invoice.balanceCents > 0 && <InvoiceSharing

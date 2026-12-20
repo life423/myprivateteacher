@@ -4,7 +4,7 @@ import { fileName, reportForm } from './layout.js';
 const VIOLET = [0.357, 0.255, 0.776];
 
 // The standard PDF fonts cover Western European text; anything else becomes a close stand-in.
-const winAnsi = (value) => String(value)
+export const winAnsi = (value) => String(value)
   .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...')
   .replace(/[^\n\x20-\x7E\u00A0-\u00FF]/g, '');
 
@@ -85,10 +85,14 @@ export async function reportDocx(report) {
   return Packer.toBlob(doc);
 }
 
-export async function downloadReport(report, kind) {
-  const blob = kind === 'docx' ? await reportDocx(report) : await reportPdf(report);
+// Hands a finished file to the browser as a download. Invoices use this too.
+export function saveFile(blob, name) {
   const url = URL.createObjectURL(blob);
-  const link = Object.assign(document.createElement('a'), { href: url, download: fileName(report, kind) });
+  const link = Object.assign(document.createElement('a'), { href: url, download: name });
   document.body.append(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+export async function downloadReport(report, kind) {
+  saveFile(kind === 'docx' ? await reportDocx(report) : await reportPdf(report), fileName(report, kind));
 }
