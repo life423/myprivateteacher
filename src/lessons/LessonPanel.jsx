@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, Check, EyeOff, Flag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, EyeOff, FileText, Flag, Gamepad2, Sparkles } from 'lucide-react';
 import { Link, useNavigationGuard } from '../router.jsx';
 import LessonMaterials from './LessonMaterials.jsx';
 import TeachingMarks from '../whiteboard/materials/TeachingMarks.jsx';
+import { createLessonFromTemplate, listLessonTemplates } from './api.js';
 
 const button = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors duration-150 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40';
 const names = { review: 'Review', build: 'Build words', dictation: 'Dictation', read: 'Read' };
@@ -39,7 +40,40 @@ const savedWhen = (time) => {
   const date = new Date(time), today = new Date();
   return `Saved ${date.toDateString() === today.toDateString() ? 'today' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(date.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) })}`;
 };
-export default function LessonPanel({ runner, library = [], loadLibraryImage, onOpenMaterial, onAddMark, marksDisabled = false }) {
+// The ready-made lessons, one tap each: it makes (or reopens) the tutor's own copy and starts step 1.
+export function ReadyLessons({ runner }) {
+  const [templates, setTemplates] = useState(null), [error, setError] = useState(null), [opening, setOpening] = useState(null);
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    const controller = new AbortController();
+    listLessonTemplates({ signal: controller.signal }).then(items => { if (!controller.signal.aborted) setTemplates(items); })
+      .catch(failure => { if (!controller.signal.aborted && failure?.name !== 'AbortError') setError(failure.message || 'Ready-made lessons could not be loaded.'); });
+    return () => { live.current = false; controller.abort(); };
+  }, []);
+  const open = async (id) => {
+    if (opening) return;
+    setOpening(id); setError(null);
+    try { const copy = await createLessonFromTemplate(id); if (live.current) await runner.choose(copy.id, { start: true }); }
+    catch (failure) { if (live.current) setError(failure.message || 'That lesson could not be opened. Please try again.'); }
+    finally { if (live.current) setOpening(null); }
+  };
+  if (!templates?.length && !error) return null;
+  return <section aria-labelledby='ready-lessons-heading' className='space-y-2'>
+    <h4 id='ready-lessons-heading' className='flex items-center gap-1.5 text-sm font-bold text-slate-800'><Sparkles className='h-4 w-4 text-violet-600' aria-hidden='true' />Ready-made lessons</h4>
+    {error && <p role='alert' className='rounded-lg bg-rose-50 p-2 text-sm text-rose-800'>{error}</p>}
+    {templates?.length > 0 && <ul aria-label='Ready-made lessons' className='space-y-2'>{templates.map(item => <li key={item.id}><button type='button' data-ready-lesson={item.id} disabled={Boolean(opening) || runner.loading} onClick={() => open(item.id)} className={`${button} w-full justify-start border border-violet-100 bg-violet-50/40 text-left text-slate-800 hover:border-violet-300 hover:bg-violet-50`}>
+      <span className='flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-violet-600 px-1 text-[11px] font-bold text-white'>{item.order || <BookOpen className='h-3.5 w-3.5' aria-hidden='true' />}</span>
+      <span className='min-w-0 flex-1'>
+        <span className='block truncate'>{item.title}</span>
+        <span className='block truncate text-xs font-medium text-slate-500'>{opening === item.id ? 'Opening…' : [item.skill, `${item.activityCount} steps`].filter(Boolean).join(' · ')}</span>
+      </span>
+    </button></li>)}</ul>}
+  </section>;
+}
+const TOOL_ICONS = { worksheet: FileText, game: Gamepad2 };
+
+export default function LessonPanel({ runner, library = [], loadLibraryImage, onOpenMaterial, onAddMark, marksDisabled = false, toolsFor }) {
   const [selected, setSelected] = useState(0), [notesOpen, setNotesOpen] = useState(false);
   const { lesson, loading, busy, error, index } = runner;
   useEffect(() => { if (index >= 0) setSelected(index); }, [index]);
@@ -73,6 +107,7 @@ export default function LessonPanel({ runner, library = [], loadLibraryImage, on
               </span>
             </button></li>)}</ul>
           : !loading && listed && !error && <p className='rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-600'>No saved lessons on this account yet. Prepare one below and it will show here.</p>}
+        <ReadyLessons runner={runner} />
         <Link to='/lessons' className={`${button} w-full text-violet-800 underline underline-offset-4`}>Prepare a new lesson</Link>
       </> : <>
         <label className='block text-sm font-semibold text-slate-600'>Activity<select aria-label='Lesson activity' disabled={busy || loading || !runner.ready} value={selected} onChange={event => { const next = Number(event.target.value); setSelected(next); void runner.activate(next); }} className='mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-800'>{lesson.activities.map((item, number) => <option key={item.id} value={number}>{number + 1}. {item.title || names[item.type]}</option>)}</select></label>
@@ -81,6 +116,7 @@ export default function LessonPanel({ runner, library = [], loadLibraryImage, on
             <p className='text-xs font-bold uppercase tracking-wide text-violet-700'>{names[activity.type]}</p>
             <h3 className='text-xl font-bold leading-7 text-slate-900 [overflow-wrap:anywhere]'>{activity.title || names[activity.type]}</h3>
             <LessonMaterials key={`${lesson.id}:${activity.id}`} lesson={lesson} activity={activity} activityIndex={selected} library={library} loadLibraryImage={loadLibraryImage} onOpenMaterial={onOpenMaterial} disabled={busy || loading || !runner.ready} />
+            {toolsFor && toolsFor(activity).length > 0 && <div className='flex flex-wrap gap-2'>{toolsFor(activity).map(tool => { const Icon = TOOL_ICONS[tool.kind] || BookOpen; return <button key={tool.key} type='button' data-step-tool={tool.kind} disabled={tool.disabled || busy || loading || !runner.ready || index !== selected} onClick={tool.onClick} title={index !== selected ? 'Start this activity first' : tool.aria} className={`${button} border border-violet-200 bg-white text-violet-800 hover:bg-violet-50`}><Icon className='h-4 w-4' aria-hidden='true' />{tool.kind === 'worksheet' ? `Open ${tool.label}` : tool.label}</button>; })}</div>}
             {activity.marks?.length > 0 && <div>
               <h4 className='mb-2 text-sm font-semibold text-slate-700'>Prepared teaching marks</h4>
               <TeachingMarks key={`${lesson.id}:${activity.id}`} label='Prepared teaching marks' marks={activity.marks} onAdd={onAddMark} disabled={marksDisabled || busy || loading || !runner.ready || index !== selected || !onAddMark} />

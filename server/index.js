@@ -19,6 +19,7 @@ import { lessonRoutes } from './lessonRoutes.js';
 import { connectUploads } from './uploads.js';
 import { uploadRoutes } from './uploadRoutes.js';
 import { connectLessonTemplates, templateRoutes } from './lessonTemplates.js';
+import { withStarterLessons } from './starterLessons/index.js';
 import { connectScheduling } from './scheduling.js';
 import { schedulingRoutes } from './schedulingRoutes.js';
 import { connectLessonNotes } from './lessonNotes.js';
@@ -458,7 +459,7 @@ export function start(port = PORT) {
   warmDatabase(process.env.MONGODB_URI); // connect now, not on the first visitor's request
   const cloudLibrary = connectLibrary();
   const library = withStarterWorksheets(cloudLibrary); // the starter worksheets, plus the cloud cards when connected
-  const templates = connectLessonTemplates();
+  const templates = withStarterLessons(connectLessonTemplates()); // the ready-made lessons, plus the cloud's when connected
   let lessons = null, scheduling = null, invoices = null, lessonNotes = null, uploads = null, progressReports = null;
   const accounts = connectAccounts({ beforeDelete: async id => {
     // Close payable links before removing the private records they belong to.

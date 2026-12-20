@@ -77,11 +77,12 @@ export function IncludedLessons({ onAuthenticationRequired }) {
   };
   return <section aria-labelledby='included-lessons-heading' className='min-w-0'>
     <h2 id='included-lessons-heading' className='text-lg font-bold'>Included lessons</h2>
-    <p className='mb-3 mt-1 text-sm leading-6 text-slate-600'>A starting point you can make your own. Your changes and review notes stay private.</p>
+    <p className='mb-3 mt-1 text-sm leading-6 text-slate-600'>Ready to teach in order, from short a to bossy r, or to make your own. Each opens in the classroom with its tiles, sound boxes, mouth card, pictures, worksheet and game. Your changes and review notes stay private.</p>
     <ErrorNotice error={error}><button type='button' onClick={() => setAttempt((value) => value + 1)} className={secondary}>Retry included lessons</button></ErrorNotice>
     <ErrorNotice error={copyError} />
-    {templates === null ? <p role='status' className='mt-3 text-sm text-slate-500'>{error ? 'Included lessons could not be loaded. Your own lessons are still available below.' : 'Loading included lessons…'}</p> : templates.length ? <ul className='mt-3 grid gap-3'>
+    {templates === null ? <p role='status' className='mt-3 text-sm text-slate-500'>{error ? 'Included lessons could not be loaded. Your own lessons are still available below.' : 'Loading included lessons…'}</p> : templates.length ? <ul className='mt-3 grid gap-3 xl:grid-cols-2'>
       {templates.map((template) => <li key={template.id}><article className='rounded-2xl border border-violet-200 bg-white p-4 shadow-sm sm:p-5'>
+        {template.order && <p className='mb-1 text-xs font-bold uppercase tracking-wide text-violet-700'>Lesson {template.order} · {template.skill}</p>}
         <div className='flex flex-wrap items-start justify-between gap-2'><h3 className='min-w-0 break-words text-base font-bold text-slate-900'>{template.title}</h3><span className='shrink-0 rounded-full bg-violet-50 px-2 py-1 text-xs font-semibold text-violet-700'>Included</span></div>
         <p className='mt-2 text-sm leading-6 text-slate-600'>{template.description}</p>
         <p className='mt-3 text-xs leading-5 text-slate-500'><span className='font-semibold text-slate-700'>Already taught: </span>{template.knownLetters.join(' · ')}</p>
@@ -170,6 +171,31 @@ function CardPicker({ selected, onChange }) {
       </div>{!matches.length && <p className='py-4 text-sm text-slate-600'>No cards match. Try another sound or collection.</p>}</>}
     </div>
   </details>;
+}
+
+const GAME_CHOICES = [['', 'No game'], ['phoneme', 'Phoneme Pop'], ['ladder', 'Word Ladder (choose a chain in class)'], ['bingo', 'Sound Bingo (set up in class)'], ['bridge', 'Alphabet Bridge']];
+const gameLabel = (value) => { const [id, option] = value.split(':'); const name = GAME_CHOICES.find(([choice]) => choice === id)?.[1].replace(/ \(.*\)$/, '') || value; return option ? `${name}: ${option}` : name; };
+// What This lesson offers while the activity is open: mouth cards for its sounds, a starter worksheet and a game.
+function LessonTools({ activity, onChange }) {
+  const [sheets, setSheets] = useState([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    getLessonCatalog({ signal: controller.signal }).then((cards) => {
+      if (controller.signal.aborted) return;
+      const docs = new Map();
+      for (const card of cards) { const match = card.kind === 'worksheet' && /^starter-(.+)-1$/.exec(card.id); if (match) docs.set(match[1], card.title.replace(/ \(Page \d+\)$/, '')); }
+      setSheets([...docs]);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, []);
+  const games = activity.game && !GAME_CHOICES.some(([value]) => value === activity.game) ? [...GAME_CHOICES, [activity.game, gameLabel(activity.game)]] : GAME_CHOICES;
+  const worksheetChoices = activity.worksheet && !sheets.some(([id]) => id === activity.worksheet) ? [...sheets, [activity.worksheet, activity.worksheet]] : sheets;
+  return <div className='grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2'>
+    <p className='text-sm font-semibold text-slate-700 sm:col-span-2'>In This lesson while teaching <span className='font-normal text-slate-600'>(optional, one tap each)</span></p>
+    <label className='block'><span className={label}>Starter worksheet</span><select value={activity.worksheet || ''} onChange={(event) => onChange({ worksheet: event.target.value })} className={input}><option value=''>No worksheet</option>{worksheetChoices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+    <label className='block'><span className={label}>Game</span><select value={activity.game || ''} onChange={(event) => onChange({ game: event.target.value })} className={input}>{games.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+    {activity.sounds?.length > 0 && <p className='flex flex-wrap items-center gap-2 text-sm text-slate-700 sm:col-span-2'><span className='font-semibold'>Mouth cards for:</span>{activity.sounds.join(', ')}<button type='button' onClick={() => onChange({ sounds: [] })} className='min-h-9 rounded-lg px-2 text-xs font-semibold text-slate-600 underline hover:text-rose-700'>Remove</button></p>}
+  </div>;
 }
 
 function LessonEditor({ id, clientId }) {
@@ -345,6 +371,7 @@ function LessonEditor({ id, clientId }) {
             <p className='text-sm leading-6 text-slate-600'>{current.marks?.length ? `Selected: ${current.marks.map(id => getTeachingMark(id)?.label).filter(Boolean).join(', ')}. Save the lesson to keep this selection.` : 'No marks selected. You can also find the full set in Materials → Letters during a lesson.'}</p>
             </div>
           </details>
+          <LessonTools activity={current} onChange={(patch) => editActivity(current.id, patch)} />
           <label className='block'><span className={label}>Directions for you <span className='font-normal text-slate-600'>(private, optional)</span></span><textarea value={current.directions} maxLength={2000} rows={3} onChange={(event) => editActivity(current.id, { directions: event.target.value })} placeholder={current.type === 'build' ? 'Model building cat. Ask the student to change c to m, then read the new word.' : 'What will you model? What will your student practise?'} className={`${input} resize-y`} /></label>
           </section>
           <details open={current.reviewNextTime || Boolean(current.reviewNote) || undefined} className='rounded-xl border border-slate-200 p-3'><summary className='min-h-11 cursor-pointer py-3 text-sm font-semibold text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-500'>Review notes <span className='font-normal text-slate-600'>· For next time</span></summary><label className='flex min-h-11 cursor-pointer items-center gap-2 text-sm font-semibold text-slate-800'><input type='checkbox' checked={current.reviewNextTime} onChange={(event) => editActivity(current.id, { reviewNextTime: event.target.checked })} className='h-5 w-5 shrink-0 accent-violet-600' />Review next time</label><label className='mt-1 block'><span className={label}>Review note <span className='font-normal text-slate-600'>(private)</span></span><textarea value={current.reviewNote} maxLength={1000} rows={2} onChange={(event) => editActivity(current.id, { reviewNote: event.target.value })} placeholder='What would you like to revisit?' className={`${input} resize-y`} /></label></details>

@@ -39,6 +39,10 @@ const contentOf = doc => ({
   // Nonempty marks remain in the hash, so reviewed sources stay immutable.
   activities: cleanLessonInput(doc).activities.map(activity => {
     if (activity.marks.length === 0) delete activity.marks;
+    // The same for the later tutor helpers: unset, they leave published hashes unchanged.
+    if (activity.sounds.length === 0) delete activity.sounds;
+    if (!activity.worksheet) delete activity.worksheet;
+    if (!activity.game) delete activity.game;
     return activity;
   }),
   assets: doc.assets.map(({ id, w, h, type, bytes, sha256, purpose, renderHash }) => ({ id, w, h, type, bytes, sha256, ...(doc.schemaVersion === 2 ? { purpose, renderHash } : {}) })),

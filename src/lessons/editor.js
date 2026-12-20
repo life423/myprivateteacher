@@ -9,9 +9,9 @@ export const MAX_ACTIVITIES = MAX_LESSON_ACTIVITIES;
 export const MAX_ASSETS = MAX_LESSON_ASSETS;
 const copy = (value) => JSON.parse(JSON.stringify(value));
 export function activity(type, id = crypto.randomUUID()) {
-  return { id, type, title: ACTIVITY_TYPES[type].title, directions: '', targets: '', letters: '', cardIds: [], assetIds: [], marks: [], boxes: 0, reviewNextTime: false, reviewNote: '' };
+  return { id, type, title: ACTIVITY_TYPES[type].title, directions: '', targets: '', letters: '', cardIds: [], assetIds: [], marks: [], sounds: [], worksheet: '', game: '', boxes: 0, reviewNextTime: false, reviewNote: '' };
 }
-const editableLesson = (lesson) => ({ title: lesson.title, activities: copy(lesson.activities || []).map(item => ({ ...item, marks: item.marks || [] })) });
+const editableLesson = (lesson) => ({ title: lesson.title, activities: copy(lesson.activities || []).map(item => ({ ...item, marks: item.marks || [], sounds: item.sounds || [], worksheet: item.worksheet || '', game: item.game || '' })) });
 const fingerprint = (document) => JSON.stringify(editableLesson(document));
 export function loadedEditor(lesson) {
   const draft = editableLesson(lesson);
