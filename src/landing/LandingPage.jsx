@@ -13,8 +13,6 @@ import SiteHeader from './SiteHeader.jsx';
 import SiteFooter from './SiteFooter.jsx';
 import GamesSpotlight from './GamesSpotlight.jsx';
 import { focusRing, sectionLabel } from './ui.js';
-import { useAccount } from '../account/account.js';
-import { DESK } from '../account/TeacherNav.jsx';
 import './landing.css';
 
 // The public home page: what My Private Teacher is, for the tutors who teach with it, with a
@@ -23,7 +21,6 @@ const START = '/whiteboard/teach'; // free during early access: sign in with Goo
 
 
 export default function LandingPage() {
-  const { tutor } = useAccount();
   const [demoOpen, setDemoOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   const demoTriggerRef = useRef(null);
@@ -53,19 +50,14 @@ export default function LandingPage() {
               A live lesson space for structured literacy. You and your student share letter tiles, sound boxes, video and reading games, in real time.
             </p>
             <div className='mt-10 flex flex-col items-stretch justify-center gap-4 sm:flex-row sm:items-center sm:gap-6'>
-              {/* Signed in, the hero's main button takes a tutor back to their desk. */}
-              <Link to={tutor ? DESK.to : START} data-hero-start className={`tile-go tile-go-md ${focusRing}`}>
-                {tutor ? `Go to ${DESK.label.toLowerCase()}` : 'Start teaching free'} <ArrowRight className='tile-arrow h-5 w-5 shrink-0' aria-hidden='true' />
+              <Link to={START} data-hero-start className={`tile-go tile-go-md ${focusRing}`}>
+                Start teaching free <ArrowRight className='tile-arrow h-5 w-5 shrink-0' aria-hidden='true' />
               </Link>
               <button ref={demoTriggerRef} type='button' onClick={() => setDemoOpen(true)} className={`tile-quiet ${focusRing}`}>
                 <PlayCircle className='h-5 w-5 shrink-0' aria-hidden='true' /> Watch the 30-second demo
               </button>
             </div>
-            <p className='mt-6 text-sm leading-5 text-slate-600'>
-              {tutor
-                ? <>Signed in as {tutor.name || tutor.email} · Your lessons, calendar, invoices and reports</>
-                : 'Free for tutors and students during early access · Sign in with Google'}
-            </p>
+            <p className='mt-6 text-sm leading-5 text-slate-600'>Free for tutors and students during early access · Sign in with Google</p>
             {/* Students: one quiet line under the tutor's actions, next to the header's amber button. */}
             <p className='mt-3 flex flex-wrap items-center justify-center gap-x-2 text-[15px] text-slate-700'>
               <span>Joining as a student?</span>
@@ -97,7 +89,7 @@ export default function LandingPage() {
       </main>
 
       <SiteFooter />
-      <StickyStart to={tutor ? DESK.to : START} label={tutor ? `Go to ${DESK.label.toLowerCase()}` : undefined} />
+      <StickyStart to={START} />
       <LessonDemoDialog open={demoOpen} onClose={() => setDemoOpen(false)} returnFocusRef={demoTriggerRef} />
       <LandingDialog open={joinOpen} onClose={() => setJoinOpen(false)} onOpen={() => joinFormRef.current?.open()} returnFocusRef={joinReturnRef} title='Join a lesson' keepMounted>
         <div className='p-4 sm:p-5'><LessonJoinForm ref={joinFormRef} /></div>
