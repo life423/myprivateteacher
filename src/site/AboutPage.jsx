@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Mail } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { LEGAL } from '../legal/facts.js';
@@ -22,25 +22,28 @@ const BELIEFS = [
   { tile: 'ee', kind: 'team', text: 'Practice should be free for students, at home as well as in lessons.' },
 ];
 
-// Adds .is-seen once the element is half in view, so a one-time effect plays when it is seen.
+// True once the element is half in view (kept in state, so a re-render keeps it), so a one-time
+// effect plays when it is seen.
 function useSeen() {
   const ref = useRef(null);
+  const [seen, setSeen] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === 'undefined') return undefined;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
-      el.classList.add('is-seen');
+      setSeen(true);
       observer.disconnect();
     }, { threshold: 0.5 });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  return ref;
+  return [ref, seen];
 }
 
 export default function AboutPage() {
-  const ruleRef = useSeen();
+  const [ruleRef, ruleSeen] = useSeen();
+  const [nameRef, nameSeen] = useSeen();
   return (
     <SitePage current='about'>
       <PageTop
@@ -53,6 +56,7 @@ export default function AboutPage() {
 
       <section aria-labelledby='founders' className='bg-[#f8f3ed] py-section'>
         <div className='mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[9fr_7fr] lg:items-start lg:gap-12'>
+          <div className='min-w-0'>
           <figure className='relative mx-auto mb-3 w-full max-w-sm sm:mb-4 lg:mb-0 lg:mt-8 lg:max-w-none'>
             {/* An amber vowel-tile block behind the portrait, offset like a tile's deeper edge, ties the photo to the site's sound colors. */}
             <div aria-hidden='true' className='absolute inset-0 translate-x-3 translate-y-3 rounded-[28px] border-2 border-b-[6px] border-tile-vowel-edge bg-tile-vowel sm:translate-x-4 sm:translate-y-4' />
@@ -61,10 +65,24 @@ export default function AboutPage() {
                 alt={`${FOUNDER.name} in a navy blazer in front of a bookshelf`} className='block aspect-[2/3] h-auto w-full object-cover' />
             </div>
           </figure>
+            {/* Desktop only, in the space under the photo: her name split into its sounds, the way she
+                teaches every word. "nn" is one tile because it is one sound. The tiles drop into their
+                boxes once when seen. */}
+            <div ref={nameRef} className={`name-sounds mt-14 hidden flex-col items-center gap-3 lg:flex ${nameSeen ? 'is-seen' : ''}`}>
+              <div className='flex gap-2 text-3xl' aria-hidden='true'>
+                {FOUNDER.nameSounds.map(({ sound, kind }, i) => (
+                  <span key={sound} className='site-art-box !h-[2.1em] !w-[2.3em]'>
+                    <span className='name-sound' style={{ '--i': i }}><LetterTile kind={kind}>{sound}</LetterTile></span>
+                  </span>
+                ))}
+              </div>
+              <p className='text-sm font-semibold text-[#7a5a44]'>{FOUNDER.firstName}: {FOUNDER.nameSounds.length} sounds, {FOUNDER.nameSounds.map((s) => s.sound).join('').length} letters. How she teaches every word.</p>
+            </div>
+          </div>
           <div className='min-w-0 [overflow-wrap:anywhere]'>
             <p className='text-sm font-semibold text-[#7a5a44]'>Who designed it</p>
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
-            <div ref={ruleRef} className='founder-rule relative mt-6 pl-6'>
+            <div ref={ruleRef} className={`founder-rule relative mt-6 pl-6 ${ruleSeen ? 'is-seen' : ''}`}>
               <p className='font-head text-card font-semibold text-[#181e2c]'>
                 Meet {FOUNDER.name}<span className='font-normal text-[#7a5a44]'>, {FOUNDER.degree}</span>
               </p>
