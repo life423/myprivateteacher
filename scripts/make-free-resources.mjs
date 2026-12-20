@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { FREE_RESOURCES, LESSON_PARTS, SCOPE_AND_SEQUENCE } from '../shared/freeResources.js';
+import {
+  FREE_RESOURCES, LESSON_PARTS, NONSENSE_WORDS, SCOPE_AND_SEQUENCE, SENTENCE_LADDERS, SPELLING_ANSWERS, SPELLING_PRACTICE, SPELLING_RULES, SYLLABLE_SORT, SYLLABLE_TYPES,
+} from '../shared/freeResources.js';
 
 const args = process.argv.slice(2);
 const browserChannel = args.includes('--browser') ? args[args.indexOf('--browser') + 1] : undefined;
@@ -76,7 +78,44 @@ main { flex: 1; display: flex; flex-direction: column; }
 .seq .ready { display: inline-block; font-size: 9px; font-weight: 700; color: #6d28d9; background: #f5f3ff; border-radius: 6px; padding: 1px 5px; margin-left: 4px; vertical-align: 1px; }
 .log .seq td { height: 34px; padding: 0 6px; } .log .seq .d { width: 18%; } .log .seq .s { width: 34%; } .log .field { display: block; height: 30px; }
 footer { margin-top: 10px; display: flex; justify-content: space-between; font-size: 10.5px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 8px; }
-footer b { color: #6d28d9; font-weight: 600; }`;
+footer b { color: #6d28d9; font-weight: 600; }
+.lists { display: grid; gap: 14px; flex: 1; }
+.list { border: 2px solid #cbd5e1; border-radius: 14px; padding: 10px 16px 12px; display: flex; flex-direction: column; }
+.list-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.list-head h2 { margin: 0; font-size: 15px; }
+.score { display: flex; gap: 12px; font-size: 11.5px; color: #475569; }
+.score label { display: flex; align-items: flex-end; gap: 4px; }
+.score .field { width: 64px; height: 18px; border-bottom: 1.5px solid #94a3b8; }
+.nw { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px 10px; margin-top: 8px; align-content: space-around; }
+.nw span { font-size: 25px; font-weight: 600; letter-spacing: .03em; padding: 3px 0 3px 22px; position: relative; }
+.nw span::before { content: ''; position: absolute; left: 0; top: 50%; width: 12px; height: 12px; margin-top: -6px; border: 1.5px solid #cbd5e1; border-radius: 3px; }
+.ladders { display: grid; gap: 10px; flex: 1; align-content: space-evenly; }
+.ladder2 { border-left: 5px solid #fcd34d; padding: 2px 0 2px 14px; }
+.ladder2 h2 { margin: 0 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #6d28d9; }
+.rung2 { display: flex; align-items: center; gap: 12px; font-size: 21px; line-height: 1.6; }
+.rung2 .check { width: 17px; height: 17px; margin: 0; flex: none; border-radius: 4px; }
+.chart { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 12px; flex: 1; }
+.card { display: flex; flex-direction: column; justify-content: center; }
+.card { border: 2px solid #cbd5e1; border-radius: 14px; padding: 12px 14px; }
+.card h2 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.card h2 i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; background: #6d28d9; color: #fff; display: grid; place-items: center; font-size: 12px; flex: none; }
+.card p { margin: 8px 0 10px; font-size: 14px; line-height: 1.45; color: #334155; }
+.egs { display: flex; flex-wrap: wrap; gap: 6px; }
+.egs span { font-size: 16px; font-weight: 600; background: #fef3c7; border-radius: 8px; padding: 3px 9px; }
+.chart.big .card { padding: 18px 22px; } .chart.big .card h2 { font-size: 24px; } .chart.big .card p { font-size: 16px; } .chart.big .egs span { font-size: 20px; padding: 4px 12px; }
+.sortgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; flex: 1; }
+.sortbank { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; border: 2px solid #0f172a; border-radius: 14px; padding: 12px; font-size: 22px; font-weight: 600; margin-bottom: 14px; }
+.sortcol { border: 2px solid #cbd5e1; border-radius: 12px; padding: 8px 8px 0; display: flex; flex-direction: column; }
+.sortcol b { font-size: 12.5px; text-align: center; padding-bottom: 6px; border-bottom: 1.5px solid #cbd5e1; }
+.sortcol .field { display: block; flex: 1 1 0; min-height: 100px; }
+.sortcol .field[data-multi] i { height: 34px; }
+.practice { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 4px 26px; flex: 1; }
+.practice div { display: flex; align-items: center; gap: 10px; font-size: 22px; border-bottom: 1px solid #e2e8f0; padding: 5px 0; }
+.practice .n { width: 22px; font-size: 12px; color: #64748b; }
+.practice .q { width: 150px; white-space: nowrap; font-weight: 600; letter-spacing: .02em; }
+.practice .opts { font-size: 12px; color: #64748b; width: 74px; }
+.practice .field { flex: 1; height: 30px; border-bottom: 1.5px solid #94a3b8; }
+.answers { margin-top: 10px; font-size: 10.5px; color: #94a3b8; transform: rotate(180deg); text-align: right; }`;
 
 const footer = (n, total) => `<footer><span>Free from <b>myprivateteacher.com</b> · Online whiteboard for Orton-Gillingham and structured literacy tutoring</span><span>Page ${n} of ${total}</span></footer>`;
 const who = (pairs) => `<div class="who">${pairs.map(([label, name]) => `<label>${label}${field(name)}</label>`).join('')}</div>`;
@@ -133,7 +172,66 @@ ${Array.from({ length: 7 }, (_, i) => `<tr><td class="d">${field(`log-date-${i +
   ];
 };
 
-const PAGES = { 'orton-gillingham-lesson-plan-template': lessonPlan, 'phonics-scope-and-sequence': scope };
+const top = (tag, title, pairs) => `<header><div><div class="tag">${tag}</div><h1>${title}</h1></div>${pairs ? who(pairs) : ''}</header>`;
+
+const nonsense = () => {
+  const list = ({ pattern, words }, i) => `<div class="list"><div class="list-head"><h2>${i + 1}. ${esc(pattern)}</h2>
+<div class="score"><label>Date${field(`date-${i + 1}`)}</label><label>Correct${field(`score-${i + 1}`)}/ 20</label></div></div>
+<div class="nw">${words.map((w) => `<span>${esc(w)}</span>`).join('')}</div></div>`;
+  const page = (lists, n) => `<section class="sheet">${top('Free nonsense word lists', n === 1 ? 'Nonsense words by pattern' : 'Nonsense words, continued', [['Student', `student-${n}`]])}
+<main>${n === 1 ? '<p class="intro">Made-up words show whether a student can decode a pattern, not just remember a word. The student reads across; tick each word read correctly, then write the score. Time a minute if you track fluency.</p>' : ''}
+<div class="lists">${lists.join('')}</div></main>${footer(n, 2)}</section>`;
+  const lists = NONSENSE_WORDS.map(list);
+  return [page(lists.slice(0, 3), 1), page(lists.slice(3), 2)];
+};
+
+const ladders = () => {
+  const ladder = ({ pattern, rungs }) => `<div class="ladder2"><h2>${esc(pattern)}</h2>${rungs.map((r) => `<div class="rung2"><span class="check" data-check></span>${esc(r)}</div>`).join('')}</div>`;
+  const page = (items, n) => `<section class="sheet">${top('Free decodable sentence ladders', n === 1 ? 'Decodable sentence ladders' : 'Sentence ladders, continued', [['Student', `student-${n}`], ['Date', `date-${n}`]])}
+<main>${n === 1 ? '<p class="intro">Read each rung, then the next: every rung adds a little more. Each ladder keeps to one pattern. Preview the tricky words first: the, a, to, of, has, is, his, and, with.</p>' : ''}
+<div class="ladders">${items.join('')}</div>
+${n === 2 ? '<div class="app"><div class="tiles"><span>sh</span><span class="v">i</span><span>p</span></div><div><strong>Next step:</strong> have the student write the top rung from dictation. In My Private Teacher you can do that live on handwriting lines. myprivateteacher.com</div></div>' : ''}
+</main>${footer(n, 2)}</section>`;
+  const items = SENTENCE_LADDERS.map(ladder);
+  return [page(items.slice(0, 5), 1), page(items.slice(5), 2)];
+};
+
+const card = ({ name, rule, examples }, i) => `<div class="card"><h2><i>${i + 1}</i>${esc(name)}</h2><p>${esc(rule)}</p><div class="egs">${examples.map((e) => `<span>${esc(e)}</span>`).join('')}</div></div>`;
+
+const syllables = () => [
+  `<section class="sheet">${top('Free phonics chart', 'The six syllable types')}
+<main><p class="intro">Every syllable has one vowel sound. Knowing the six types tells a reader what sound the vowel makes, and where to split a longer word.</p>
+<div class="chart big">${SYLLABLE_TYPES.map(card).join('')}</div>
+<div class="app"><div class="tiles"><span>r</span><span class="v">o</span><span>b</span><span class="v">o</span><span>t</span></div><div><strong>Split it, then read it:</strong> ro · bot is open + closed. myprivateteacher.com has free online sound boxes and letter tiles for this.</div></div>
+</main>${footer(1, 2)}</section>`,
+  `<section class="sheet">${top('Practice', 'Sort the syllables', [['Student', 'student'], ['Date', 'date']])}
+<main><p class="intro">Read each syllable. Write it under its type.</p>
+<div class="sortbank">${SYLLABLE_SORT.map((w) => `<span>${esc(w)}</span>`).join('')}</div>
+<div class="sortgrid">${SYLLABLE_TYPES.map((t, i) => `<div class="sortcol"><b>${esc(t.name)}</b>${field(`sort-${i + 1}`, { multi: true })}</div>`).join('')}</div>
+</main>${footer(2, 2)}</section>`,
+];
+
+const spelling = () => [
+  `<section class="sheet">${top('Free phonics chart', 'Spelling rules chart')}
+<main><p class="intro">Eight rules that explain most of the spellings students ask about. Teach one at a time, with lots of words, and keep the chart in sight.</p>
+<div class="chart">${SPELLING_RULES.map(card).join('')}</div>
+</main>${footer(1, 2)}</section>`,
+  `<section class="sheet">${top('Practice', 'Which spelling?', [['Student', 'student'], ['Date', 'date']])}
+<main><p class="intro">Write the whole word. Where two spellings are shown, choose one. Where an ending is shown, add it and use the rules.</p>
+<div class="practice">${SPELLING_PRACTICE.map(([q, opts], i) => `<div><span class="n">${i + 1}.</span><span class="q">${esc(q)}</span><span class="opts">${opts.length ? esc(opts.join(' or ')) : ''}</span>${field(`answer-${i + 1}`)}</div>`).join('')}</div>
+<div class="app"><div class="tiles"><span>du</span><span class="v">ck</span></div><div><strong>Spelling with tiles:</strong> build each word with letter tiles before writing it. Free online letter tiles at myprivateteacher.com</div></div>
+<p class="answers">Answers: ${SPELLING_ANSWERS.map((a, i) => `${i + 1}. ${a}`).join('  ')}</p>
+</main>${footer(2, 2)}</section>`,
+];
+
+const PAGES = {
+  'orton-gillingham-lesson-plan-template': lessonPlan,
+  'phonics-scope-and-sequence': scope,
+  'nonsense-word-lists': nonsense,
+  'decodable-sentence-ladders': ladders,
+  'syllable-types-chart': syllables,
+  'spelling-rules-chart': spelling,
+};
 const PX_TO_PT = 0.72; // 850 css px is 8.5 in: 612 pt
 
 const browser = await chromium.launch({ channel: browserChannel });

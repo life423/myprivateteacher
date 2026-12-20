@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { PDFDocument } from 'pdf-lib';
-import { FREE_RESOURCES } from './freeResources.js';
+import { FREE_RESOURCES, NONSENSE_WORDS, RESOURCE_CATEGORIES } from './freeResources.js';
 import { pageFor } from './seo.js';
 
 describe('free resources', () => {
@@ -16,7 +16,19 @@ describe('free resources', () => {
     }
   });
 
-  it('lists the resources page as a public page for search engines', () => {
+  it('lists the resources page and each of its tabs as public pages, every resource in a tab', () => {
     expect(pageFor('/resources').kind).toBe('public');
+    for (const category of RESOURCE_CATEGORIES) {
+      expect(pageFor(`/resources/${category.id}`).kind).toBe('public');
+      expect(FREE_RESOURCES.some((r) => r.category === category.id), category.id).toBe(true);
+    }
+    for (const resource of FREE_RESOURCES) expect(RESOURCE_CATEGORIES.map((c) => c.id), resource.id).toContain(resource.category);
+    expect(pageFor('/resources/not-a-tab').kind).toBe('missing');
+  });
+
+  it('keeps the nonsense word lists at 20 different words each', () => {
+    const all = NONSENSE_WORDS.flatMap((list) => list.words);
+    for (const list of NONSENSE_WORDS) expect(list.words, list.pattern).toHaveLength(20);
+    expect(new Set(all).size).toBe(all.length);
   });
 });
