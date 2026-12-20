@@ -3,6 +3,7 @@ import { navigate, setPreloader, useRoute } from './router.jsx';
 import { PageBoundary, PageLoading, lazyPage } from './lazyPage.jsx';
 import { isRoomCode } from '../shared/whiteboard.js';
 import { isLessonId } from '../shared/lessons.js';
+import { pageFor } from '../shared/seo.js';
 
 const SITE = 'My Private Teacher';
 
@@ -139,9 +140,13 @@ export default function App() {
   const path = useRoute();
   const { title, needs, element, soon = [] } = page(path);
   needs.forEach((Page) => Page.preload()); // all of a page's code at once
+  // A public page keeps the search title and description the server gave it (shared/seo.js), so
+  // Google sees the same ones after the app runs; other pages get a short tab title.
   useEffect(() => {
-    document.title = title ? `${title} · ${SITE}` : SITE;
-  }, [title]);
+    const seo = pageFor(path);
+    document.title = seo.kind === 'public' ? seo.title : title ? `${title} · ${SITE}` : SITE;
+    document.querySelector("meta[name='description']")?.setAttribute('content', seo.description);
+  }, [path, title]);
   // The page that usually comes next, fetched in the background once this one is up.
   useEffect(() => {
     if (!soon.length) return undefined;
