@@ -4,15 +4,23 @@ import { cleanInvoiceInput, cleanRecordedPayment, invoicePaidCents, invoiceBalan
 import { parseOccurrenceId } from '../shared/scheduling.js';
 
 const INVOICES = 'teacherInvoices';
+export const RESTORE_MS = 10 * 60_000;
+// Why an invoice cannot be deleted yet, or null when it can.
+export function deleteBlocker(doc) {
+  if (['issuing', 'voiding'].includes(doc.state)) return 'This invoice is still being finalized or voided. Finish that first, then delete it.';
+  if (doc.pendingPayment || doc.pendingReversal || doc.pendingRefund) return 'A payment update on this invoice needs to finish before it can be deleted.';
+  if (doc.state === 'issued' && doc.allowOnline && doc.online?.hostedInvoiceUrl && invoiceBalanceCents(doc) > 0) return 'Families can still pay this invoice online. Void it first, then delete it.';
+  return null;
+}
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const ms = value => value instanceof Date ? value.getTime() : value;
 const view = doc => {
   const { _id, ownerId: _ownerId, recordType: _recordType, ...safe } = structuredClone(doc);
-  return { ...safe, id: _id, createdAt: ms(doc.createdAt), updatedAt: ms(doc.updatedAt), issuedAt: doc.issuedAt ? ms(doc.issuedAt) : null, paidCents: invoicePaidCents(doc), balanceCents: invoiceBalanceCents(doc), status: invoiceStatus(doc) };
+  return { ...safe, id: _id, deletable: !deleteBlocker(doc), createdAt: ms(doc.createdAt), updatedAt: ms(doc.updatedAt), issuedAt: doc.issuedAt ? ms(doc.issuedAt) : null, paidCents: invoicePaidCents(doc), balanceCents: invoiceBalanceCents(doc), status: invoiceStatus(doc) };
 };
 const summary = doc => {
   const item = view(doc);
-  const fields = ['id', 'number', 'recipientName', 'studentName', 'state', 'status', 'currency', 'totalCents', 'paidCents', 'balanceCents', 'dueDate', 'issueDate', 'revision', 'createdAt', 'updatedAt', 'allowOnline', 'schedulingOccurrenceId'];
+  const fields = ['id', 'deletable', 'number', 'recipientName', 'studentName', 'state', 'status', 'currency', 'totalCents', 'paidCents', 'balanceCents', 'dueDate', 'issueDate', 'revision', 'createdAt', 'updatedAt', 'allowOnline', 'schedulingOccurrenceId'];
   return Object.fromEntries(fields.map(key => [key, item[key]]));
 };
 const revisionMatches = (doc, revision) => { if (!Number.isSafeInteger(revision) || revision !== doc.revision) fail(409, 'This invoice changed in another tab. Reload it before continuing.'); };
@@ -26,10 +34,10 @@ export function createInvoiceRepository({ collection, payments = null, schedulin
     return pending.finally(() => { if (queues.get(owner) === pending) queues.delete(owner); });
   };
   const active = async owner => { if (!isInvoiceId(owner)) fail(401, 'Sign in first.'); if (!(await ownerExists(owner))) fail(403, 'This account is unavailable or being deleted.'); };
-  const owned = async (owner, id) => {
+  const owned = async (owner, id, { deleted = false } = {}) => {
     if (!isInvoiceId(id)) fail(404, 'No such invoice.');
     const doc = await collection.findOne({ _id: id, ownerId: owner, recordType: 'invoice' });
-    if (!doc) fail(404, 'No such invoice.');
+    if (!doc || (doc.deletedAt && !deleted)) fail(404, 'No such invoice.');
     return doc;
   };
   const update = async (doc, fields) => {
@@ -83,7 +91,10 @@ export function createInvoiceRepository({ collection, payments = null, schedulin
     },
     async list(owner) {
       await active(owner);
-      return (await collection.find({ ownerId: owner, recordType: 'invoice' }).limit(MAX_INVOICES).toArray()).sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt)).map(summary);
+      const docs = await collection.find({ ownerId: owner, recordType: 'invoice' }).limit(MAX_INVOICES).toArray();
+      // Deleted invoices can be restored for a while, then are removed for good.
+      for (const doc of docs) if (doc.deletedAt && ms(now()) - ms(doc.deletedAt) > RESTORE_MS) await collection.deleteOne({ _id: doc._id, ownerId: owner, recordType: 'invoice', deletedAt: doc.deletedAt });
+      return docs.filter(doc => !doc.deletedAt).sort((a, b) => ms(b.updatedAt) - ms(a.updatedAt)).map(summary);
     },
     async get(owner, id) { await active(owner); return view(await owned(owner, id)); },
     async findProviderInvoice(accountId, stripeInvoiceId) {
@@ -98,7 +109,7 @@ export function createInvoiceRepository({ collection, payments = null, schedulin
       const appointment = await scheduling.occurrence(owner, id);
       if (appointment?.id !== id) fail(503, 'Scheduled lesson details could not be verified. Please try again.');
       const records = await collection.find({ ownerId: owner, recordType: 'invoice' }).limit(MAX_INVOICES).toArray();
-      const previous = records.find(item => item.schedulingOccurrenceId === appointment.id && item.state !== 'void');
+      const previous = records.find(item => item.schedulingOccurrenceId === appointment.id && item.state !== 'void' && !item.deletedAt);
       return { appointment, existingInvoiceId: previous?._id || null };
     },
     create(owner, input) {
@@ -123,7 +134,7 @@ export function createInvoiceRepository({ collection, payments = null, schedulin
     save(owner, id, input) {
       return serial(owner, async () => {
         await active(owner); const doc = await owned(owner, id); revisionMatches(doc, input?.revision);
-        if (doc.state !== 'draft') fail(409, 'Issued invoices keep their original details. Create a new draft to make a correction.');
+        if (doc.state !== 'draft') fail(409, 'Finalized invoices keep their original details. Create a new draft to make a correction.');
         const clean = cleanInvoiceInput(input);
         if (clean.schedulingOccurrenceId && clean.schedulingOccurrenceId !== doc.schedulingOccurrenceId) {
           const { appointment, existingInvoiceId } = await repository.fromAppointment(owner, clean.schedulingOccurrenceId);
@@ -158,7 +169,14 @@ export function createInvoiceRepository({ collection, payments = null, schedulin
         let online = null;
         if (doc.allowOnline) {
           if (!payments?.issue) fail(503, 'Online payment setup is unavailable. Retry issuing this invoice.');
-          const result = await payments.issue({ ownerId: owner, invoice: providerInvoice(doc), idempotencyKey: `teacher-invoice-issue:${id}` });
+          let result;
+          try { result = await payments.issue({ ownerId: owner, invoice: providerInvoice(doc), idempotencyKey: `teacher-invoice-issue:${id}` }); }
+          catch (error) {
+            // Nothing reached Stripe (for example the payment account needs reconnecting): back to an
+            // editable draft, so the tutor can fix it, turn off online payment, or delete it.
+            if (error.noSideEffect === true) { const current = await owned(owner, id); if (current.state === 'issuing') await update(current, { state: 'draft' }); }
+            throw error;
+          }
           online = providerFields(doc, result);
         }
         await active(owner);
@@ -283,12 +301,22 @@ export function createInvoiceRepository({ collection, payments = null, schedulin
         return view(await update(doc, { ...provider, state: 'void', voidedAt: ms(now()) }));
       });
     },
+    // Deleting never touches Stripe. An invoice families can still pay online must be voided first,
+    // so nothing is left payable once it disappears from the tutor's list.
     remove(owner, id, revision) {
       return serial(owner, async () => {
         await active(owner); const doc = await owned(owner, id); revisionMatches(doc, revision);
-        if (doc.state !== 'draft') fail(409, 'Issued invoices stay in your records. Void an unpaid invoice instead.');
-        const result = await collection.deleteOne({ _id: id, ownerId: owner, recordType: 'invoice', revision });
-        if (!result.deletedCount) fail(409, 'This invoice changed. Reload it before deleting.');
+        const blocked = deleteBlocker(doc);
+        if (blocked) fail(409, blocked);
+        await update(doc, { deletedAt: ms(now()) });
+      });
+    },
+    restore(owner, id) {
+      return serial(owner, async () => {
+        await active(owner); const doc = await owned(owner, id, { deleted: true });
+        if (!doc.deletedAt) return view(doc);
+        if (ms(now()) - ms(doc.deletedAt) > RESTORE_MS) fail(404, 'This invoice was deleted too long ago to bring back.');
+        return view(await update(doc, { deletedAt: null }));
       });
     },
     refund(owner, id, input) {

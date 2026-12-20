@@ -97,14 +97,53 @@ try {
     await context.close();
   }
 
-  // An account that is not allow-listed gets the plain filling-in but no AI box.
-  const context = await browser.newContext({ timezoneId: 'America/Chicago', extraHTTPHeaders: { 'x-fixture-owner': plain } });
+  // A tutor who is not on the allow-list gets the items box too (reports and invoice items are open
+  // to every tutor). A brand-new invoice downloads straight away (saved as a draft first), and any
+  // invoice downloads from the list.
+  const context = await browser.newContext({ timezoneId: 'America/Chicago', acceptDownloads: true, extraHTTPHeaders: { 'x-fixture-owner': plain } });
   const page = await context.newPage(); await page.clock.install({ time: NOW });
   await page.goto(`${origin}/invoices/new`);
   await page.waitForFunction(() => document.querySelector('input[autocomplete="organization"]')?.value === 'Ms Tutor');
-  assert.equal(await page.getByLabel(/What are you billing for/).count(), 0);
+  assert.equal(await page.getByLabel(/What are you billing for/).count(), 1);
+  await page.getByLabel('Bill to', { exact: true }).fill('Brand New Family');
+  const [fresh] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download PDF' }).click()]);
+  assert.equal(fresh.suggestedFilename(), 'Draft invoice - Brand New Family.pdf');
+  await page.waitForURL(/\/invoices\/(?!new)[^/?]+$/);
+  assert.equal((await invoices.list(plain)).filter(item => item.recipientName === 'Brand New Family').length, 1);
+  await page.goto(`${origin}/invoices`);
+  const [fromList] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download Word file of the invoice for Pat Parent' }).click()]);
+  assert.equal(fromList.suggestedFilename(), 'Draft invoice - Pat Parent.docx');
+  await page.screenshot({ path: join(output, 'list.png'), fullPage: true });
+  // Delete asks first (Cancel has the focus), then offers Undo.
+  const rows = () => page.getByRole('listitem').filter({ hasText: 'Brand New Family' });
+  await page.getByRole('button', { name: /^More for .* Brand New Family$/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete invoice…' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await dialog.waitFor();
+  assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Cancel');
+  await page.screenshot({ path: join(output, 'delete-confirm.png') });
+  await page.keyboard.press('Enter');
+  assert.equal(await dialog.count(), 0); assert.equal(await rows().count(), 1, 'Enter on Cancel keeps the invoice');
+  await page.getByRole('button', { name: /^More for .* Brand New Family$/ }).click();
+  await page.getByRole('menuitem', { name: 'Delete invoice…' }).click();
+  await dialog.getByRole('button', { name: 'Delete invoice' }).click();
+  await page.getByText(/^Deleted .*Brand New Family\.$/).waitFor();
+  assert.equal(await rows().count(), 0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await rows().first().waitFor();
+  assert.equal((await invoices.list(plain)).filter(item => item.recipientName === 'Brand New Family').length, 1);
+  // From the invoice page too.
+  await rows().first().getByRole('link').click();
+  await page.getByRole('button', { name: 'Delete draft' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete invoice' }).click();
+  await page.waitForURL(/\/invoices$/);
+  await page.getByText(/^Deleted .*Brand New Family\.$/).waitFor();
+  assert.equal((await invoices.list(plain)).filter(item => item.recipientName === 'Brand New Family').length, 0);
+  await page.setViewportSize({ width: 393, height: 852 });
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.screenshot({ path: join(output, 'list-phone.png'), fullPage: true });
   await context.close();
-  results.push({ notAllowListed: 'no AI box, details still filled in' });
+  results.push({ notAllowListed: 'items box shown; new invoice and list downloads work' });
   console.log(JSON.stringify({ passed: true, results, aiRequests: sent.length }, null, 2));
 } finally {
   await browser?.close(); await vite?.close();

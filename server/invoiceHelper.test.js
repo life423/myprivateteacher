@@ -69,9 +69,9 @@ describe('invoice helper', () => {
 
 describe('invoice helper HTTP boundary', () => {
   let server, base;
-  const start = async ({ allowed }) => {
+  const start = async ({ allowed, enabled = 'true' }) => {
     const helper = createInvoiceHelper({ invoices, scheduling, writer, now: () => NOW });
-    const guard = createAiGuard({ env: { AI_ALLOWED_TUTOR_IDS: allowed }, log: () => {} });
+    const guard = createAiGuard({ env: { AI_ALLOWED_TUTOR_IDS: allowed, AI_ENABLED: enabled }, log: () => {} });
     const app = express();
     app.use('/api/invoices', invoiceRoutes({ invoices, helper, guard, currentTutor: async req => req.get('x-test-owner') ? { id: req.get('x-test-owner') } : null, sameSite: req => !req.get('origin') || req.get('origin') === base }));
     server = http.createServer(app); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); base = `http://127.0.0.1:${server.address().port}`;
@@ -82,18 +82,18 @@ describe('invoice helper HTTP boundary', () => {
   };
   afterEach(async () => { server.closeIdleConnections(); await new Promise(resolve => server.close(resolve)); });
 
-  it('lets allow-listed tutors fill in items and refuses everyone else', async () => {
+  it('lets every signed-in tutor fill in items, only from this site', async () => {
     await start({ allowed: 'owner-a' });
     expect((await call('/helper/people')).data.writing).toBe(true);
-    expect((await call('/helper/people', { owner: 'owner-b' })).data.writing).toBe(false);
+    expect((await call('/helper/people', { owner: 'owner-b' })).data.writing).toBe(true);
     expect((await call('/helper/fill', { method: 'POST', body: { text: '4 lessons' } })).status).toBe(200);
-    expect((await call('/helper/fill', { method: 'POST', owner: 'owner-b', body: { text: '4 lessons' } })).status).toBe(403);
+    expect((await call('/helper/fill', { method: 'POST', owner: 'owner-b', body: { text: '4 lessons' } })).status).toBe(200);
     expect((await call('/helper/fill', { method: 'POST', origin: 'https://unrelated.example', body: { text: '4 lessons' } })).status).toBe(403);
     expect((await call('/helper/fill', { method: 'POST', owner: null, body: { text: '4 lessons' } })).status).toBe(401);
-    expect(sent).toHaveLength(1);
+    expect(sent).toHaveLength(2);
   });
-  it('fails closed when no account is listed, but plain filling-in still works', async () => {
-    await start({ allowed: '' });
+  it('fails closed when AI is switched off, but plain filling-in still works', async () => {
+    await start({ allowed: 'owner-a', enabled: 'false' });
     expect((await call('/helper/fill', { method: 'POST', body: { text: '4 lessons' } })).status).toBe(403);
     expect((await call('/helper/prefill', { method: 'POST', body: { name: 'Anyone' } })).status).toBe(200);
     expect(sent).toHaveLength(0);

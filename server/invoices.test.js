@@ -23,8 +23,42 @@ describe('private teacher invoice persistence', () => {
     const issued = await invoices.issue(owner, initial.id, saved.revision);
     expect(issued).toMatchObject({ state: 'issued', number: 'INV-2026-0001', totalCents: 7000, recipientName: 'New name' });
     await expect(invoices.save(owner, initial.id, { ...draft(), revision: issued.revision })).rejects.toMatchObject({ status: 409 });
-    await expect(invoices.remove(owner, initial.id, issued.revision)).rejects.toMatchObject({ status: 409 });
+    await expect(invoices.remove(owner, initial.id, saved.revision)).rejects.toMatchObject({ status: 409 });
     expect(await invoices.issue(owner, initial.id, saved.revision)).toEqual(issued);
+  });
+  it('deletes an old offline invoice softly, can bring it back, then removes it for good', async () => {
+    let time = Date.parse('2026-11-24T18:00:00Z');
+    const repo = createRealInvoiceRepository({ collection, now: () => new Date(time) });
+    await repo.create(owner, draft()); const issued = await repo.issue(owner, 'invoice-1', 1);
+    expect(issued.deletable).toBe(true);
+    await repo.remove(owner, 'invoice-1', issued.revision);
+    expect(await repo.list(owner)).toEqual([]);
+    await expect(repo.get(owner, 'invoice-1')).rejects.toMatchObject({ status: 404 });
+    await expect(repo.restore(other, 'invoice-1')).rejects.toMatchObject({ status: 404 });
+    const back = await repo.restore(owner, 'invoice-1');
+    expect(back).toMatchObject({ number: 'INV-2026-0001', state: 'issued' });
+    await repo.remove(owner, 'invoice-1', back.revision);
+    time += 11 * 60_000;
+    expect(await repo.list(owner)).toEqual([]);
+    expect(collection.records.has('invoice-1')).toBe(false);
+    await expect(repo.restore(owner, 'invoice-1')).rejects.toMatchObject({ status: 404 });
+  });
+  it('never deletes an invoice families can still pay online, and never calls Stripe to delete', async () => {
+    const payments = { settings: async () => ({ ready: true, supportedCurrencies: ['USD'] }), issue: vi.fn(async () => snapshot()), void: vi.fn(), sync: vi.fn() };
+    const repo = createInvoiceRepository({ collection, payments });
+    await repo.create(owner, draft('online', true)); const issued = await repo.issue(owner, 'online', 1);
+    expect(issued.deletable).toBe(false);
+    await expect(repo.remove(owner, 'online', issued.revision)).rejects.toThrow(/Void it first/);
+    expect(payments.void).not.toHaveBeenCalled();
+  });
+  it('puts an invoice stuck finalizing back to a draft when nothing reached Stripe', async () => {
+    const payments = { settings: async () => ({ ready: true, supportedCurrencies: ['USD'] }), issue: vi.fn(async () => { throw Object.assign(new Error('Connect your payment account first.'), { status: 409, noSideEffect: true }); }) };
+    const repo = createInvoiceRepository({ collection, payments });
+    await repo.create(owner, draft('stuck', true));
+    await expect(repo.issue(owner, 'stuck', 1)).rejects.toMatchObject({ status: 409 });
+    const current = await repo.get(owner, 'stuck');
+    expect(current.state).toBe('draft');
+    expect(current.deletable).toBe(true);
   });
   it('numbers concurrent invoices uniquely across repository instances', async () => {
     const secondProcess = createInvoiceRepository({ collection });
