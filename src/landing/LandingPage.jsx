@@ -50,7 +50,7 @@ export default function LandingPage() {
               <span className='bg-[linear-gradient(transparent_62%,theme(colors.mark.DEFAULT)_62%,theme(colors.mark.DEFAULT)_92%,transparent_92%)] box-decoration-clone px-0.5'>Build the word.</span>
             </h1>
             <p className='mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-slate-600 sm:text-xl'>
-              A live lesson space for structured literacy. You and your student share letter tiles, sound boxes, video and reading games, in real time.
+              A live lesson space for structured literacy and Orton-Gillingham tutoring. You and your student share letter tiles, sound boxes, video and reading games, in real time.
             </p>
             <div className='mt-10 flex flex-col items-stretch justify-center gap-4 sm:flex-row sm:items-center sm:gap-6'>
               {/* Signed in, the hero's main button takes a tutor back to their desk. */}

@@ -167,7 +167,7 @@
 .ls-boxes { display: flex; justify-content: center; gap: 6px; }
 .ls-box { display: grid; place-items: center; width: 2.1em; height: 2.2em; border: 2px solid #94a3b8; border-radius: 10px; background: #fff; }
 .ls-tray { display: flex; justify-content: center; margin-top: 10px; padding-bottom: 6px; border-bottom: 2px solid #e2e8f0; }
-.ls-cursor { position: absolute; right: 18%; bottom: 18%; padding: 1px 7px; border-radius: 7px 7px 7px 0; background: #d97706; color: #fff; font-size: 11px; font-weight: 600; }
+.ls-cursor { position: absolute; right: 18%; bottom: 18%; padding: 1px 7px; border-radius: 7px 7px 7px 0; background: #b45309; color: #fff; font-size: 11px; font-weight: 600; }
 .ls-rung { font-size: 13px; font-weight: 600; color: #64748b; }
 .ls-frame { transition: opacity 0.35s ease, transform 0.35s ease; }
 .ls-frame:not(.is-active) { position: absolute; inset: 0 0 auto; opacity: 0; transform: translateY(10px); pointer-events: none; }

@@ -3,6 +3,7 @@
 // into each page's HTML before any JavaScript runs, and builds /sitemap.xml from the public ones.
 import { isRoomCode } from './whiteboard.js';
 import { isLessonId } from './lessons.js';
+import { FOUNDER } from './founder.js';
 
 export const SITE_NAME = 'My Private Teacher';
 export const SITE_URL = 'https://myprivateteacher.com';
@@ -11,7 +12,39 @@ export const OG_IMAGE = `${SITE_URL}/og-site.jpg`; // a new name, so sites that 
 export const OG_GAMES_IMAGE = `${SITE_URL}/og-games.jpg`;
 const shareImage = (page) => page.image || (page.path === '/games' || GAME_PAGES.some(game => game.path === page.path) ? OG_GAMES_IMAGE : OG_IMAGE);
 
-const ORGANIZATION = { '@type': 'Organization', '@id': `${SITE_URL}/#organization`, name: SITE_NAME, url: `${SITE_URL}/`, logo: `${SITE_URL}/icon-512.png` };
+// The founder, as search engines read her: who designed the site and why her word counts.
+const PERSON_ID = `${SITE_URL}/about#founder`;
+const LICENSES = FOUNDER.credentials.filter((c) => !/^\d/.test(c.short)); // not the "25 yrs" tile
+const PERSON = {
+  '@type': 'Person',
+  '@id': PERSON_ID,
+  name: FOUNDER.name,
+  honorificSuffix: FOUNDER.degree,
+  jobTitle: FOUNDER.role,
+  image: `${SITE_URL}/${FOUNDER.photo.dir}/${FOUNDER.photo.name}.jpg`,
+  url: `${SITE_URL}/about`,
+  worksFor: { '@id': `${SITE_URL}/#organization` },
+  description: `${LICENSES.map((c) => c.long).join(', ')} with 25 years in dyslexia therapy, trained in Orton-Gillingham and Alphabetic Phonics programs.`,
+  knowsAbout: ['Dyslexia therapy', 'Structured literacy', 'Orton-Gillingham', 'Alphabetic Phonics', 'Multisensory reading instruction', ...FOUNDER.training],
+  hasCredential: [
+    ...LICENSES.map((c) => ({ '@type': 'EducationalOccupationalCredential', name: c.long, alternateName: c.short, credentialCategory: 'certification' })),
+    { '@type': 'EducationalOccupationalCredential', name: "Master's degree in Educational Administration", credentialCategory: 'degree' },
+  ],
+  memberOf: [
+    { '@type': 'Organization', name: 'Academic Language Therapy Association', alternateName: 'ALTA', url: 'https://www.altaread.org/' },
+    { '@type': 'Organization', name: 'International Dyslexia Association', alternateName: 'IDA', url: 'https://dyslexiaida.org/' },
+  ],
+};
+
+const ORGANIZATION = {
+  '@type': 'Organization',
+  '@id': `${SITE_URL}/#organization`,
+  name: SITE_NAME,
+  url: `${SITE_URL}/`,
+  logo: `${SITE_URL}/icon-512.png`,
+  description: 'An online lesson workspace for dyslexia therapists and structured literacy tutors, designed by a Licensed Dyslexia Therapist.',
+  founder: { '@id': PERSON_ID },
+};
 
 // A game page: a free practice activity, playable without an account.
 const game = ({ path, name, title, description, skill, prerender = true }) => ({
@@ -142,7 +175,7 @@ export const PUBLIC_PAGES = [
   {
     path: '/',
     title: `${SITE_NAME}: an online whiteboard for dyslexia tutors`,
-    description: 'Teach reading, spelling and phonics online with a shared whiteboard, video, letter tiles, sound boxes, your own worksheets and pictures, and reading games. Built for dyslexia and structured literacy tutors.',
+    description: 'Teach reading and phonics online on one shared whiteboard with video, letter tiles, sound boxes, your worksheets and reading games. Designed by a dyslexia therapist for Orton-Gillingham tutors.',
     prerender: true,
     changefreq: 'weekly',
     priority: 1,
@@ -156,7 +189,7 @@ export const PUBLIC_PAGES = [
         url: `${SITE_URL}/`,
         applicationCategory: 'EducationalApplication',
         operatingSystem: 'Web browser',
-        description: 'A live online lesson workspace for dyslexia and structured literacy tutors: shared whiteboard, video, letter tiles, sound boxes and reading games.',
+        description: 'A live online lesson workspace for dyslexia therapists, Orton-Gillingham and structured literacy tutors: shared whiteboard, video, letter tiles, sound boxes and reading games.',
         isAccessibleForFree: true,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         provider: { '@id': ORGANIZATION['@id'] },
@@ -210,7 +243,7 @@ export const PUBLIC_PAGES = [
   {
     path: '/how-it-works',
     title: `How it works: an online reading lesson, start to finish · ${SITE_NAME}`,
-    description: 'How an online reading lesson works on My Private Teacher: plan the words and worksheets, share a four-digit code, teach on one shared board with video, and finish with a game. Works on laptops, iPads and phones.',
+    description: 'How an online reading lesson works: plan the words and worksheets, share a four-digit code, teach on one shared board with video, and finish with a game. Works on laptops, iPads and phones.',
     prerender: true,
     changefreq: 'monthly',
     priority: 0.8,
@@ -218,12 +251,16 @@ export const PUBLIC_PAGES = [
   },
   {
     path: '/about',
-    title: `About · ${SITE_NAME}`,
-    description: 'Why My Private Teacher exists: a lesson space built for structured literacy, so tutors can teach reading online the way they teach at a table.',
+    title: `About: designed by a dyslexia therapist · ${SITE_NAME}`,
+    description: `Meet ${FOUNDER.name}, ${FOUNDER.degree}, a Licensed Dyslexia Therapist and CALT with 25 years in dyslexia therapy, who designed this online lesson space for structured literacy.`,
     prerender: true,
     changefreq: 'yearly',
-    priority: 0.5,
-    jsonLd: [breadcrumbs([['About', '/about']])],
+    priority: 0.6,
+    jsonLd: [
+      { '@context': 'https://schema.org', '@type': 'AboutPage', name: 'About My Private Teacher', url: `${SITE_URL}/about`, about: { '@id': ORGANIZATION['@id'] }, mainEntity: { '@id': PERSON_ID } },
+      { '@context': 'https://schema.org', ...PERSON },
+      breadcrumbs([['About', '/about']]),
+    ],
   },
   {
     path: '/terms',

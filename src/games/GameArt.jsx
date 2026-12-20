@@ -6,7 +6,7 @@ const tile = 'game-art-tile border-2 border-slate-300 bg-white text-slate-900 sh
 function Ladder() {
   return (
     <div className='game-art-stack'>
-      <p className='game-art-caption text-slate-500'>
+      <p className='game-art-caption text-slate-600'>
         căt <span aria-hidden='true'>→</span> căp <span aria-hidden='true'>→</span> <span className='text-violet-700'>măp</span>
       </p>
       <div className='game-art-row'>
