@@ -42,11 +42,12 @@ export default function AboutPage() {
                 alt={`${FOUNDER.name} in a navy blazer in front of a bookshelf`} className='block aspect-[4/5] h-auto w-full object-cover' />
             </div>
           </figure>
-          <div className='min-w-0'>
+          <div className='min-w-0 [overflow-wrap:anywhere]'>
             <p className='text-sm font-semibold text-[#7a5a44]'>Who designed it</p>
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
             <div className='mt-8 border-l-4 border-[#b69680] pl-5'>
-              <p className='font-head text-card font-semibold text-[#181e2c]'>{FOUNDER.name}<span className='font-normal text-[#685345]'>, {FOUNDER.degree}</span></p>
+              <p className='text-balance font-head text-card font-semibold text-[#181e2c]'>Meet {FOUNDER.name}<span className='font-normal text-[#685345]'>, {[FOUNDER.degree, ...FOUNDER.credentials.filter((c) => !/^\d/.test(c.short)).map((c) => c.short)].join(', ')}</span></p>
+              <p className='mt-1 text-sm font-semibold text-[#7a5a44]'>{FOUNDER.role}</p>
               {/* Each credential written out in full on a quiet letter tile: white like a consonant tile, a thin amber edge, navy text. */}
               <ul className='mt-4 grid max-w-xl gap-2.5 min-[340px]:grid-cols-2'>
                 {FOUNDER.credentials.map(({ short, long }) => (
@@ -55,12 +56,19 @@ export default function AboutPage() {
               </ul>
             </div>
             <p className='mt-6 text-lg leading-relaxed text-slate-800'>
-              {FOUNDER.firstName} has spent 25 years teaching students with dyslexia. She knows what a therapist needs in a lesson and what eats up the hours around it, so she leads what goes into My Private Teacher: the teaching tools, the materials, the lesson routines and the progress reports.
+              {FOUNDER.firstName} holds bachelor's and master's degrees and multiple Texas educator certifications, with a background in education and educational administration. She has spent 25 years teaching students with dyslexia.
             </p>
             <p className='mt-4 text-lg leading-relaxed text-slate-700'>
-              She teaches with it in her own lessons, and what she finds there shapes what changes next.
+              She leads what goes into My Private Teacher: the teaching tools, the materials, the lesson routines and the progress reports. Each one is built to support a therapist's judgment, never to replace it.
             </p>
-            <p className='mt-6 font-head text-xl font-semibold text-[#181e2c]'>Your expertise. Your curriculum. Your practice. One platform.</p>
+            <h3 id='training' className='mt-8 flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-[#7a5a44] after:h-px after:flex-1 after:bg-[#e4d7c9]'>Structured literacy training</h3>
+            {/* Three equal columns, and a multiple of three programs, so no chip is ever alone on a row. */}
+            <ul aria-labelledby='training' className='mt-3 grid max-w-xl grid-cols-3 gap-2'>
+              {FOUNDER.training.map((name) => (
+                <li key={name} className='flex items-center justify-center rounded-lg border border-[#e4d7c9] bg-[#efe6dc] px-2 py-1.5 text-center text-xs font-medium leading-snug text-[#50321e] sm:text-sm'>{name}</li>
+              ))}
+            </ul>
+            <p className='mt-8 text-balance font-head text-xl font-semibold text-[#181e2c]'>Your expertise. Your curriculum. Your practice. One platform.</p>
           </div>
         </div>
       </section>
