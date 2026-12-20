@@ -1,9 +1,9 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, BadgeCheck } from 'lucide-react';
 import { Link } from '../../router.jsx';
 import { PageTop, SitePage, StartBand } from '../SitePage.jsx';
 import { card } from '../../landing/blocks.jsx';
 import { focusRing, textLink } from '../../landing/ui.js';
-import { FREE_RESOURCES, RESOURCE_CATEGORIES, resourceHref } from '../../../shared/freeResources.js';
+import { FREE_RESOURCES, RESOURCE_CATEGORIES, REVIEWER, resourceHref } from '../../../shared/freeResources.js';
 
 // The page around each free online tool on /resources: the trail back, the heading, the tool
 // itself in a panel, then the how-to and the other free resources.
@@ -14,6 +14,12 @@ export function FreeToolFrame({ id, title, intro, children, after }) {
   return (
     <SitePage current='resources'>
       <PageTop trail={[['Free resources', '/resources'], [category.name, `/resources/${category.id}`], [resource.title]]} title={title} intro={intro}>
+        {resource.reviewed && (
+          <p className='mt-4 flex items-center gap-2 text-base text-slate-600'>
+            <BadgeCheck className='h-5 w-5 shrink-0 text-good' aria-hidden='true' />
+            <span>Reviewed by <Link to='/about' className={textLink}>{REVIEWER}</Link></span>
+          </p>
+        )}
         <div data-tool-panel className={`mt-8 ${card} p-5 sm:p-7`}>{children}</div>
       </PageTop>
       <div className='mx-auto max-w-6xl px-4 py-section sm:px-6'>

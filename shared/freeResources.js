@@ -124,7 +124,7 @@ export const FREE_RESOURCES = [
     reviewed: true,
     inApp: { text: 'Practice spelling with letter tiles in sound colors.', to: '/letter-tiles' },
   },
-  // New: waiting for Donna to check them, so no reviewed line yet.
+  // Donna checked these too (2026-12-20).
   {
     id: 'reading-fluency-calculator',
     kind: 'tool',
@@ -134,7 +134,7 @@ export const FREE_RESOURCES = [
     line: 'Time a reading, enter the words read and the errors, and get words correct per minute (WCPM) and accuracy. Keep a record from week to week.',
     format: 'Online tool · built-in timer · no sign-up',
     category: 'calculators',
-    reviewed: false,
+    reviewed: true,
     inApp: { text: 'Teach the reading itself live online, on one shared board with video.', to: '/how-it-works' },
   },
   {
@@ -146,7 +146,7 @@ export const FREE_RESOURCES = [
     line: 'Pick phonics patterns and vowels and get a fresh list of made-up words for a decoding check. Print it with a score box, or copy it.',
     format: 'Online tool · six patterns · print or copy',
     category: 'calculators',
-    reviewed: false,
+    reviewed: true,
     inApp: { text: 'Build any word on letter tiles and read it together in a live lesson.', to: '/letter-tiles' },
   },
   {
@@ -158,7 +158,7 @@ export const FREE_RESOURCES = [
     line: 'Work out what to charge per session from the income you want, your costs, cancellations and the unpaid time spent planning.',
     format: 'Online tool · no sign-up',
     category: 'calculators',
-    reviewed: false,
+    reviewed: true,
     inApp: { text: 'Teach your sessions online from one shared board, free during early access.', to: '/how-it-works' },
   },
   {
@@ -169,7 +169,7 @@ export const FREE_RESOURCES = [
     format: 'PDF · 2 pages · tick boxes and notes',
     pages: 2,
     category: 'for-parents',
-    reviewed: false,
+    reviewed: true,
     inApp: { text: 'Looking for a tutor who teaches online? See how a lesson works.', to: '/how-it-works' },
   },
 ];
