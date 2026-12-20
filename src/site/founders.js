@@ -3,7 +3,7 @@ export const FOUNDER = {
   name: 'Donna Clark',
   firstName: 'Donna',
   degree: 'M.S.',
-  role: 'Co-Founder and Educational Developer',
+  role: 'Founder and Educational Developer',
   credentials: [
     { short: 'LDT', long: 'Licensed Dyslexia Therapist' },
     { short: 'CALT', long: 'Certified Academic Language Therapist' },
