@@ -7,10 +7,10 @@ import { Band, Callout, SectionHeading, card } from '../landing/blocks.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import ToolArt from './ToolArt.jsx';
 import Photo from '../landing/Photo.jsx';
-import { BUILDER, FOUNDER } from './founders.js';
+import { FOUNDER } from './founders.js';
 
-// Who made the site and why: the founders, the problem, what we built, what we believe, and how
-// to reach us. The founders band takes its colors from the portrait (navy blazer, walnut shelves,
+// Who designed the site and why: the founder, the problem, what we built, what we believe, and how
+// to reach us. The founder band takes its colors from the portrait (navy blazer, walnut shelves,
 // warm lamp light) so the photo and the page read as one piece.
 const link = 'font-semibold text-violet-700 underline decoration-violet-300 underline-offset-4 hover:decoration-violet-700';
 
@@ -27,7 +27,7 @@ export default function AboutPage() {
       <PageTop
         label='About'
         title='Why we built My Private Teacher'
-        intro='Reading tutors teach with their hands. They lay out letter tiles, push counters into sound boxes, point at a mouth shape and watch a student write on lined paper. Most video calls and general whiteboards were not made for any of that, so a dyslexia therapist and her son built one that was.'
+        intro='Reading tutors teach with their hands. They lay out letter tiles, push counters into sound boxes, point at a mouth shape and watch a student write on lined paper. Most video calls and general whiteboards were not made for any of that, so a dyslexia therapist designed one that was.'
       />
 
 
@@ -42,7 +42,7 @@ export default function AboutPage() {
             </div>
           </figure>
           <div className='min-w-0'>
-            <p className='text-sm font-semibold text-[#7a5a44]'>Who we are</p>
+            <p className='text-sm font-semibold text-[#7a5a44]'>Who designed it</p>
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
             <div className='mt-8 border-l-4 border-[#b69680] pl-5'>
               <p className='font-head text-card font-semibold text-[#181e2c]'>{FOUNDER.name}<span className='font-normal text-[#685345]'>, {FOUNDER.degree}</span></p>
@@ -60,7 +60,7 @@ export default function AboutPage() {
               {FOUNDER.firstName} has spent 25 years teaching students with dyslexia. She knows what a therapist needs in a lesson and what eats up the hours around it, so she leads what goes into My Private Teacher: the teaching tools, the materials, the lesson routines and the progress reports.
             </p>
             <p className='mt-4 text-lg leading-relaxed text-slate-700'>
-              Her son {BUILDER.name} builds it. {FOUNDER.firstName} teaches with it, tells him what gets in the way, and he changes it, often the same day.
+              She teaches with it in her own lessons, and what she finds there shapes what changes next.
             </p>
             <p className='mt-6 font-head text-xl font-semibold text-[#181e2c]'>Your expertise. Your curriculum. Your practice. One platform.</p>
           </div>
