@@ -144,7 +144,7 @@ const ARTICULATION_TARGETS = [
     note: 'Round your lips a little. Let air hiss through a narrow gap behind the tooth ridge. Voice off.',
   }),
   consonant({
-    id: 'zh', title: 'ZH sound', ipa: 'ʒ', keyword: 'treasure', graphemes: ['s', 'si', 'ge'],
+    id: 'zh', title: 'ZH sound', ipa: 'ʒ', keyword: 'treasure', graphemes: ['s', 'si', 'ge'], rareGraphemes: ['ge'],
     voiced: true, airflow: 'fricative', manner: 'fricative', place: 'behind tooth ridge',
     instruction: 'Round lips a little. Let air hiss just behind the tooth ridge.',
     photoKey: 'slightly-rounded', poseKey: 'postalveolar',
@@ -165,21 +165,21 @@ const ARTICULATION_TARGETS = [
     note: 'Press your tongue just behind the tooth ridge, then release into a short sh-like sound. Voice off.',
   }),
   consonant({
-    id: 'j', title: 'J sound', ipa: 'dʒ', keyword: 'jump', graphemes: ['j', 'g', 'dge'],
+    id: 'j', title: 'J sound', ipa: 'dʒ', keyword: 'jump', graphemes: ['j', 'g', 'dge', 'ge'],
     voiced: true, airflow: 'affricate', manner: 'affricate', place: 'behind tooth ridge',
     instruction: 'Press your tongue behind the tooth ridge, then release with friction.',
     photoKey: 'slightly-rounded', poseKey: 'postalveolar-affricate',
     note: 'Press your tongue just behind the tooth ridge, then release with friction. Voice on.',
   }),
   consonant({
-    id: 'm', title: 'M sound', ipa: 'm', keyword: 'map', graphemes: ['m', 'mm'],
+    id: 'm', title: 'M sound', ipa: 'm', keyword: 'map', graphemes: ['m', 'mm', 'mb'],
     voiced: true, nasal: true, airflow: 'nasal', manner: 'nasal', place: 'both lips',
     instruction: 'Close your lips and hum through your nose.',
     photoKey: 'lips-closed', poseKey: 'bilabial-nasal',
     note: 'Close your lips and hum. Let the air come through your nose.',
   }),
   consonant({
-    id: 'n', title: 'N sound', ipa: 'n', keyword: 'net', graphemes: ['n', 'nn', 'kn'],
+    id: 'n', title: 'N sound', ipa: 'n', keyword: 'net', graphemes: ['n', 'nn', 'kn', 'gn'],
     voiced: true, nasal: true, airflow: 'nasal', manner: 'nasal', place: 'tooth ridge',
     instruction: 'Hold your tongue tip at the tooth ridge. Hum through your nose.',
     photoKey: 'neutral-open', poseKey: 'alveolar-nasal',
@@ -223,7 +223,7 @@ const ARTICULATION_TARGETS = [
   }),
 
   vowel({
-    id: 'ee', title: 'Long E', ipa: 'i', keyword: 'feet', graphemes: ['ee', 'ea', 'e'],
+    id: 'ee', title: 'Long E', ipa: 'i', keyword: 'feet', graphemes: ['ee', 'ea', 'e', 'y', 'ey'],
     place: 'high front',
     instruction: 'Hold your tongue high and forward. Keep lips unrounded.',
     photoKey: 'smile-vowel', poseKey: 'vowel-front',

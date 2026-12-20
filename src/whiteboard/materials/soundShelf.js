@@ -6,6 +6,7 @@ const LEGACY = {
   'th-unvoiced': ['th'], 'th-voiced': ['dh', 'th'], 'short-i': ['i'], 'short-e': ['e'], 'short-a': ['a'],
   'short-o': ['o', 'ah'], 'long-o': ['oh'], 'book-oo': ['oo'], 'moon-oo': ['oo'], ee: ['ee'],
 };
+const CARD_SPELLING_EXCLUDES = { 'book-oo': ['oo'] };
 const clean = (value) => String(value ?? '').normalize('NFKC').toLowerCase().replaceAll('/', '').trim();
 
 const sound = (card) => ({
@@ -15,6 +16,11 @@ const sound = (card) => ({
   // so the long E (/i/) never picks up a short-i card.
   spellings: [...new Set([card.displaySound, card.id, ...(LEGACY[card.id] || [])].map(clean).filter(Boolean))],
   aliases: [...new Set((card.soundAliases || []).map(clean).filter(Boolean))],
+  // A letter tile names letters, not phonetic symbols: /i/ is ee, /u/ is oo and /j/ is y in IPA.
+  letters: [...new Set((card.soundAliases || []).map(clean).filter((value) => value && value !== clean(card.ipa)))],
+  // Spellings a grouped card's sound list may use for this sound. "oo" on a grouped card means
+  // moon, so book oo is found by its own card, never by that spelling.
+  cardSpellings: [...new Set([card.displaySound, card.id, ...(LEGACY[card.id] || [])].map(clean).filter(Boolean))].filter((value) => !(CARD_SPELLING_EXCLUDES[card.id] || []).includes(value)),
   graphemes: [...new Set((card.graphemes || []).map(clean).filter(Boolean))],
   card,
 });
@@ -41,8 +47,10 @@ export function cardMatchesSound(card, item) {
   if (card.id === `phoneme-${item.id}`) return true;
   if (card.ipa && clean(card.ipa) === clean(item.ipa)) return true;
   if (clean(card.title) === clean(item.title)) return true;
+  // A one-sound card (it has its own IPA) belongs to that sound only: Book OO is not Moon OO.
+  if (card.ipa || String(card.id || '').startsWith('phoneme-')) return false;
   const sounds = (Array.isArray(card.sounds) ? card.sounds : []).map(clean);
-  return sounds.some((value) => item.spellings.includes(value));
+  return sounds.some((value) => item.cardSpellings.includes(value));
 }
 
 export function soundsMatching(query) {
@@ -58,9 +66,12 @@ export function soundsMatching(query) {
 export function soundsForTile(text) {
   const wanted = clean(text);
   if (!wanted) return [];
-  const own = ALL.filter((item) => item.spellings.includes(wanted) || item.aliases.includes(wanted));
+  const own = ALL.filter((item) => item.spellings.includes(wanted) || item.letters.includes(wanted));
   const also = ALL.filter((item) => !own.includes(item) && item.graphemes.includes(wanted));
-  return [...own, ...also];
+  // Dialect sounds (wh as in which) and rare spellings (ge as in garage) come after the usual one.
+  const later = (item) => item.card.kind === 'dialect' || (item.card.rareGraphemes || []).includes(wanted);
+  const ordered = [...own, ...also];
+  return [...ordered.filter((item) => !later(item)), ...ordered.filter(later)];
 }
 
 // The mouth card a lesson step names by its sound: the card made for that sound first, then any

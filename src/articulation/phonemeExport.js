@@ -5,6 +5,9 @@ import { PHONEME_ARTICULATION_CARDS, phonemeArticulationById } from '../data/pho
 export const GROUPED_ARTICULATION_ADDITION_IDS = [
   'short-u', 'long-i', 'long-u', 'book-oo', 'aw', 'schwa',
   'ar', 'r-vowel', 'or', 'oy', 'ow', 'long-a',
+  // Added after the audit: cat gets its own tongue-forward card, and the r-controlled
+  // air, ear and oor get cards so their tiles can add one.
+  'short-a', 'air', 'ear', 'oor',
 ];
 
 export function phonemeExportPlan({ allSounds = false } = {}) {

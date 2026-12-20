@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SOUND_GROUPS, cardMatchesSound, isSoundCard, needsKeyword, soundById, soundsMatching } from './soundShelf.js';
+import { SOUND_GROUPS, cardMatchesSound, isSoundCard, needsKeyword, soundById, soundsForTile, soundsMatching } from './soundShelf.js';
 
 describe('the sound-first shelf', () => {
   it('groups every sound into consonants, vowels and r-controlled sounds', () => {
@@ -47,5 +47,35 @@ describe('the sound a letter tile stands for', async () => {
   it('leaves the word pictures out of the mouth cards for a sound', () => {
     const sh = soundsMatching('sh')[0];
     expect(cardMatchesSound({ id: 'sound-ship', kind: 'sound-picture', sounds: ['sh'], title: 'ship' }, sh)).toBe(false);
+  });
+});
+
+describe('audit fixes: tiles and sounds pick the right mouth card', () => {
+  const grouped = [
+    { id: 'vowel-front', title: 'Smile Vowel', collection: 'Mouth Pictures', sounds: ['ee', 'i', 'e'] },
+    { id: 'vowel-rounded-back', title: 'Round Vowel', collection: 'Mouth Pictures', sounds: ['oh', 'oo'] },
+    { id: 'phoneme-book-oo', title: 'Book OO', collection: 'Mouth Pictures', ipa: 'ʊ', kind: 'phoneme', sounds: ['oo', 'ʊ', 'book-oo', 'book oo', 'short oo'] },
+  ];
+  const first = (tile) => soundsForTile(tile)[0]?.id;
+  it('reads letter tiles as letters, not phonetic symbols', () => {
+    expect(first('i')).toBe('short-i');
+    expect(first('u')).toBe('short-u');
+    expect(soundsForTile('j').map((s) => s.id)).toEqual(['j']);
+  });
+  it('puts the usual sound first: w for wh, j for ge', () => {
+    expect(first('wh')).toBe('w');
+    expect(first('ge')).toBe('j');
+  });
+  it('knows the extra spellings', () => {
+    expect(first('gn')).toBe('n');
+    expect(first('mb')).toBe('m');
+    expect(soundsForTile('ey').map((s) => s.id)).toContain('ee');
+    expect(soundsForTile('y').map((s) => s.id)).toContain('ee');
+  });
+  it('keeps book oo and moon oo on their own cards', () => {
+    const match = (id) => grouped.filter((card) => cardMatchesSound(card, soundById(id))).map((card) => card.title);
+    expect(match('book-oo')).toEqual(['Book OO']);
+    expect(match('moon-oo')).toEqual(['Round Vowel']);
+    expect(match('short-i')).toEqual(['Smile Vowel']);
   });
 });

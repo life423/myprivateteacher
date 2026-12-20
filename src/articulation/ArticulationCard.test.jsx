@@ -13,9 +13,9 @@ const geometry = (attributes) => Object.fromEntries(['x', 'y', 'width', 'height'
 const family = ARTICULATION_CARDS.map((card) => ({ card, Component: ArticulationCard }));
 const additions = phonemeExportPlan().map(({ card }) => ({ card, Component: PhonemeArticulationCard }));
 
-describe('the complete 28-card teaching library', () => {
+describe('the complete 32-card teaching library', () => {
   it('renders one full-height photo and one anatomy diagram in the same frame on every card', () => {
-    expect(family.length + additions.length).toBe(28);
+    expect(family.length + additions.length).toBe(32);
     for (const { card, Component } of [...family, ...additions]) {
       const markup = renderToStaticMarkup(<Component card={card} />);
       expect(tags(markup, 'svg')[0].viewBox, card.id).toBe(`0 0 ${CARD.width} ${CARD.height}`);
