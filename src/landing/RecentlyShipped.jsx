@@ -51,7 +51,7 @@ export default function RecentlyShipped() {
               <span className='text-sm text-slate-500'>{FOUNDER.name}, {[FOUNDER.degree, ...FOUNDER.credentials.filter((c) => !/^\d/.test(c.short)).map((c) => c.short)].join(', ')}</span>
             </figcaption>
             <Link to='/about' className={`${textLink} mt-5 inline-flex items-center gap-1.5 text-base`}>
-              Meet the team behind it <ArrowRight className='h-4 w-4 shrink-0' aria-hidden='true' />
+              More about {FOUNDER.firstName} <ArrowRight className='h-4 w-4 shrink-0' aria-hidden='true' />
             </Link>
           </figure>
           <p className='mt-6 text-sm leading-relaxed text-slate-600'>
