@@ -38,7 +38,7 @@ export default function AboutPage() {
             {/* An amber vowel-tile block behind the portrait, offset like a tile's deeper edge, ties the photo to the site's sound colors. */}
             <div aria-hidden='true' className='absolute inset-0 translate-x-3 translate-y-3 rounded-[28px] border-2 border-b-[6px] border-tile-vowel-edge bg-tile-vowel sm:translate-x-4 sm:translate-y-4' />
             <div className='relative overflow-hidden rounded-[28px] md:h-full border border-[#e4d7c9] bg-[#ddd1c4] shadow-[0_28px_56px_-30px_rgba(80,50,30,0.55)]'>
-              <Photo {...FOUNDER.photo} first widths={[480, 800, 1200]} sizes='(min-width: 768px) 700px, (min-width: 400px) 384px, 100vw'
+              <Photo {...FOUNDER.photo} first widths={[480, 800, 1200, 1600]} sizes='(min-width: 768px) 900px, (min-width: 400px) 384px, 100vw'
                 alt={`${FOUNDER.name} in a navy blazer in front of a bookshelf`} frameClass='md:h-full' className='block aspect-[4/5] h-auto w-full object-cover object-[50%_25%] md:aspect-auto md:h-full' />
             </div>
           </figure>
@@ -56,7 +56,16 @@ export default function AboutPage() {
               </ul>
             </div>
             <p className='mt-5 text-lg leading-relaxed text-slate-800'>
-              {FOUNDER.firstName} knows dyslexia therapy from every side: as a therapist, as an instructor who trains new therapists, and through her background in educational administration. She built My Private Teacher so you can keep teaching your way, with less prep and more time for your students.
+              {FOUNDER.firstName}'s passion for dyslexia therapy began when her son was diagnosed with dyslexia in second grade, inspiring a lifelong commitment to helping people with dyslexia.
+            </p>
+            <p className='mt-4 text-lg leading-relaxed text-slate-800'>
+              With 25 years of experience in dyslexia therapy, {FOUNDER.firstName} is a Licensed Dyslexia Therapist, Certified Academic Language Therapist, and Qualified Instructor. She holds a master's degree in Educational Administration, is a member of ALTA and IDA, and has extensive training in research-based, multisensory dyslexia programs rooted in the Orton-Gillingham and Alphabetic Phonics traditions.
+            </p>
+            <p className='mt-4 text-lg leading-relaxed text-slate-800'>
+              Her professional and personal experiences give her a unique understanding of the needs of students, parents, dyslexia therapists, therapists in training, and educational administrators.
+            </p>
+            <p className='mt-4 text-lg leading-relaxed text-slate-800'>
+              She founded My Private Teacher, a curriculum-independent platform designed to support the instructional, professional, and business responsibilities of dyslexia therapists.
             </p>
             <h3 id='training' className='mt-6 flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-[#7a5a44] after:h-px after:flex-1 after:bg-[#e4d7c9]'>Structured literacy training</h3>
             {/* Three equal columns, and a multiple of three programs, so no chip is ever alone on a row. */}
