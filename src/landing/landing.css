@@ -235,7 +235,7 @@
 }
 
 /* ---------- Students' way in ---------- */
-/* One gold sweep around the student button (masked to a thin ring, so it never shows inside) on the first page of a visit, then it stays still. */
+/* One gold sweep around the student button (masked to a thin ring, so it never shows inside) on each page load, then it stays still. */
 @property --sweep { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 @media (prefers-reduced-motion: no-preference) {
   .student-shimmer { position: relative; isolation: isolate; }
