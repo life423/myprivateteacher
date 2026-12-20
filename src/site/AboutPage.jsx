@@ -52,12 +52,12 @@ export default function AboutPage() {
 
 
       <section aria-labelledby='founders' className='bg-[#f8f3ed] py-section'>
-        <div className='mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-start lg:gap-16'>
-          <figure className='relative mx-auto mb-3 w-full max-w-sm sm:mb-4 lg:mb-0 lg:mt-1 lg:max-w-none'>
+        <div className='mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-[9fr_7fr] lg:items-start lg:gap-12'>
+          <figure className='relative mx-auto mb-3 w-full max-w-sm sm:mb-4 lg:mb-0 lg:mt-8 lg:max-w-none'>
             {/* An amber vowel-tile block behind the portrait, offset like a tile's deeper edge, ties the photo to the site's sound colors. */}
             <div aria-hidden='true' className='absolute inset-0 translate-x-3 translate-y-3 rounded-[28px] border-2 border-b-[6px] border-tile-vowel-edge bg-tile-vowel sm:translate-x-4 sm:translate-y-4' />
             <div className='relative overflow-hidden rounded-[28px] border border-[#e4d7c9] bg-[#ddd1c4] shadow-[0_28px_56px_-30px_rgba(80,50,30,0.55)]'>
-              <Photo {...FOUNDER.photo} first widths={[480, 800, 1200, 1490]} sizes='(min-width: 1152px) 540px, (min-width: 1024px) 45vw, (min-width: 400px) 384px, 100vw'
+              <Photo {...FOUNDER.photo} first widths={[480, 800, 1200, 1490]} sizes='(min-width: 1152px) 600px, (min-width: 1024px) 54vw, (min-width: 400px) 384px, 100vw'
                 alt={`${FOUNDER.name} in a navy blazer in front of a bookshelf`} className='block aspect-[2/3] h-auto w-full object-cover' />
             </div>
           </figure>
