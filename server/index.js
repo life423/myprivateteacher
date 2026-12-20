@@ -416,7 +416,7 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
   // Hashed build assets cache forever; a missing one is a 404, not the app shell.
   app.use(
     '/assets',
-    express.static(path.join(DIST, 'assets'), { immutable: true, maxAge: '1y', index: false }),
+    express.static(path.join(DIST, 'assets'), { immutable: true, maxAge: '1y', index: false, redirect: false }),
     (req, res) => res.sendStatus(404),
   );
 
@@ -424,7 +424,7 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
   app.use('/prerendered', (req, res) => res.sendStatus(404));
 
   // Everything else revalidates on each visit.
-  app.use(express.static(DIST, { index: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+  app.use(express.static(DIST, { index: false, redirect: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
   // Client-side routes (/, /phoneme-pop, /whiteboard/4827, ...) all get the app. Public pages come
   // prerendered with their own title, description, canonical address and structured data; signed-in

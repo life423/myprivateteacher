@@ -106,6 +106,15 @@ describe('web server', () => {
     expect((await get('/prerendered/games.html')).status).toBe(404);
   });
 
+  it('serves a public page even when a static folder shares its name (no redirect loop)', async () => {
+    // public/about/ holds the founder photos; /about must still be the page, and /about/ one hop back to it.
+    const page = await get('/about');
+    expect(page.status).toBe(200);
+    expect(page.body).toContain('Donna Clark');
+    expect((await get('/about/')).headers.location).toBe('/about');
+    expect((await get('/about/founder-480.webp')).status).toBe(200);
+  });
+
   it('serves a sitemap of the public pages and points robots.txt at it', async () => {
     const sitemap = await get('/sitemap.xml');
     expect(sitemap.status).toBe(200);
