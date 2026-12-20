@@ -2,12 +2,12 @@
 export const FOUNDER = {
   name: 'Donna Clark',
   firstName: 'Donna',
-  letters: 'M.S., CALT, LDT, QI',
+  degree: 'M.S.',
   credentials: [
-    'Certified Academic Language Therapist',
-    'Licensed Dyslexia Therapist',
-    'Qualified Instructor',
-    '25 years of dyslexia therapy experience',
+    { short: 'CALT', long: 'Certified Academic Language Therapist' },
+    { short: 'LDT', long: 'Licensed Dyslexia Therapist' },
+    { short: 'QI', long: 'Qualified Instructor' },
+    { short: '25', long: 'Years of dyslexia therapy experience' },
   ],
   photo: { name: 'founder', dir: 'about', width: 800, height: 1000 },
 };

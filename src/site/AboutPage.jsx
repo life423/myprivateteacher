@@ -36,7 +36,6 @@ export default function AboutPage() {
           <figure className='relative mx-auto w-full max-w-sm md:max-w-none'>
             {/* An amber vowel-tile block behind the portrait, offset like a tile's deeper edge, ties the photo to the site's sound colors. */}
             <div aria-hidden='true' className='absolute inset-0 translate-x-3 translate-y-3 rounded-[28px] border-2 border-b-[6px] border-tile-vowel-edge bg-tile-vowel sm:translate-x-4 sm:translate-y-4' />
-            <LetterTile kind='vowel' aria-hidden='true' className='absolute -left-3 -top-3 z-10 text-3xl sm:-left-4 sm:-top-4'>a</LetterTile>
             <div className='relative overflow-hidden rounded-[28px] border border-[#e4d7c9] bg-[#ddd1c4] shadow-[0_28px_56px_-30px_rgba(80,50,30,0.55)]'>
               <Photo {...FOUNDER.photo} widths={[480, 800, 1200]} sizes='(min-width: 1152px) 420px, (min-width: 768px) 40vw, (min-width: 400px) 384px, 100vw'
                 alt={`${FOUNDER.name} in a navy blazer in front of a bookshelf`} className='block aspect-[4/5] h-auto w-full object-cover' />
@@ -46,10 +45,14 @@ export default function AboutPage() {
             <p className='text-sm font-semibold text-[#7a5a44]'>Who we are</p>
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
             <div className='mt-8 border-l-4 border-[#b69680] pl-5'>
-              <p className='font-head text-card font-semibold text-[#181e2c]'>{FOUNDER.name}<span className='font-normal text-[#685345]'>, {FOUNDER.letters}</span></p>
-              <ul className='mt-3 flex flex-wrap gap-2'>
-                {FOUNDER.credentials.map((item) => (
-                  <li key={item} className='rounded-full border border-[#d9c8b6] bg-white px-3 py-1 text-sm font-medium text-[#181e2c]'>{item}</li>
+              <p className='font-head text-card font-semibold text-[#181e2c]'>{FOUNDER.name}<span className='font-normal text-[#685345]'>, {FOUNDER.degree}</span></p>
+              {/* Credentials as quiet letter tiles: white like a consonant tile, a thin amber edge, initials in navy. */}
+              <ul className='mt-4 grid gap-3 min-[480px]:grid-cols-2'>
+                {FOUNDER.credentials.map(({ short, long }) => (
+                  <li key={short} className='flex items-center gap-3'>
+                    <span aria-hidden='true' className='flex h-10 w-[3.75rem] shrink-0 items-center justify-center rounded-lg border border-b-[3px] border-[#e4d7c9] border-b-tile-vowel-edge bg-white px-2 font-head text-sm font-semibold tracking-wide text-[#181e2c]'>{short}</span>
+                    <span className='text-base leading-snug text-slate-800'><span className='sr-only'>{short}: </span>{long}</span>
+                  </li>
                 ))}
               </ul>
             </div>
