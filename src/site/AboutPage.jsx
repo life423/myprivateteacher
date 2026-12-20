@@ -33,7 +33,7 @@ export default function AboutPage() {
 
 
       <section aria-labelledby='founders' className='bg-[#f8f3ed] py-section'>
-        <div className='mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16'>
+        <div className='mx-auto grid max-w-6xl items-start gap-10 px-4 sm:px-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16'>
           <figure className='relative mx-auto w-full max-w-sm md:max-w-none'>
             {/* An amber vowel-tile block behind the portrait, offset like a tile's deeper edge, ties the photo to the site's sound colors. */}
             <div aria-hidden='true' className='absolute inset-0 translate-x-3 translate-y-3 rounded-[28px] border-2 border-b-[6px] border-tile-vowel-edge bg-tile-vowel sm:translate-x-4 sm:translate-y-4' />
@@ -45,7 +45,7 @@ export default function AboutPage() {
           <div className='min-w-0 [overflow-wrap:anywhere]'>
             <p className='text-sm font-semibold text-[#7a5a44]'>Who designed it</p>
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
-            <div className='mt-8 border-l-4 border-[#b69680] pl-5'>
+            <div className='mt-6 border-l-4 border-[#b69680] pl-5'>
               <p className='text-balance font-head text-card font-semibold text-[#181e2c]'>Meet {FOUNDER.name}<span className='font-normal text-[#685345]'>, {[FOUNDER.degree, ...FOUNDER.credentials.filter((c) => !/^\d/.test(c.short)).map((c) => c.short)].join(', ')}</span></p>
               <p className='mt-1 text-sm font-semibold text-[#7a5a44]'>{FOUNDER.role}</p>
               {/* Each credential written out in full on a quiet letter tile: white like a consonant tile, a thin amber edge, navy text. */}
@@ -55,17 +55,17 @@ export default function AboutPage() {
                 ))}
               </ul>
             </div>
-            <p className='mt-6 text-lg leading-relaxed text-slate-800'>
+            <p className='mt-5 text-lg leading-relaxed text-slate-800'>
               {FOUNDER.firstName} knows dyslexia therapy from every side: as a therapist, as an instructor who trains new therapists, and through her background in educational administration. She built My Private Teacher so you can keep teaching your way, with less prep and more time for your students.
             </p>
-            <h3 id='training' className='mt-8 flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-[#7a5a44] after:h-px after:flex-1 after:bg-[#e4d7c9]'>Structured literacy training</h3>
+            <h3 id='training' className='mt-6 flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-[#7a5a44] after:h-px after:flex-1 after:bg-[#e4d7c9]'>Structured literacy training</h3>
             {/* Three equal columns, and a multiple of three programs, so no chip is ever alone on a row. */}
             <ul aria-labelledby='training' className='mt-3 grid max-w-xl grid-cols-3 gap-2'>
               {FOUNDER.training.map((name) => (
                 <li key={name} className='flex items-center justify-center rounded-lg border border-[#e4d7c9] bg-[#efe6dc] px-2 py-1.5 text-center text-xs font-medium leading-snug text-[#50321e] sm:text-sm'>{name}</li>
               ))}
             </ul>
-            <p className='mt-8 text-balance font-head text-xl font-semibold text-[#181e2c]'>Your expertise. Your curriculum. Your practice. One platform.</p>
+            <p className='mt-6 text-balance font-head text-xl font-semibold text-[#181e2c]'>Your expertise. Your curriculum. Your practice. One platform.</p>
           </div>
         </div>
       </section>
