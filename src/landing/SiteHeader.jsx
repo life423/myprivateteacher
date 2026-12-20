@@ -30,15 +30,6 @@ export default function SiteHeader({ current = 'home', onJoin }) {
     setMenu(false);
     onJoin(returnTo);
   };
-  // The student button shimmers once, on the first page of a visit, then stays still.
-  const [shimmer, setShimmer] = useState(false);
-  useEffect(() => {
-    try {
-      if (sessionStorage.getItem('mpt-student-shimmer')) return;
-      sessionStorage.setItem('mpt-student-shimmer', '1');
-    } catch { /* private mode: shimmer anyway */ }
-    setShimmer(true);
-  }, []);
   useEffect(() => {
     if (!menu) return undefined;
     const closeOutside = (event) => {
@@ -92,7 +83,7 @@ export default function SiteHeader({ current = 'home', onJoin }) {
               Sign in
             </Link>
           )}
-          <JoinLink {...joinProps} className={`${studentButton} ${shimmer ? 'student-shimmer' : ''}`} aria-label="I'm a student: join a lesson">
+          <JoinLink {...joinProps} className={`${studentButton} student-shimmer`} aria-label="I'm a student: join a lesson">
             <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
           </JoinLink>
           {hasAccess(tutor) ? (
@@ -106,7 +97,7 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           )}
         </div>
         {/* Phones and tablets: a Join button for students, and the menu for everything else. */}
-        <JoinLink {...joinProps} className={`${studentButton} ${shimmer ? 'student-shimmer' : ''} ml-auto shrink-0 lg:hidden`} aria-label="I'm a student: join a lesson">
+        <JoinLink {...joinProps} className={`${studentButton} student-shimmer ml-auto shrink-0 lg:hidden`} aria-label="I'm a student: join a lesson">
           <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
         </JoinLink>
         <button

@@ -50,6 +50,11 @@ const LessonWrapUp = lazyPage(() => import('./whiteboard/LessonWrapUp.jsx'));
 const MOVED = { '/activities': '/games' };
 const moved = MOVED[window.location.pathname];
 if (moved) window.history.replaceState(window.history.state, '', `${moved}${window.location.search}${window.location.hash}`);
+// A slashed address (/about/) is shown without the slash. replaceState, not a redirect: some browsers
+// kept an old 301 from /about to /about/, and a redirect back would loop.
+else if (window.location.pathname.length > 1 && window.location.pathname.endsWith('/')) {
+  window.history.replaceState(window.history.state, '', `${window.location.pathname.replace(/\/+$/, '')}${window.location.search}${window.location.hash}`);
+}
 
 // Replaces an old address with its new one, without adding a history entry.
 function MovedTo({ to }) {
@@ -60,7 +65,8 @@ function MovedTo({ to }) {
 }
 
 // The page for a path: its title, what to show, and the code it needs (fetched together, not one after another).
-function page(path) {
+function page(rawPath) {
+  const path = rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath; // /about/ is /about, as on the server
   const one = (title, Page, props = {}) => ({ title, needs: [Page], element: <Page {...props} /> });
   if (path.startsWith('/dev/phoneme-articulation/')) return one('Phoneme articulation card', PhonemeArticulationPage, { id: path.split('/').pop() });
   if (path === '/dev/phoneme-articulation') return one('Phoneme articulation cards', PhonemeArticulationGallery);

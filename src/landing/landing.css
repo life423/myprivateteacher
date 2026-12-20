@@ -1,14 +1,16 @@
 /* The lesson desk: details that make the public site look like a lesson sheet. */
 
-/* Handwriting-paper lines behind a heading: a midline and a baseline for every line of text,
-   as on the writing paper used in literacy lessons. Sized in em, so they follow the font. */
+/* Handwriting-paper lines behind a heading: a midline (x-height) and a baseline for every line of
+   text, as on the writing paper used in literacy lessons. 1lh locks the repeat to each heading's
+   computed line-height so multi-line headings never drift off the rules. */
 .writing-lines {
   width: fit-content;
   max-width: 100%;
   background-image:
-    linear-gradient(transparent 47%, #fecdd3 47%, #fecdd3 calc(47% + 1px), transparent 0),
-    linear-gradient(transparent 86%, #cbd5e1 86%, #cbd5e1 calc(86% + 2px), transparent 0);
-  background-size: 100% 1.05em;
+    linear-gradient(transparent 38%, #fecdd3 38%, #fecdd3 calc(38% + 1px), transparent 0),
+    linear-gradient(transparent 85%, #cbd5e1 85%, #cbd5e1 calc(85% + 2px), transparent 0);
+  background-size: 100% 1.1em;
+  background-size: 100% 1lh;
 }
 
 /* Faint dots, like a whiteboard, behind the hero. */
@@ -235,7 +237,7 @@
 }
 
 /* ---------- Students' way in ---------- */
-/* One gold sweep around the student button (masked to a thin ring, so it never shows inside) on the first page of a visit, then it stays still. */
+/* One gold sweep around the student button (masked to a thin ring, so it never shows inside) on each page load, then it stays still. */
 @property --sweep { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
 @media (prefers-reduced-motion: no-preference) {
   .student-shimmer { position: relative; isolation: isolate; }
@@ -380,14 +382,23 @@
   .tile-quiet:active { transform: translateY(3px); }
 }
 
-/* About: the founder's post-nominal letters as small vowel tiles. One light shine passes across them,
-   tile by tile, once, shortly after the page opens. */
-@media (prefers-reduced-motion: no-preference) {
-  .credential-shine { position: relative; overflow: hidden; }
-  .credential-shine::after {
-    content: ''; position: absolute; inset: 0 auto 0 -60%; width: 50%; pointer-events: none;
-    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.85), transparent); transform: skewX(-20deg);
-    animation: credential-shine 900ms calc(700ms + var(--i, 0) * 140ms) ease-in-out 1 both;
-  }
+/* About: the amber rule beside the founder's name. When it comes into view (.is-seen, added by the
+   page), one gold glint runs down it, the same colors as the student button's ring. */
+.founder-rule::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 4px;
+  background: linear-gradient(to bottom, #f59e0b, #d97706);
 }
-@keyframes credential-shine { from { left: -60%; } to { left: 130%; } }
+@media (prefers-reduced-motion: no-preference) {
+  .founder-rule::after {
+    content: ''; position: absolute; left: -1px; width: 6px; height: 34%; top: 0; border-radius: 6px; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, #fde68a 35%, #fffbeb 50%, #fde68a 65%, transparent);
+    box-shadow: 0 0 12px 2px rgb(245 158 11 / 0.55); opacity: 0;
+  }
+  .founder-rule.is-seen::after { animation: founder-glint 1.4s 200ms ease-in-out 1 both; }
+}
+@keyframes founder-glint {
+  0% { top: -10%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { top: 76%; opacity: 0; }
+}

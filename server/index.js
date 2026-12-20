@@ -430,6 +430,7 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
   // prerendered with their own title, description, canonical address and structured data; signed-in
   // pages and lesson rooms are marked noindex; anything else is a real 404 (the app shows "not
   // found"). Pages that moved for good redirect permanently.
+  const SLASH_SAFE = new Set(['/about']);
   app.use((req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
     const page = pageFor(req.path);
@@ -439,7 +440,10 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
     }
     res.set('Cache-Control', 'no-cache');
     res.type('html');
-    if (page.kind === 'public' && page.path !== req.path) return res.redirect(301, `${page.path}${req.originalUrl.slice(req.path.length)}`);
+    // /about/ is answered with the page itself, not a redirect: for a few minutes on 2026-12-20 the
+    // server sent 301 /about -> /about/, browsers keep 301s, and redirecting back would loop forever
+    // for them. Its canonical tag still names /about.
+    if (page.kind === 'public' && page.path !== req.path && !SLASH_SAFE.has(page.path)) return res.redirect(301, `${page.path}${req.originalUrl.slice(req.path.length)}`);
     const html = pageDocument(page);
     if (!html) return res.sendFile(path.join(DIST, 'index.html')); // no build yet (some tests)
     res.status(page.kind === 'missing' ? 404 : 200).send(html);

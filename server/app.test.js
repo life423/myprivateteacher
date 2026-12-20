@@ -111,7 +111,10 @@ describe('web server', () => {
     const page = await get('/about');
     expect(page.status).toBe(200);
     expect(page.body).toContain('Donna Clark');
-    expect((await get('/about/')).headers.location).toBe('/about');
+    // Browsers that kept the bad 301 /about -> /about/ must get the page at /about/, not a loop.
+    const slashed = await get('/about/');
+    expect(slashed.status).toBe(200);
+    expect(slashed.body).toContain("<link rel='canonical' href='https://myprivateteacher.com/about'");
     expect((await get('/about/founder-480.webp')).status).toBe(200);
   });
 
