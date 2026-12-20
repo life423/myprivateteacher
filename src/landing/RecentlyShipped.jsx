@@ -1,8 +1,11 @@
+import { ArrowRight } from 'lucide-react';
+import { Link } from '../router.jsx';
 import { Band } from './blocks.jsx';
-import { sectionLabel } from './ui.js';
+import { sectionLabel, textLink } from './ui.js';
+import { FOUNDER } from '../site/founders.js';
 
 // Honest proof for a new product: what we shipped lately (from the merge history, dated), a note
-// from the person building it, and the teaching guidance the tools are designed against.
+// from the dyslexia therapist who designed it, and the teaching guidance the tools are designed against.
 // No testimonials until real tutors give them. Add the newest release at the top.
 const SHIPPED = [
   { date: '2026-12-18', text: 'Word Ladder can be played solo, free, with no sign-up' },
@@ -40,13 +43,16 @@ export default function RecentlyShipped() {
           <figure className='rounded-[28px] border border-paper-edge bg-white p-6 shadow-[0_24px_48px_-28px_rgba(15,23,42,0.35)] sm:p-8'>
             <p className='font-head text-xl font-semibold'>Why this exists</p>
             <blockquote className='mt-4 text-lg leading-relaxed text-slate-700'>
-              <p>I'm building My Private Teacher so a whole structured literacy lesson fits on one shared board: the tiles, the sound boxes, the pictures, the video and the game.</p>
-              <p className='mt-3'>It's free while we build it with tutors. If something would make your lessons easier, tell me and I'll build it.</p>
+              <p>I designed My Private Teacher so a whole structured literacy lesson fits on one shared board: the tiles, the sound boxes, the pictures, the video and the game.</p>
+              <p className='mt-3'>It's free while we build it with tutors. If something would make your lessons easier, tell me and we'll add it.</p>
             </blockquote>
             <figcaption className='mt-5 flex items-center gap-3'>
-              <span className='font-head text-2xl font-semibold text-action'>Andrew</span>
-              <span className='text-sm text-slate-500'>Andrew Clark, maker of My Private Teacher</span>
+              <span className='font-head text-2xl font-semibold text-action'>{FOUNDER.firstName}</span>
+              <span className='text-sm text-slate-500'>{FOUNDER.name}, {[FOUNDER.degree, ...FOUNDER.credentials.filter((c) => !/^\d/.test(c.short)).map((c) => c.short)].join(', ')}</span>
             </figcaption>
+            <Link to='/about' className={`${textLink} mt-5 inline-flex items-center gap-1.5 text-base`}>
+              More about {FOUNDER.firstName} <ArrowRight className='h-4 w-4 shrink-0' aria-hidden='true' />
+            </Link>
           </figure>
           <p className='mt-6 text-sm leading-relaxed text-slate-600'>
             The tools are designed against published guidance on structured literacy from{' '}

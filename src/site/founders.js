@@ -1,0 +1,21 @@
+// The person behind My Private Teacher, kept in one place so a name or credential changes once.
+export const FOUNDER = {
+  name: 'Donna Clark',
+  firstName: 'Donna',
+  degree: 'M.S.',
+  role: 'Founder and Educational Developer',
+  credentials: [
+    { short: 'LDT', long: 'Licensed Dyslexia Therapist' },
+    { short: 'CALT', long: 'Certified Academic Language Therapist' },
+    { short: 'QI', long: 'Qualified Instructor' },
+    { short: '25', long: '25 years of dyslexia therapy' },
+  ],
+  // Structured literacy and dyslexia intervention programs she has trained in. Keep the count a
+  // multiple of three: the About page lays them out three to a row so none sits alone.
+  training: [
+    'Take Flight', 'Preflight', 'Jet',
+    'Wilson Reading System', 'Lindamood-Bell LiPS', 'Neuhaus',
+    'Alphabetic Phonics', 'MTA', 'Project Read',
+  ],
+  photo: { name: 'founder', dir: 'about', width: 800, height: 1200 },
+};
