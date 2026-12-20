@@ -33,13 +33,13 @@ export default function AboutPage() {
 
 
       <section aria-labelledby='founders' className='bg-[#f8f3ed] py-section'>
-        <div className='mx-auto grid max-w-6xl items-start gap-10 px-4 sm:px-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16'>
-          <figure className='relative mx-auto w-full max-w-sm md:max-w-none'>
+        <div className='mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16'>
+          <figure className='relative mx-auto w-full max-w-sm md:h-full md:max-w-none'>
             {/* An amber vowel-tile block behind the portrait, offset like a tile's deeper edge, ties the photo to the site's sound colors. */}
             <div aria-hidden='true' className='absolute inset-0 translate-x-3 translate-y-3 rounded-[28px] border-2 border-b-[6px] border-tile-vowel-edge bg-tile-vowel sm:translate-x-4 sm:translate-y-4' />
-            <div className='relative overflow-hidden rounded-[28px] border border-[#e4d7c9] bg-[#ddd1c4] shadow-[0_28px_56px_-30px_rgba(80,50,30,0.55)]'>
-              <Photo {...FOUNDER.photo} first widths={[480, 800, 1200]} sizes='(min-width: 1152px) 420px, (min-width: 768px) 40vw, (min-width: 400px) 384px, 100vw'
-                alt={`${FOUNDER.name} in a navy blazer in front of a bookshelf`} className='block aspect-[4/5] h-auto w-full object-cover' />
+            <div className='relative overflow-hidden rounded-[28px] md:h-full border border-[#e4d7c9] bg-[#ddd1c4] shadow-[0_28px_56px_-30px_rgba(80,50,30,0.55)]'>
+              <Photo {...FOUNDER.photo} first widths={[480, 800, 1200]} sizes='(min-width: 768px) 700px, (min-width: 400px) 384px, 100vw'
+                alt={`${FOUNDER.name} in a navy blazer in front of a bookshelf`} frameClass='md:h-full' className='block aspect-[4/5] h-auto w-full object-cover object-[50%_25%] md:aspect-auto md:h-full' />
             </div>
           </figure>
           <div className='min-w-0 [overflow-wrap:anywhere]'>
