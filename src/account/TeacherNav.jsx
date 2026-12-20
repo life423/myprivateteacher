@@ -8,6 +8,10 @@ const pages = [
   { to: '/reports', key: 'reports', label: 'Reports', Icon: FileText },
 ];
 
+// The signed-in teacher's home base (Your lessons, Calendar, Invoices, Reports), as public pages
+// name it. Never "admin": that is the owner's page.
+export const DESK = { to: '/lessons', label: 'My desk' };
+
 // Every tutor page, in one place, so the home menu, the start page and the lesson all offer the same set.
 export const TUTOR_PAGES = [
   { to: '/lessons', key: 'lessons', label: 'Lesson plans', detail: 'Prepare and open saved lessons', Icon: BookOpen },

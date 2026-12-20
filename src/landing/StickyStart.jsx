@@ -5,7 +5,7 @@ import { buttonClass } from './ui.js';
 
 // On phones, a "Start teaching free" bar at the bottom of the screen once the hero's own button
 // has scrolled away. It hides again when the closing band, which has the same button, is in view.
-export default function StickyStart({ to, heroButton = '[data-hero-start]', closing = '#free' }) {
+export default function StickyStart({ to, label = 'Start teaching free', heroButton = '[data-hero-start]', closing = '#free' }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     if (!('IntersectionObserver' in window)) return undefined;
@@ -24,7 +24,7 @@ export default function StickyStart({ to, heroButton = '[data-hero-start]', clos
   return (
     <div className={`sticky-start sm:hidden ${show ? 'is-shown' : ''}`} aria-hidden={!show}>
       <Link to={to} tabIndex={show ? undefined : -1} className={`${buttonClass('primary')} w-full`}>
-        Start teaching free <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
+        {label} <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' />
       </Link>
     </div>
   );
