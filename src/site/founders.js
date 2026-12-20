@@ -17,5 +17,5 @@ export const FOUNDER = {
     'Wilson Reading System', 'Lindamood-Bell LiPS', 'Neuhaus',
     'Alphabetic Phonics', 'MTA', 'Project Read',
   ],
-  photo: { name: 'founder', dir: 'about', width: 800, height: 1000 },
+  photo: { name: 'founder', dir: 'about', width: 800, height: 1200 },
 };
