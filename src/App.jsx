@@ -19,6 +19,9 @@ const PhonicsWhiteboardPage = lazyPage(() => import('./site/PhonicsWhiteboardPag
 const HowItWorksPage = lazyPage(() => import('./site/HowItWorksPage.jsx'));
 const AboutPage = lazyPage(() => import('./site/AboutPage.jsx'));
 const ResourcesPage = lazyPage(() => import('./site/ResourcesPage.jsx'));
+const FluencyCalculatorPage = lazyPage(() => import('./site/free/FluencyCalculatorPage.jsx'));
+const NonsenseWordGeneratorPage = lazyPage(() => import('./site/free/NonsenseWordGeneratorPage.jsx'));
+const TutoringRateCalculatorPage = lazyPage(() => import('./site/free/TutoringRateCalculatorPage.jsx'));
 const LoginPage = lazyPage(() => import('./account/LoginPage.jsx'));
 const PreparationPage = lazyPage(() => import('./lessons/PreparationPage.jsx'));
 const CalendarPage = lazyPage(() => import('./scheduling/CalendarPage.jsx'));
@@ -98,6 +101,9 @@ function page(rawPath) {
   if (path === '/how-it-works') return one('How it works', HowItWorksPage);
   if (path === '/about') return one('About', AboutPage);
   if (path === '/resources') return one('Free resources', ResourcesPage);
+  if (path === '/resources/reading-fluency-calculator') return one('Reading fluency calculator', FluencyCalculatorPage);
+  if (path === '/resources/nonsense-word-generator') return one('Nonsense word generator', NonsenseWordGeneratorPage);
+  if (path === '/resources/tutoring-rate-calculator') return one('Tutoring rate calculator', TutoringRateCalculatorPage);
   if (path.startsWith('/resources/') && RESOURCE_CATEGORIES.some((c) => c.id === path.slice('/resources/'.length))) return one('Free resources', ResourcesPage, { category: path.slice('/resources/'.length) });
   if (path === '/games') return one('Reading games', GamesPage);
   // The old activities page moved to /games; keep its links and bookmarks working.
