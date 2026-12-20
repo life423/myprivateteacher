@@ -7,7 +7,7 @@ import { partsForTeachingImage, selectionPartsForTeachingImage } from '../lesson
 import TutorGuide from '../lessons/TutorGuide.jsx';
 import { useLessonRunner } from '../lessons/useLessonRunner.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Columns, Eraser, FileText, Gamepad2, Highlighter, LayoutGrid, Maximize2, MousePointer2, Pencil, Smile, Stamp, Trash2, Undo2, Upload, X } from 'lucide-react';
+import { BookOpen, ChevronRight, Columns, Eraser, FileText, Gamepad2, Highlighter, Image as ImageIcon, LayoutGrid, Maximize2, MousePointer2, Pencil, Smile, Stamp, Trash2, Undo2, Upload, Volume2, X } from 'lucide-react';
 import { bridgeActivity } from '../bridge/BridgeControls.jsx';
 import TutorGamesPanel, { GAMES } from './controls/TutorGamesPanel.jsx';
 import MaterialsWorkspace from './materials/MaterialsWorkspace.jsx';
@@ -146,6 +146,16 @@ export default function TutorRoom() {
     setBrowsing(kind === 'worksheet' ? 'worksheet' : 'picture');
   };
   const [pictureLibraryView, setPictureLibraryView] = useState(loadPictureLibraryView);
+  // The Materials shelf switch shows icons beside its words only when each part has room for both.
+  const [shelfRoomy, setShelfRoomy] = useState(true);
+  const shelfObserver = useRef(null);
+  const shelfSwitch = useCallback((node) => {
+    shelfObserver.current?.disconnect();
+    shelfObserver.current = null;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    shelfObserver.current = new ResizeObserver(([entry]) => setShelfRoomy(entry.contentRect.width >= 300));
+    shelfObserver.current.observe(node);
+  }, []);
   const updatePictureLibraryView = useCallback((patch) => setPictureLibraryView((current) => {
     const next = cleanPictureLibraryView({ ...current, ...patch });
     return Object.keys(next).every((key) => next[key] === current[key]) ? current : next;
@@ -770,15 +780,29 @@ export default function TutorRoom() {
   const shelfUpload = useRef(null);
   const showShelf = (value) => { setShelfView(value); try { sessionStorage.setItem('mpt.teacher.library', value); } catch { /* still works */ } };
   const shelfMaterial = shelfView === 'worksheets' ? 'worksheet' : 'picture';
+  const SHELVES = [['sounds', 'Sounds', Volume2], ['pictures', 'Pictures', ImageIcon], ['worksheets', 'Sheets', FileText]];
   const libraryShelf = {
     id: 'library', label: 'Materials', dockOnly: true, search: false, heading: 'Materials',
     content: () => <div data-library-shelf={shelfView}>
-      <div role='radiogroup' aria-label='Materials shelf' className='mb-3 flex items-center gap-1'>
-        {[['sounds', 'Sounds'], ['pictures', 'Pictures'], ['worksheets', 'Sheets']].map(([value, label]) => <button key={value} type='button' role='radio' aria-checked={shelfView === value} onClick={() => showShelf(value)}
-          className={`min-h-9 rounded-full px-2.5 text-xs font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${shelfView === value ? 'bg-violet-600 text-white' : 'bg-slate-100 text-slate-700 hover:bg-violet-50'}`}>{label}</button>)}
-        {shelfView !== 'sounds' && <button type='button' data-browse-all aria-haspopup='dialog' onClick={() => browse(shelfMaterial)} aria-label={`Browse all ${shelfView}`}
-          className='ml-auto min-h-9 shrink-0 rounded-lg px-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'>See all</button>}
+      {/* A segmented bar: three equal parts across the panel, the chosen one lifted out in white. */}
+      <div role='radiogroup' aria-label='Materials shelf' data-shelf-switch ref={shelfSwitch} data-roomy={shelfRoomy || undefined} className='grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1'
+        onKeyDown={(event) => {
+          const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          const order = SHELVES.map(([value]) => value);
+          const next = order[(order.indexOf(shelfView) + step + order.length) % order.length];
+          showShelf(next);
+          event.currentTarget.querySelector(`[data-shelf="${next}"]`)?.focus();
+        }}>
+        {SHELVES.map(([value, label, Icon]) => <button key={value} type='button' role='radio' data-shelf={value} aria-checked={shelfView === value} tabIndex={shelfView === value ? 0 : -1} onClick={() => showShelf(value)}
+          className={`flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-lg px-1 text-sm font-bold transition-[background-color,color,box-shadow] duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 ${shelfView === value ? 'bg-white text-violet-700 shadow-sm ring-1 ring-slate-200' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900'}`}>
+          <Icon className='hidden h-4 w-4 shrink-0 [[data-roomy]_&]:block' aria-hidden='true' /><span className='truncate'>{label}</span></button>)}
       </div>
+      {shelfView === 'sounds' ? <div className='mb-3' /> : <div className='mb-2 mt-1 flex min-h-9 items-center justify-end'>
+        <button type='button' data-browse-all aria-haspopup='dialog' onClick={() => browse(shelfMaterial)} aria-label={`Browse all ${shelfView}`}
+          className='inline-flex min-h-9 items-center gap-0.5 rounded-lg px-2 text-xs font-bold text-violet-700 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-600'>See all<ChevronRight className='h-3.5 w-3.5' aria-hidden='true' /></button>
+      </div>}
       {shelfView !== 'sounds' && <>
         <button type='button' data-shelf-upload disabled={!pictureProps.uploadsReady} onClick={() => shelfUpload.current?.click()}
           className='mb-3 flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-violet-300 bg-violet-50/60 px-3 py-3 text-left hover:border-violet-500 hover:bg-violet-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-violet-500 disabled:cursor-not-allowed disabled:opacity-50'>
