@@ -47,13 +47,10 @@ export default function AboutPage() {
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
             <div className='mt-8 border-l-4 border-[#b69680] pl-5'>
               <p className='font-head text-card font-semibold text-[#181e2c]'>{FOUNDER.name}<span className='font-normal text-[#685345]'>, {FOUNDER.degree}</span></p>
-              {/* Credentials as quiet letter tiles: white like a consonant tile, a thin amber edge, initials in navy. */}
-              <ul className='mt-4 grid gap-3 min-[480px]:grid-cols-2'>
+              {/* Each credential written out in full on a quiet letter tile: white like a consonant tile, a thin amber edge, navy text. */}
+              <ul className='mt-4 flex flex-wrap gap-2.5'>
                 {FOUNDER.credentials.map(({ short, long }) => (
-                  <li key={short} className='flex items-center gap-3'>
-                    <span aria-hidden='true' className='flex h-10 w-[3.75rem] shrink-0 items-center justify-center rounded-lg border border-b-[3px] border-[#e4d7c9] border-b-tile-vowel-edge bg-white px-2 font-head text-sm font-semibold tracking-wide text-[#181e2c]'>{short}</span>
-                    <span className='text-base leading-snug text-slate-800'><span className='sr-only'>{short}: </span>{long}</span>
-                  </li>
+                  <li key={short} className='rounded-xl border border-b-[3px] border-[#e4d7c9] border-b-tile-vowel-edge bg-white px-4 py-2.5 font-head text-[0.95rem] font-semibold leading-snug text-[#181e2c]'>{long}</li>
                 ))}
               </ul>
             </div>

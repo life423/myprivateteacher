@@ -7,7 +7,7 @@ export const FOUNDER = {
     { short: 'CALT', long: 'Certified Academic Language Therapist' },
     { short: 'LDT', long: 'Licensed Dyslexia Therapist' },
     { short: 'QI', long: 'Qualified Instructor' },
-    { short: '25', long: 'Years of dyslexia therapy experience' },
+    { short: '25', long: '25 years of dyslexia therapy' },
   ],
   photo: { name: 'founder', dir: 'about', width: 800, height: 1000 },
 };
