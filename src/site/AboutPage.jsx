@@ -56,10 +56,7 @@ export default function AboutPage() {
               </ul>
             </div>
             <p className='mt-6 text-lg leading-relaxed text-slate-800'>
-              For 25 years, {FOUNDER.firstName} has taught students with dyslexia one on one. She holds bachelor's and master's degrees, multiple Texas educator certifications and a background in educational administration.
-            </p>
-            <p className='mt-4 text-lg leading-relaxed text-slate-700'>
-              She has trained extensively in research-based Structured Literacy and dyslexia intervention programs, and she believes technology should support a therapist's judgment, never replace it.
+              {FOUNDER.firstName} knows dyslexia therapy from every side: as a therapist, as an instructor who trains new therapists, and through her background in educational administration. She built My Private Teacher so you can keep teaching your way, with less prep and more time for your students.
             </p>
             <h3 id='training' className='mt-8 flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-[#7a5a44] after:h-px after:flex-1 after:bg-[#e4d7c9]'>Structured literacy training</h3>
             {/* Three equal columns, and a multiple of three programs, so no chip is ever alone on a row. */}
