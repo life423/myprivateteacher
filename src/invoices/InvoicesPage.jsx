@@ -82,7 +82,7 @@ const addLines = (current, lines) => (blankLines(current) ? lines : [...current,
 function useInvoiceHelper({ draft, setDraft, autofill, initial }) {
   const [people, setPeople] = useState({ students: [], recipients: [], writing: false, defaults: null });
   const [hint, setHint] = useState(null), [ask, setAsk] = useState(''), [filling, setFilling] = useState(false), [note, setNote] = useState(''), [problem, setProblem] = useState('');
-  const looked = useRef(''), asked = useRef(''), draftRef = useRef(draft), rate = useRef(null);
+  const looked = useRef(''), asked = useRef(''), draftRef = useRef(draft), rate = useRef(null), added = useRef(new Set());
   draftRef.current = draft;
   const fresh = Boolean(initial);
   const untouched = (current, name) => fresh && current[name] === initial[name];
@@ -126,11 +126,13 @@ function useInvoiceHelper({ draft, setDraft, autofill, initial }) {
         lines: rate.current ? current.lines.map(line => line.price === '' ? { ...line, price: moneyInput(rate.current) } : line) : current.lines,
       }));
       setNote(family ? `Filled in from the last invoice for ${family.studentName || family.recipientName}. Check the details before you issue.` : '');
-      setHint(result.lessons?.length ? { name: family?.studentName || name, lessons: result.lessons } : null);
+      const lessons = (result.lessons || []).filter(lesson => !added.current.has(lesson.id));
+      setHint(lessons.length ? { name: family?.studentName || name, lessons } : null);
     } catch { looked.current = ''; }
   };
   const addCalendar = () => {
     if (!hint) return;
+    for (const lesson of hint.lessons) added.current.add(lesson.id);
     setDraft(current => ({ ...current, lines: addLines(current.lines, hint.lessons.map(lesson => formLine({ description: `Tutoring lesson · ${shortDate(lesson.date)} · ${lesson.minutes} minutes`, quantity: 1 }, rate.current))) }));
     setNote(`Added ${hint.lessons.length} lesson${hint.lessons.length === 1 ? '' : 's'} from your calendar.`); setHint(null);
   };

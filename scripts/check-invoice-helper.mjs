@@ -47,6 +47,8 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true });
 
   for (const viewport of [{ name: 'desktop', width: 1280, height: 900 }, { name: 'phone', width: 393, height: 852 }]) {
+    // Each run starts from the same history: the old invoice only.
+    for (const item of await invoices.list(owner)) if (item.id !== `old-${owner}`) await invoices.remove(owner, item.id, item.revision);
     const context = await browser.newContext({ viewport, isMobile: viewport.name === 'phone', hasTouch: viewport.name === 'phone', timezoneId: 'America/Chicago', acceptDownloads: true, extraHTTPHeaders: { 'x-fixture-owner': owner } });
     const page = await context.newPage(); page.setDefaultTimeout(15000);
     const errors = []; page.on('pageerror', error => errors.push(error.message));
@@ -67,6 +69,8 @@ try {
     await page.getByText(/4 lessons with Maya Student on your calendar/).waitFor();
     await page.getByRole('button', { name: 'Add them' }).click();
     assert.equal(await page.getByLabel(/^Item \d+$/).count(), 4);
+    await page.waitForTimeout(300);
+    assert.equal(await page.getByRole('button', { name: 'Add them' }).count(), 0, 'added lessons are not offered again');
     assert.equal(await page.getByLabel('Item 1', { exact: true }).inputValue(), 'Tutoring lesson · Oct 28 · 60 minutes');
     // The AI reads a sentence into items; the app keeps the money math.
     const box = page.getByLabel(/What are you billing for/);
