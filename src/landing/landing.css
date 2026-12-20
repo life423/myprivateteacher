@@ -379,3 +379,15 @@
   .tile-quiet:hover { transform: translateY(-2px); }
   .tile-quiet:active { transform: translateY(3px); }
 }
+
+/* About: the founder's post-nominal letters as small vowel tiles. One light shine passes across them,
+   tile by tile, once, shortly after the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .credential-shine { position: relative; overflow: hidden; }
+  .credential-shine::after {
+    content: ''; position: absolute; inset: 0 auto 0 -60%; width: 50%; pointer-events: none;
+    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.85), transparent); transform: skewX(-20deg);
+    animation: credential-shine 900ms calc(700ms + var(--i, 0) * 140ms) ease-in-out 1 both;
+  }
+}
+@keyframes credential-shine { from { left: -60%; } to { left: 130%; } }
