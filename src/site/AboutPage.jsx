@@ -9,7 +9,7 @@ import ToolArt from './ToolArt.jsx';
 import Photo from '../landing/Photo.jsx';
 import { FOUNDER } from './founders.js';
 
-// Why the site exists: the problem, what we built, what we believe, who designed it, and how to
+// Why the site exists: the problem, who designed it, what we built, what we believe, and how to
 // reach us. The founder band takes its colors from the portrait (navy blazer, walnut shelves,
 // warm lamp light) so the photo and the page read as one piece.
 const link = 'font-semibold text-violet-700 underline decoration-violet-300 underline-offset-4 hover:decoration-violet-700';
@@ -31,28 +31,6 @@ export default function AboutPage() {
       />
 
 
-
-      <Band aria-labelledby='what' inner='grid items-center gap-10 lg:grid-cols-2 lg:gap-16'>
-          <SectionHeading id='what' label='What we built' title='A lesson space for structured literacy'
-            lede='We built one board with the tools a reading lesson needs: letter tiles in sound colors, sound boxes, handwriting lines, mouth pictures and reading games, with video beside it. A tutor and a student share it from any device, so an online lesson can work the way a lesson at a table does.' />
-          <div className='grid gap-3 min-[520px]:grid-cols-2 sm:gap-4'>
-            {['letter-tiles', 'sound-boxes', 'mouth-pictures', 'phonics-whiteboard'].map((id) => (
-              <div key={id} className={`${card} p-2 sm:p-3`}><ToolArt id={id} small /></div>
-            ))}
-          </div>
-      </Band>
-
-      <Band tone='tint' aria-labelledby='believe'>
-          <SectionHeading id='believe' label='Our principles' title='What we believe' />
-          <ul className='mt-10 grid gap-4 sm:grid-cols-2 lg:gap-6'>
-            {BELIEFS.map(({ tile, kind, text }) => (
-              <li key={tile} className={`flex items-start gap-5 ${card} p-6`}>
-                <LetterTile kind={kind} className='shrink-0 text-3xl' aria-hidden='true'>{tile}</LetterTile>
-                <p className='text-lg leading-relaxed text-slate-800'>{text}</p>
-              </li>
-            ))}
-          </ul>
-      </Band>
 
       <section aria-labelledby='founders' className='bg-[#f8f3ed] py-section'>
         <div className='mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16'>
@@ -89,6 +67,29 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+
+      <Band aria-labelledby='what' inner='grid items-center gap-10 lg:grid-cols-2 lg:gap-16'>
+          <SectionHeading id='what' label='What we built' title='A lesson space for structured literacy'
+            lede='We built one board with the tools a reading lesson needs: letter tiles in sound colors, sound boxes, handwriting lines, mouth pictures and reading games, with video beside it. A tutor and a student share it from any device, so an online lesson can work the way a lesson at a table does.' />
+          <div className='grid gap-3 min-[520px]:grid-cols-2 sm:gap-4'>
+            {['letter-tiles', 'sound-boxes', 'mouth-pictures', 'phonics-whiteboard'].map((id) => (
+              <div key={id} className={`${card} p-2 sm:p-3`}><ToolArt id={id} small /></div>
+            ))}
+          </div>
+      </Band>
+
+      <Band tone='tint' aria-labelledby='believe'>
+          <SectionHeading id='believe' label='Our principles' title='What we believe' />
+          <ul className='mt-10 grid gap-4 sm:grid-cols-2 lg:gap-6'>
+            {BELIEFS.map(({ tile, kind, text }) => (
+              <li key={tile} className={`flex items-start gap-5 ${card} p-6`}>
+                <LetterTile kind={kind} className='shrink-0 text-3xl' aria-hidden='true'>{tile}</LetterTile>
+                <p className='text-lg leading-relaxed text-slate-800'>{text}</p>
+              </li>
+            ))}
+          </ul>
+      </Band>
+
 
       <Band inner='grid gap-4 md:grid-cols-2 lg:gap-6'>
           <div className='rounded-3xl border border-paper-edge bg-paper p-6 sm:p-8'>
