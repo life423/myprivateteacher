@@ -17,5 +17,12 @@ export const FOUNDER = {
     'Wilson Reading System', 'Lindamood-Bell LiPS', 'Neuhaus',
     'Alphabetic Phonics', 'MTA', 'Project Read',
   ],
+  // Her first name split into sounds for the About page: "nn" is one sound, so one tile.
+  nameSounds: [
+    { sound: 'D', kind: 'consonant' },
+    { sound: 'o', kind: 'vowel' },
+    { sound: 'nn', kind: 'consonant' },
+    { sound: 'a', kind: 'vowel' },
+  ],
   photo: { name: 'founder', dir: 'about', width: 800, height: 1200 },
 };
