@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Mail } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { LEGAL } from '../legal/facts.js';
@@ -21,7 +22,25 @@ const BELIEFS = [
   { tile: 'ee', kind: 'team', text: 'Practice should be free for students, at home as well as in lessons.' },
 ];
 
+// Adds .is-seen once the element is half in view, so a one-time effect plays when it is seen.
+function useSeen() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      el.classList.add('is-seen');
+      observer.disconnect();
+    }, { threshold: 0.5 });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return ref;
+}
+
 export default function AboutPage() {
+  const ruleRef = useSeen();
   return (
     <SitePage current='about'>
       <PageTop
@@ -45,7 +64,7 @@ export default function AboutPage() {
           <div className='min-w-0 [overflow-wrap:anywhere]'>
             <p className='text-sm font-semibold text-[#7a5a44]'>Who designed it</p>
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
-            <div className='mt-6 border-l-4 border-[#b69680] pl-5'>
+            <div ref={ruleRef} className='founder-rule relative mt-6 pl-6'>
               <p className='font-head text-card font-semibold text-[#181e2c]'>
                 Meet {FOUNDER.name}<span className='font-normal text-[#7a5a44]'>, {FOUNDER.degree}</span>
               </p>
@@ -64,7 +83,7 @@ export default function AboutPage() {
               {FOUNDER.firstName}’s passion for dyslexia therapy began when her son was diagnosed with dyslexia in second grade. That experience inspired a lifelong commitment to helping others with dyslexia.
             </p>
             <p className='mt-4 text-lg leading-relaxed text-slate-800'>
-              She holds a <strong className='font-semibold text-[#181e2c]'>master’s degree in Educational Administration</strong>, is a member of both <strong className='font-semibold text-[#181e2c]'>ALTA and IDA</strong>, and has received extensive training in research-based, multisensory dyslexia programs rooted in the Orton-Gillingham and Alphabetic Phonics traditions.
+              With <strong className='font-semibold text-[#181e2c]'>25 years of experience</strong> in dyslexia therapy, {FOUNDER.firstName} is a Licensed Dyslexia Therapist, a Certified Academic Language Therapist, and a Qualified Instructor. She holds a <strong className='font-semibold text-[#181e2c]'>master’s degree in Educational Administration</strong> and is a member of both <strong className='font-semibold text-[#181e2c]'>ALTA and IDA</strong>. She has also received extensive training in research-based, multisensory dyslexia programs rooted in the Orton-Gillingham and Alphabetic Phonics traditions.
             </p>
             <p className='mt-4 text-lg leading-relaxed text-slate-800'>
               Her personal and professional experiences give her a unique understanding of the needs of students, parents, dyslexia therapists, therapists in training, and educational administrators.

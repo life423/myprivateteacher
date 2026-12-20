@@ -381,3 +381,24 @@
   .tile-quiet:hover { transform: translateY(-2px); }
   .tile-quiet:active { transform: translateY(3px); }
 }
+
+/* About: the amber rule beside the founder's name. When it comes into view (.is-seen, added by the
+   page), one gold glint runs down it, the same colors as the student button's ring. */
+.founder-rule::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 4px;
+  background: linear-gradient(to bottom, #f59e0b, #d97706);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .founder-rule::after {
+    content: ''; position: absolute; left: -1px; width: 6px; height: 34%; top: 0; border-radius: 6px; pointer-events: none;
+    background: linear-gradient(to bottom, transparent, #fde68a 35%, #fffbeb 50%, #fde68a 65%, transparent);
+    box-shadow: 0 0 12px 2px rgb(245 158 11 / 0.55); opacity: 0;
+  }
+  .founder-rule.is-seen::after { animation: founder-glint 1.4s 200ms ease-in-out 1 both; }
+}
+@keyframes founder-glint {
+  0% { top: -10%; opacity: 0; }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { top: 76%; opacity: 0; }
+}
