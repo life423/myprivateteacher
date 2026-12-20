@@ -1,14 +1,16 @@
 /* The lesson desk: details that make the public site look like a lesson sheet. */
 
-/* Handwriting-paper lines behind a heading: a midline and a baseline for every line of text,
-   as on the writing paper used in literacy lessons. Sized in em, so they follow the font. */
+/* Handwriting-paper lines behind a heading: a midline (x-height) and a baseline for every line of
+   text, as on the writing paper used in literacy lessons. 1lh locks the repeat to each heading's
+   computed line-height so multi-line headings never drift off the rules. */
 .writing-lines {
   width: fit-content;
   max-width: 100%;
   background-image:
-    linear-gradient(transparent 47%, #fecdd3 47%, #fecdd3 calc(47% + 1px), transparent 0),
-    linear-gradient(transparent 86%, #cbd5e1 86%, #cbd5e1 calc(86% + 2px), transparent 0);
-  background-size: 100% 1.05em;
+    linear-gradient(transparent 38%, #fecdd3 38%, #fecdd3 calc(38% + 1px), transparent 0),
+    linear-gradient(transparent 85%, #cbd5e1 85%, #cbd5e1 calc(85% + 2px), transparent 0);
+  background-size: 100% 1.1em;
+  background-size: 100% 1lh;
 }
 
 /* Faint dots, like a whiteboard, behind the hero. */
@@ -379,15 +381,3 @@
   .tile-quiet:hover { transform: translateY(-2px); }
   .tile-quiet:active { transform: translateY(3px); }
 }
-
-/* About: the founder's post-nominal letters as small vowel tiles. One light shine passes across them,
-   tile by tile, once, shortly after the page opens. */
-@media (prefers-reduced-motion: no-preference) {
-  .credential-shine { position: relative; overflow: hidden; }
-  .credential-shine::after {
-    content: ''; position: absolute; inset: 0 auto 0 -60%; width: 50%; pointer-events: none;
-    background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.85), transparent); transform: skewX(-20deg);
-    animation: credential-shine 900ms calc(700ms + var(--i, 0) * 140ms) ease-in-out 1 both;
-  }
-}
-@keyframes credential-shine { from { left: -60%; } to { left: 130%; } }

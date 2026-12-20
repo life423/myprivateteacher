@@ -33,8 +33,8 @@ export default function AboutPage() {
 
 
       <section aria-labelledby='founders' className='bg-[#f8f3ed] py-section'>
-        <div className='mx-auto grid max-w-6xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:gap-16'>
-          <figure className='relative mx-auto w-full max-w-sm lg:max-w-none'>
+        <div className='mx-auto grid max-w-6xl gap-10 px-4 sm:px-6 lg:grid-cols-2 lg:items-start lg:gap-16'>
+          <figure className='relative mx-auto mb-3 w-full max-w-sm sm:mb-4 lg:mb-0 lg:mt-1 lg:max-w-none'>
             {/* An amber vowel-tile block behind the portrait, offset like a tile's deeper edge, ties the photo to the site's sound colors. */}
             <div aria-hidden='true' className='absolute inset-0 translate-x-3 translate-y-3 rounded-[28px] border-2 border-b-[6px] border-tile-vowel-edge bg-tile-vowel sm:translate-x-4 sm:translate-y-4' />
             <div className='relative overflow-hidden rounded-[28px] border border-[#e4d7c9] bg-[#ddd1c4] shadow-[0_28px_56px_-30px_rgba(80,50,30,0.55)]'>
@@ -46,22 +46,17 @@ export default function AboutPage() {
             <p className='text-sm font-semibold text-[#7a5a44]'>Who designed it</p>
             <h2 id='founders' className='writing-lines mt-3 font-head text-title font-bold text-[#181e2c]'>Designed by a dyslexia therapist. Built for dyslexia professionals.</h2>
             <div className='mt-6 border-l-4 border-[#b69680] pl-5'>
-              <p className='flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-head text-card font-semibold text-[#181e2c]'>
-                Meet {FOUNDER.name}
-                {/* Post-nominal letters as small vowel tiles, like the "I'm a student" button. Screen readers hear the commas. */}
-                <span className='inline-flex flex-wrap gap-1.5'>
-                  {[FOUNDER.degree, ...FOUNDER.credentials.filter((c) => !/^\d/.test(c.short)).map((c) => c.short)].map((letters, i) => (
-                    <span key={letters} style={{ '--i': i }} className='credential-shine rounded-lg border border-b-[3px] border-tile-vowel-edge bg-tile-vowel px-2 pb-0.5 pt-1 text-sm font-bold leading-none text-ink'>
-                      <span className='sr-only'>, </span>{letters}
-                    </span>
-                  ))}
-                </span>
+              <p className='font-head text-card font-semibold text-[#181e2c]'>
+                Meet {FOUNDER.name}<span className='font-normal text-[#7a5a44]'>, {FOUNDER.degree}</span>
               </p>
               <p className='mt-1 text-sm font-semibold text-[#7a5a44]'>{FOUNDER.role}</p>
-              {/* Each credential written out in full on a quiet letter tile: white like a consonant tile, a thin amber edge, navy text. */}
+              {/* Each credential pairs its short code or tenure with its full title on a quiet editorial card. */}
               <ul className='mt-4 grid max-w-xl gap-2.5 min-[340px]:grid-cols-2'>
                 {FOUNDER.credentials.map(({ short, long }) => (
-                  <li key={short} className='flex items-center rounded-xl border border-b-[3px] border-[#e4d7c9] border-b-tile-vowel-edge bg-white px-3.5 py-2.5 font-head text-[0.9rem] sm:px-4 sm:text-[0.95rem] font-semibold leading-snug text-[#181e2c]'>{long}</li>
+                  <li key={short} className='flex flex-col justify-start rounded-xl border border-[#e4d7c9] bg-white/90 px-4 py-3'>
+                    <span className='font-head text-sm font-bold tracking-[0.02em] text-[#92400e]'>{short}</span>
+                    <span className='mt-0.5 text-[0.925rem] font-medium leading-snug text-[#181e2c]'>{long}</span>
+                  </li>
                 ))}
               </ul>
             </div>
@@ -69,7 +64,7 @@ export default function AboutPage() {
               {FOUNDER.firstName}’s passion for dyslexia therapy began when her son was diagnosed with dyslexia in second grade. That experience inspired a lifelong commitment to helping others with dyslexia.
             </p>
             <p className='mt-4 text-lg leading-relaxed text-slate-800'>
-              With <strong className='font-semibold text-[#181e2c]'>25 years of experience</strong> in dyslexia therapy, {FOUNDER.firstName} is a Licensed Dyslexia Therapist, a Certified Academic Language Therapist, and a Qualified Instructor. She holds a <strong className='font-semibold text-[#181e2c]'>master’s degree in Educational Administration</strong> and is a member of both <strong className='font-semibold text-[#181e2c]'>ALTA and IDA</strong>. She has also received extensive training in research-based, multisensory dyslexia programs rooted in the Orton-Gillingham and Alphabetic Phonics traditions.
+              She holds a <strong className='font-semibold text-[#181e2c]'>master’s degree in Educational Administration</strong>, is a member of both <strong className='font-semibold text-[#181e2c]'>ALTA and IDA</strong>, and has received extensive training in research-based, multisensory dyslexia programs rooted in the Orton-Gillingham and Alphabetic Phonics traditions.
             </p>
             <p className='mt-4 text-lg leading-relaxed text-slate-800'>
               Her personal and professional experiences give her a unique understanding of the needs of students, parents, dyslexia therapists, therapists in training, and educational administrators.
