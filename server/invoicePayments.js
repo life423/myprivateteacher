@@ -225,13 +225,15 @@ export function createInvoicePayments({ stripe, collection, accounts, mode = 'te
       return { url: mode === 'live' ? 'https://dashboard.stripe.com/' : 'https://dashboard.stripe.com/test/' };
     },
     async issue({ ownerId, invoice, idempotencyKey }) {
+      // These checks only read; when one fails nothing was created in Stripe (noSideEffect).
+      const before = (status, message) => { throw Object.assign(new Error(message), { status, noSideEffect: true }); };
       const settings = await provider.settings(ownerId);
-      if (!settings.ready) fail(409, settings.reason || 'Finish payment setup first.');
-      if (invoice.currency !== 'USD') fail(400, 'Online invoice payments currently support USD. Other currencies can use recorded payments.');
-      if (invoice.totalCents < 50) fail(400, 'Online invoices need a total of at least $0.50.');
-      const record = await accountFor(ownerId);
-      const account = await retrieveAccount(record.accountId);
-      if (!teacherCarriesCosts(account)) fail(409, 'This payment account needs a review before it can take payments.');
+      if (!settings.ready) before(409, settings.reason || 'Finish payment setup first.');
+      if (invoice.currency !== 'USD') before(400, 'Online invoice payments currently support USD. Other currencies can use recorded payments.');
+      if (invoice.totalCents < 50) before(400, 'Online invoices need a total of at least $0.50.');
+      const record = await accountFor(ownerId).catch(error => before(error.status || 409, error.message));
+      const account = await retrieveAccount(record.accountId).catch(() => before(503, 'The payment account could not be checked. Please try again.'));
+      if (!teacherCarriesCosts(account)) before(409, 'This payment account needs a review before it can take payments.');
       let progress = await operation('issue', idempotencyKey, { operation: 'issue', ownerId, invoiceId: invoice.id,
         input: { name: invoice.recipientName, email: invoice.recipientEmail, address: invoice.recipientAddress, number: invoice.number,
           senderName: invoice.senderName, dueDate: invoice.dueDate, timeZone: invoice.timeZone || 'UTC', issuedAt: invoice.issuedAt, lines: invoice.lines, totalCents: invoice.totalCents, notes: invoice.notes } });

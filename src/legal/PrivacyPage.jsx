@@ -159,7 +159,7 @@ export default function PrivacyPage() {
         <li>Live board content: deleted shortly after the lesson ends.</li>
         <li>Saved lesson plans, worksheet images and private review notes: until the tutor deletes them or their account is deleted.</li>
         <li>Calendar records: until the tutor’s account is deleted. Cancelling an appointment removes it from the active calendar but retains its stored record.</li>
-        <li>Invoice drafts: until the tutor deletes them or their account is deleted. Issued invoices and payment entries remain in the account; corrections keep the original entry.</li>
+        <li>Invoice drafts: until the tutor deletes them or their account is deleted. Finalized invoices and payment entries remain in the account; corrections keep the original entry.</li>
         <li>Server logs: about 30 days.</li>
       </List>
       <P>

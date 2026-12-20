@@ -484,7 +484,7 @@ export function start(port = PORT) {
   if (accounts) progressReports = connectProgressReports({ notes: lessonNotes, scheduling, writer, ownerExists: id => accounts.isActive(id) });
   const lessonChat = accounts ? createLessonChat({ notes: lessonNotes, writer }) : null;
   const aiGuard = createAiGuard();
-  if (writer) console.log(`Writing helper connected (${aiGuard.enabled ? 'on for listed accounts only' : 'turned off'})`);
+  if (writer) console.log(`Writing helper connected (${aiGuard.enabled ? 'reports and invoice items for every tutor, the lesson helper for listed accounts' : 'turned off'})`);
   const invoicePayments = connectInvoicePayments({ accounts });
   if (accounts) invoices = connectInvoices({ scheduling, payments: invoicePayments, ownerExists: id => accounts.isActive(id) });
   const invoiceHelper = invoices ? createInvoiceHelper({ invoices, scheduling, writer }) : null;

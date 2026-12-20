@@ -24,7 +24,7 @@ export function invoiceRoutes({ invoices, currentTutor, sameSite, helper = null,
   router.post('/connect', json, handle(async (req, res) => res.json(await invoices.connectPayments(req.invoiceOwner, { returnPath: '/invoices', refreshPath: '/invoices?connect=refresh' }))));
   router.get('/from-appointment/:id', handle(async (req, res) => res.json(await invoices.fromAppointment(req.invoiceOwner, req.params.id))));
   const noHelper = () => { throw Object.assign(new Error('Invoice suggestions are not available right now.'), { status: 404 }); };
-  router.get('/helper/people', handle(async (req, res) => { if (!helper) noHelper(); res.json({ ...(await helper.people(req.invoiceOwner)), writing: Boolean(helper.writing && guard?.allowed(req.tutor)) }); }));
+  router.get('/helper/people', handle(async (req, res) => { if (!helper) noHelper(); res.json({ ...(await helper.people(req.invoiceOwner)), writing: Boolean(helper.writing && guard?.canUse(req.tutor, 'invoice fill')) }); }));
   router.post('/helper/prefill', json, handle(async (req, res) => { if (!helper) noHelper(); res.json(await helper.prefill(req.invoiceOwner, req.body)); }));
   router.post('/helper/fill', json, handle(async (req, res) => {
     if (!helper || !guard) throw Object.assign(new Error('This feature is not available on your account yet.'), { status: 403 });
@@ -36,6 +36,7 @@ export function invoiceRoutes({ invoices, currentTutor, sameSite, helper = null,
   router.get('/:id', handle(async (req, res) => res.json({ invoice: await invoices.get(req.invoiceOwner, req.params.id) })));
   router.put('/:id', json, handle(async (req, res) => res.json({ invoice: await invoices.save(req.invoiceOwner, req.params.id, req.body) })));
   router.delete('/:id', json, handle(async (req, res) => { await invoices.remove(req.invoiceOwner, req.params.id, req.body?.revision); res.sendStatus(204); }));
+  router.post('/:id/restore', handle(async (req, res) => res.json({ invoice: await invoices.restore(req.invoiceOwner, req.params.id) })));
   router.post('/:id/issue', json, handle(async (req, res) => res.json({ invoice: await invoices.issue(req.invoiceOwner, req.params.id, req.body?.revision) })));
   router.post('/:id/email', handle(async (req, res) => res.json({ invoice: await invoices.emailPaymentLink(req.invoiceOwner, req.params.id) })));
   router.post('/:id/void', json, handle(async (req, res) => res.json({ invoice: await invoices.void(req.invoiceOwner, req.params.id, req.body?.revision) })));

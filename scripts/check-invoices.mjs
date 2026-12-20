@@ -63,9 +63,9 @@ async function fillInvoice(page, recipient, price, online = false) {
   await page.getByLabel('Allow online payment', { exact: true }).setChecked(online);
 }
 async function issue(page) {
-  await page.getByRole('button', { name: 'Issue invoice', exact: true }).click();
-  await page.getByRole('heading', { name: 'Issue this invoice?', exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Issue invoice', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Finalize invoice', exact: true }).click();
+  await page.getByRole('heading', { name: 'Finalize this invoice?', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Finalize invoice', exact: true }).last().click();
   await page.getByRole('article', { name: 'Invoice preview', exact: true }).waitFor();
   await page.waitForURL(/\/invoices\/(?!new)[^/?]+$/);
 }

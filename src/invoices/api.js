@@ -35,3 +35,4 @@ export const invoiceFromAppointment = (id, options) => request(`/from-appointmen
 export const helperPeople = options => request('/helper/people', options);
 export const helperPrefill = (body, options) => request('/helper/prefill', json('POST', body, options));
 export const helperFill = (body, options) => request('/helper/fill', json('POST', body, options));
+export const restoreInvoice = async (id, options) => invoice(await request(`/${segment(id)}/restore`, { ...options, method: 'POST' }));

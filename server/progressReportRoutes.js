@@ -19,7 +19,7 @@ export function progressReportRoutes({ reports, currentTutor, sameSite, guard = 
     }
   };
   const json = express.json({ limit: '64kb' });
-  router.get('/', handle(async (req, res) => { const list = await reports.list(req.reportOwner); res.json({ ...list, writing: Boolean(list.writing && guard?.allowed(req.tutor)) }); }));
+  router.get('/', handle(async (req, res) => { const list = await reports.list(req.reportOwner); res.json({ ...list, writing: Boolean(list.writing && guard?.canUse(req.tutor, 'progress report')) }); }));
   router.post('/', json, handle(async (req, res) => {
     if (!guard) throw Object.assign(new Error('This feature is not available on your account yet.'), { status: 403 });
     guard.take(req.tutor, 'progress report');

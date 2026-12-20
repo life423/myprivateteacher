@@ -33,4 +33,20 @@ describe('AI guard', () => {
     expect(() => guard.take(andrew, 'helper')).not.toThrow();
     expect(lines.at(-1)).toBe('AI use: helper by tutor a1, 1 today, 1 on the site today.');
   });
+  it('opens reports and invoice items to every signed-in tutor with a smaller daily cap, but not the lesson helper', () => {
+    let time = Date.parse('2026-12-20T10:00:00Z');
+    const guard = createAiGuard({ env: { AI_ALLOWED_TUTOR_IDS: 'a1' }, now: () => time, limits: { perMinute: 100, perDay: 5, perDayOpen: 2, siteDay: 100 }, ...quiet });
+    expect(guard.canUse(stranger, 'progress report')).toBe(true);
+    expect(guard.canUse(stranger, 'invoice fill')).toBe(true);
+    expect(guard.canUse(stranger, 'lesson helper')).toBe(false);
+    expect(guard.canUse(null, 'progress report')).toBe(false);
+    expect(() => guard.take(stranger, 'lesson helper')).toThrow(expect.objectContaining({ status: 403 }));
+    guard.take(stranger, 'progress report'); guard.take(stranger, 'invoice fill');
+    expect(() => guard.take(stranger, 'progress report')).toThrow(/today/);
+    for (let i = 0; i < 5; i += 1) guard.take(andrew, 'progress report');
+    expect(() => guard.take(andrew, 'progress report')).toThrow(/today/);
+    // The off switch still closes everything.
+    const off = createAiGuard({ env: { AI_ENABLED: 'false' }, ...quiet });
+    expect(off.canUse(stranger, 'progress report')).toBe(false);
+  });
 });

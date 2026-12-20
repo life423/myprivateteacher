@@ -76,11 +76,11 @@ describe('progress reports', () => {
     expect((await request(`/${report.id}`, { owner: OTHER })).status).toBe(404);
     expect((await request('', { owner: OTHER }).then((r) => r.json())).reports).toEqual([]);
   });
-  it('drafts only for listed accounts', async () => {
+  it('drafts for every signed-in tutor, not for signed-out visitors', async () => {
     const stranger = '33333333-3333-4333-8333-333333333333';
-    expect((await (await request('', { owner: stranger })).json()).writing).toBe(false);
+    expect((await (await request('', { owner: stranger })).json()).writing).toBe(true);
     expect((await (await request('')).json()).writing).toBe(true);
-    expect((await request('', { method: 'POST', owner: stranger, body: { student: 'Sam', from: '2026-12-01', to: '2026-12-19', choices } })).status).toBe(403);
+    expect((await request('', { method: 'POST', owner: null, body: { student: 'Sam', from: '2026-12-01', to: '2026-12-19', choices } })).status).toBe(401);
     expect(prompts).toHaveLength(0);
   });
   it('needs an overall progress choice', async () => {

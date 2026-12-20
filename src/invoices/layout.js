@@ -1,7 +1,7 @@
 import { formatInvoiceMoney as money } from '../../shared/invoices.js';
 
 // The fixed form every invoice download takes, used by the PDF and the Word file.
-export const statusLabels = { draft: 'Draft', issuing: 'Issuing…', issued: 'Unpaid', overdue: 'Overdue', 'partially-paid': 'Part paid', paid: 'Paid', void: 'Void', voiding: 'Voiding…', refunded: 'Refunded', 'partially-refunded': 'Part refunded', disputed: 'Disputed', 'refund-pending': 'Refund pending', settled: 'Settled' };
+export const statusLabels = { draft: 'Draft', issuing: 'Finalizing…', issued: 'Unpaid', overdue: 'Overdue', 'partially-paid': 'Part paid', paid: 'Paid', void: 'Void', voiding: 'Voiding…', refunded: 'Refunded', 'partially-refunded': 'Part refunded', disputed: 'Disputed', 'refund-pending': 'Refund pending', settled: 'Settled' };
 const dateLabel = (value) => new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
 export function invoiceForm(invoice) {
