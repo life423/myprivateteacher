@@ -15,6 +15,7 @@ const GROUPS = [
       ['Mouth pictures', '/mouth-pictures'],
       ['Phonics whiteboard', '/phonics-whiteboard'],
       ['Reading games', '/games'],
+      ['Free printables', '/resources'],
     ],
   },
   {
@@ -68,7 +69,7 @@ export default function SiteFooter() {
               </span>
               {LEGAL.service}
             </Link>
-            <p className='mt-2 text-sm leading-6 text-slate-600'>A live lesson workspace for structured literacy tutors and their students.</p>
+            <p className='mt-2 text-sm leading-6 text-slate-600'>An online whiteboard for Orton-Gillingham and structured literacy tutoring.</p>
           </div>
           <nav aria-label='Footer' className='grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 sm:gap-y-8'>
             {GROUPS.map((group) => (

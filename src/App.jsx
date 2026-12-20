@@ -17,6 +17,7 @@ const MouthPicturesPage = lazyPage(() => import('./site/MouthPicturesPage.jsx'))
 const PhonicsWhiteboardPage = lazyPage(() => import('./site/PhonicsWhiteboardPage.jsx'));
 const HowItWorksPage = lazyPage(() => import('./site/HowItWorksPage.jsx'));
 const AboutPage = lazyPage(() => import('./site/AboutPage.jsx'));
+const ResourcesPage = lazyPage(() => import('./site/ResourcesPage.jsx'));
 const LoginPage = lazyPage(() => import('./account/LoginPage.jsx'));
 const PreparationPage = lazyPage(() => import('./lessons/PreparationPage.jsx'));
 const CalendarPage = lazyPage(() => import('./scheduling/CalendarPage.jsx'));
@@ -95,6 +96,7 @@ function page(rawPath) {
   if (path === '/phonics-whiteboard') return one('Phonics whiteboard', PhonicsWhiteboardPage);
   if (path === '/how-it-works') return one('How it works', HowItWorksPage);
   if (path === '/about') return one('About', AboutPage);
+  if (path === '/resources') return one('Free resources', ResourcesPage);
   if (path === '/games') return one('Reading games', GamesPage);
   // The old activities page moved to /games; keep its links and bookmarks working.
   if (path === '/activities') return { title: 'Reading games', needs: [GamesPage], element: <MovedTo to='/games' /> };

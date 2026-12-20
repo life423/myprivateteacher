@@ -7,9 +7,9 @@ export const TOOLS = [
     id: 'sound-boxes',
     path: '/sound-boxes',
     name: 'Sound boxes',
-    also: 'Also called Elkonin boxes',
+    also: 'For phonemic awareness and spelling',
     line: 'Count the sounds in a word, one box for each sound.',
-    heading: 'Free online sound boxes',
+    heading: 'Free online sound boxes (Elkonin boxes)',
     intro: 'Hear a word, then push one counter into a box for each sound you say. When every box is full, see which letters spell each sound.',
     steps: [
       { title: 'Say the word slowly', text: 'Listen to the word, then say it out loud, stretching it so each sound can be heard.' },
@@ -57,7 +57,7 @@ export const TOOLS = [
     name: 'Mouth pictures',
     also: 'Front and side views',
     line: 'See how the lips and tongue make each sound.',
-    heading: 'Mouth pictures for every sound',
+    heading: 'Phonics mouth pictures for every sound',
     intro: 'Pick a sound to see the mouth from the front and from the side, read what the lips and tongue do, and hear it.',
     steps: [
       { title: 'Pick a sound', text: 'Choose a sound your student mixes up, like f and th, or b and p.' },
@@ -81,7 +81,7 @@ export const TOOLS = [
     name: 'Phonics whiteboard',
     also: 'Pens, lines, pages and worksheets',
     line: 'Write on handwriting lines, together, on any device.',
-    heading: 'An online whiteboard made for phonics',
+    heading: 'An online whiteboard for phonics tutoring',
     intro: 'Handwriting lines, pens and letter tiles on one board you share with your student. Try the writing paper below.',
     steps: [
       { title: 'Pick a pen', text: 'Choose a color and write on the handwriting lines with a finger, stylus or mouse.' },

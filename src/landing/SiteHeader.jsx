@@ -11,6 +11,7 @@ import { buttonClass, focusRing, studentButton } from './ui.js';
 const LINKS = [
   { to: '/tools', label: 'Tools', id: 'tools' },
   { to: '/games', label: 'Games', id: 'games' },
+  { to: '/resources', label: 'Resources', id: 'resources' },
   { to: '/how-it-works', label: 'How it works', id: 'how-it-works' },
   { to: '/about', label: 'About', id: 'about' },
 ];
@@ -55,7 +56,7 @@ export default function SiteHeader({ current = 'home', onJoin }) {
     const active = link.id === current;
     const look = stacked
       ? `rounded-lg px-2 py-3 hover:bg-slate-50 ${active ? 'font-semibold text-ink' : ''} ${focusRing}`
-      : `inline-flex min-h-11 items-center border-b-2 ${active ? 'border-ink font-semibold text-ink' : 'border-transparent hover:text-ink'} ${focusRing}`;
+      : `inline-flex min-h-11 items-center whitespace-nowrap border-b-2 ${active ? 'border-ink font-semibold text-ink' : 'border-transparent hover:text-ink'} ${focusRing}`;
     return (
       <Link key={link.label} to={link.to} aria-current={active ? 'page' : undefined} onClick={() => setMenu(false)} className={look}>
         {link.label}
@@ -75,13 +76,13 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           </span>
           <span className='min-w-0 font-head text-base font-semibold leading-tight tracking-tight max-[389px]:sr-only sm:text-lg'>My Private Teacher</span>
         </Link>
-        <div className='hidden items-center gap-6 text-sm font-medium text-slate-600 lg:flex'>{links.map((link) => navLink(link, false))}</div>
+        <div className='hidden items-center gap-4 text-sm xl:gap-6 font-medium text-slate-600 lg:flex'>{links.map((link) => navLink(link, false))}</div>
         {/* Wide screens: Sign in, Join a lesson, and one primary button for the main action. */}
         <div className='ml-auto hidden items-center gap-2 lg:flex'>
           {tutor ? (
             <AccountMenu tutor={tutor} />
           ) : (
-            <Link to='/login' className={`inline-flex min-h-10 items-center rounded-xl px-3 text-sm font-semibold text-ink hover:bg-slate-100 ${focusRing}`}>
+            <Link to='/login' className={`inline-flex min-h-10 items-center whitespace-nowrap rounded-xl px-3 text-sm font-semibold text-ink hover:bg-slate-100 ${focusRing}`}>
               Sign in
             </Link>
           )}
