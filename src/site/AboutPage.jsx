@@ -48,7 +48,7 @@ export default function AboutPage() {
             <div className='mt-8 border-l-4 border-[#b69680] pl-5'>
               <p className='font-head text-card font-semibold text-[#181e2c]'>{FOUNDER.name}<span className='font-normal text-[#685345]'>, {FOUNDER.degree}</span></p>
               {/* Each credential written out in full on a quiet letter tile: white like a consonant tile, a thin amber edge, navy text. */}
-              <ul className='mt-4 flex flex-wrap gap-2.5'>
+              <ul className='mt-4 grid gap-2.5 sm:w-max sm:max-w-full'>
                 {FOUNDER.credentials.map(({ short, long }) => (
                   <li key={short} className='rounded-xl border border-b-[3px] border-[#e4d7c9] border-b-tile-vowel-edge bg-white px-4 py-2.5 font-head text-[0.95rem] font-semibold leading-snug text-[#181e2c]'>{long}</li>
                 ))}
