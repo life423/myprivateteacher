@@ -76,7 +76,7 @@ export default function AboutPage() {
                   </span>
                 ))}
               </div>
-              <p className='text-sm font-semibold text-[#7a5a44]'>{FOUNDER.firstName}: {FOUNDER.nameSounds.length} sounds, {FOUNDER.nameSounds.map((s) => s.sound).join('').length} letters. How she teaches every word.</p>
+              <p className='text-sm font-semibold text-[#7a5a44]'>{FOUNDER.firstName}: {FOUNDER.nameSounds.length} sounds, {FOUNDER.nameSounds.map((s) => s.sound).join('').length} letters.</p>
             </div>
           </div>
           <div className='min-w-0 [overflow-wrap:anywhere]'>
@@ -89,9 +89,9 @@ export default function AboutPage() {
               <p className='mt-1 text-sm font-semibold text-[#7a5a44]'>{FOUNDER.role}</p>
               {/* Each credential pairs its short code or tenure with its full title on a quiet editorial card. */}
               <ul className='mt-4 grid max-w-xl gap-2.5 min-[340px]:grid-cols-2'>
-                {FOUNDER.credentials.map(({ short, long }) => (
+                {FOUNDER.credentials.map(({ short, long }, i) => (
                   <li key={short} className='flex flex-col justify-start rounded-xl border border-[#e4d7c9] bg-white/90 px-4 py-3'>
-                    <span className='font-head text-sm font-bold tracking-[0.02em] text-[#92400e]'>{short}</span>
+                    <span className='cred-code self-start font-head text-sm font-bold tracking-[0.02em] text-[#92400e]' style={{ '--i': i }}>{short}</span>
                     <span className='mt-0.5 text-[0.925rem] font-medium leading-snug text-[#181e2c]'>{long}</span>
                   </li>
                 ))}
