@@ -1,7 +1,9 @@
-// A site photo as WebP sized for the screen, with the JPG for browsers without WebP.
+// A site photo sized for the screen: AVIF (when made, see scripts/make-photo-sizes.mjs), then
+// WebP, then one plain file for browsers without either.
 // Written as one piece of HTML on purpose: built element by element (as React does), Safari
-// starts downloading the JPG before it sees the WebP sources, and so fetches both.
-// Files live at /<dir>/<name>-<width>.webp for each width, plus /<dir>/<name>.jpg.
+// starts downloading the fallback before it sees the sources, and so fetches both.
+// Files live at /<dir>/<name>-<width>.webp (and .avif) for each width; the fallback defaults to
+// /<dir>/<name>.jpg. width and height are the photo's shape, so the page never jumps as it loads.
 const attr = (value) => String(value).replace(/&/g, '&amp;').replace(/'/g, '&#39;').replace(/</g, '&lt;');
 
 export default function Photo({
@@ -9,14 +11,18 @@ export default function Photo({
   dir = 'landing',
   widths = [640, 1200],
   sizes = '(min-width: 1024px) 560px, 100vw',
+  avif = false,
+  fallback = `/${dir}/${name}.jpg`,
   first = false,
   frameClass = '',
 }) {
-  const srcset = widths.map((w) => `/${dir}/${name}-${w}.webp ${w}w`).join(', ');
+  const srcset = (ext) => widths.map((w) => `/${dir}/${name}-${w}.${ext} ${w}w`).join(', ');
+  const source = (ext) => `<source type='image/${ext}' srcset='${attr(srcset(ext))}' sizes='${attr(sizes)}'>`;
   const html =
     `<picture class='block h-full'>` +
-    `<source type='image/webp' srcset='${attr(srcset)}' sizes='${attr(sizes)}'>` +
-    `<img src='/${dir}/${name}.jpg' width='${width}' height='${height}' alt='${attr(alt)}' class='${attr(className)}' decoding='async' ` +
+    (avif ? source('avif') : '') +
+    source('webp') +
+    `<img src='${attr(fallback)}' width='${width}' height='${height}' alt='${attr(alt)}' class='${attr(className)}' decoding='async' ` +
     (first ? `fetchpriority='high'` : `loading='lazy'`) +
     `></picture>`;
   return <div className={frameClass} dangerouslySetInnerHTML={{ __html: html }} />;
