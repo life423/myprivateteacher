@@ -124,19 +124,6 @@ function Screen({ who, label, boxes, flash, built, onPlace, onRemove, cursor, co
   );
 }
 
-// Phones: the tablet becomes a thin live strip under the laptop board, showing the same boxes.
-function Strip({ boxes, flash, built }) {
-  return (
-    <div className='tg-strip' aria-label={`Maya's tablet shows: ${boxes.map((id) => id || 'empty').join(', ')}`} role='img'>
-      <span className='tg-strip-label'>Maya’s<br />tablet</span>
-      <span className='tg-strip-boxes'>
-        {boxes.map((id, index) => <span key={index} className={`tg-box ${built ? 'is-built' : ''} ${flash === index ? 'is-arrived' : ''}`}>{id && <Tile id={id} />}</span>)}
-      </span>
-      <span className='tg-live'><span aria-hidden='true'>●</span> live</span>
-    </div>
-  );
-}
-
 export default function TogetherBand() {
   const { play, muted, toggleMute } = useCueAudio();
   const [screens, setScreens] = useState({ laptop: EMPTY, tablet: EMPTY });
@@ -220,7 +207,6 @@ export default function TogetherBand() {
         <div className='tg-tablet'>
           <Screen who='tablet' label='Maya’s tablet' boxes={screens.tablet} flash={flash.tablet} built={tabletBuilt} onPlace={place('tablet')} onRemove={remove('tablet')} cursor={cursor} compact />
         </div>
-        <Strip boxes={screens.tablet} flash={flash.tablet} built={tabletBuilt} />
       </div>
 
       <div className='mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center'>

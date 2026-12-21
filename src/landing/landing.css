@@ -223,23 +223,23 @@
 .tg-cursor { position: absolute; left: 66%; top: 80%; padding: 2px 8px; border-radius: 7px 7px 7px 0; background: #be185d; color: #fff; font-size: 12px; font-weight: 600; transition: left 0.6s ease, top 0.6s ease, opacity 0.4s; }
 .tg-cursor.is-moving, .tg-cursor.is-done { left: 46%; top: 30%; }
 .tg-cursor.is-done { opacity: 0; transition-delay: 0s, 0s, 1.6s; }
-.tg-strip { display: none; }
 .tg-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: #475569; }
 .tg-icon:hover { background: #ede9fe; color: #6d28d9; }
 .tg-icon[aria-pressed='true'] { color: #b45309; }
 /* Below desktop width the two screens stay side by side, just smaller. */
 @media (min-width: 640px) and (max-width: 1023.98px) { .tg-tablet { padding: 8px; border-radius: 22px; } .tg-lid { padding: 7px; } }
-/* Phones: the laptop board fills the width and the tablet becomes a live strip under it. */
+/* Phones: the laptop fills most of the width and a smaller tablet tucks under its right corner,
+   overlapping it a little, so the two screens still read as one pair. */
 @media (max-width: 639.98px) {
-  .tg-tablet { display: none; }
-  .tg-lid { padding: 6px; border-radius: 14px; }
-  .tg-base { display: none; }
-  .tg-strip { display: flex; align-items: center; gap: 10px; margin-top: -12px; padding: 10px 12px; border-radius: 14px; background: #1e1b2e; color: #fff; }
-  .tg-strip-label { font-size: 11px; font-weight: 600; line-height: 1.25; }
-  .tg-strip-boxes { flex: 1; display: flex; justify-content: center; gap: 6px; font-size: 16px; }
-  .tg-strip .tg-box { width: 2em; height: 2.15em; }
-  .tg-strip .tg-live { color: #6ee7b7; font-size: 12px; }
+  .tg-desk { gap: 0; }
+  .tg-laptop { width: 92%; }
+  .tg-lid { padding: 6px; border-radius: 14px 14px 6px 6px; }
+  .tg-base { height: 8px; margin: 0 -8px; }
+  .tg-tablet { position: relative; z-index: 1; width: 74%; margin-top: -14px; padding: 8px; border-radius: 22px; }
+  .tg-tablet .tg-stage { padding-block: 16px 14px; gap: 12px; }
+  .tg-tablet .tg-bar { min-height: 34px; font-size: 12px; }
 }
+
 @media (prefers-reduced-motion: reduce) { .tg-box, .tg-tile, .tg-cursor { transition: none; } }
 
 /* ---------- Phones: the start button follows you down the page ---------- */

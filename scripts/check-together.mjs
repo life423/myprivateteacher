@@ -1,7 +1,7 @@
 // The home page's "Two screens, one lesson" band: a tile dragged or tapped on the laptop shows up
 // on Maya's tablet a moment later (and the other way round), Maya answers with one tile of her
-// own, and building chop turns both boards green. On phones the tablet is a live strip under the
-// laptop. Checks drag with a mouse and with touch, the tap fallback and no sideways scroll.
+// own, and building chop turns both boards green. On phones the tablet tucks under the laptop,
+// overlapping its corner. Checks drag with a mouse and with touch, the tap fallback and no sideways scroll.
 // Serves the built site, so run `npm run build` first. Headless; closes every window.
 // Usage: node scripts/check-together.mjs [shotsDir]
 import { spawn } from 'node:child_process';
@@ -16,7 +16,6 @@ const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'previe
 let browser;
 
 const boxes = (page, screen) => page.locator(`[data-together] [data-screen='${screen}'] [data-together-box]`).evaluateAll((els) => els.map((el) => el.textContent.trim() || null));
-const strip = (page) => page.locator('[data-together] .tg-strip .tg-box').evaluateAll((els) => els.map((el) => el.textContent.trim() || null));
 const tile = (page, screen, id) => page.locator(`[data-together] .tg-screen[data-screen='${screen}'] .tg-tray button`).filter({ hasText: new RegExp(`^${id}$`) });
 const box = (page, screen, index) => page.locator(`[data-together] [data-screen='${screen}'][data-together-box='${index}']`);
 
@@ -60,9 +59,8 @@ try {
     const band = page.locator('[data-together]');
     await band.scrollIntoViewIfNeeded();
     await page.waitForTimeout(200);
-    const phone = options.viewport.width < 640;
     const touch = Boolean(options.hasTouch);
-    const mirror = (p) => (phone ? strip(p) : boxes(p, 'tablet'));
+    const mirror = (p) => boxes(p, 'tablet');
 
     // Drag ch onto the first box of the laptop: it lands there, then on the tablet.
     const drag = touch ? dragTouch : dragMouse;
@@ -89,7 +87,7 @@ try {
     await box(page, 'laptop', 2).locator('button').click();
     await page.waitForTimeout(450);
     assert.deepEqual(await mirror(page), ['ch', 'o', null], `${name}: send back syncs`);
-    if (!phone) {
+    {
       await tile(page, 'tablet', 'p').click();
       await page.waitForTimeout(450);
       assert.deepEqual(await boxes(page, 'laptop'), ['ch', 'o', 'p'], `${name}: a move on the tablet reaches the laptop`);
