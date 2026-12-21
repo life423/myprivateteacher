@@ -14,7 +14,8 @@ import './ResourceReader.css';
 // arrives). After the last page: download it, the next resources, and Start teaching.
 // Loaded only when a preview is opened (ResourcesPage.jsx).
 // - Swipe, the arrows, the page pictures on the left, or the arrow keys turn pages.
-// - Zoom with + and −, a double tap or click, a pinch, or Ctrl + scroll (a trackpad pinch).
+// - Zoom with + and − (keys, and buttons on wide screens), a double tap or click, a pinch, or
+//   Ctrl + scroll (a trackpad pinch). Phones and iPads get the room for the title instead.
 // - "Back to resources", Esc or Back returns to the list, where the visitor was.
 const ZOOMS = [1, 1.5, 2, 3];
 const MAX_ZOOM = 4;
@@ -232,7 +233,7 @@ export default function ResourceReader({ resource, next = [], onClose, onOpen })
               <span className='hidden lg:inline'>{resource.reviewed ? ` · Reviewed by ${REVIEWER}` : ''}</span>
             </p>
           </div>
-          <div className='hidden items-center rounded-[14px] border border-slate-200 bg-white px-1 sm:flex' role='group' aria-label='Zoom'>
+          <div className='hidden items-center rounded-[14px] border border-slate-200 bg-white px-1 lg:flex' role='group' aria-label='Zoom'>
             <button type='button' onClick={() => zoomStep(-1)} disabled={zoom <= 1} aria-label='Zoom out' className={iconButton}><Minus className='h-5 w-5' aria-hidden='true' /></button>
             <button type='button' onClick={() => zoomTo(1)} disabled={zoom === 1 || atEnd} className={`min-w-[3.5rem] rounded-lg px-1 text-center text-sm font-semibold tabular-nums text-ink disabled:opacity-100 ${focusRing}`} aria-label={zoom === 1 ? 'Zoom: fit page' : `Zoom ${zoomLabel}, back to fit page`}>{zoomLabel}</button>
             <button type='button' onClick={() => zoomStep(1)} disabled={zoom >= MAX_ZOOM || atEnd} aria-label='Zoom in' className={iconButton}><Plus className='h-5 w-5' aria-hidden='true' /></button>
