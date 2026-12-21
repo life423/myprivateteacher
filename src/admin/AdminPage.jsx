@@ -10,6 +10,7 @@ import TutorPanel from './TutorPanel.jsx';
 import Invites from './Invites.jsx';
 import Activity from './Activity.jsx';
 import InvoiceDisputes from './InvoiceDisputes.jsx';
+import Stats from './Stats.jsx';
 
 // The owner's admin panel: tutors and their access, free access (with an end date or none),
 // free extensions, invites for people who haven't signed in yet, and a record of every action.
@@ -80,6 +81,7 @@ export default function AdminPage() {
     ['tutors', 'Tutors'],
     ['invites', `Invites${grants.length ? ` (${grants.length})` : ''}`],
     ['activity', 'Activity'],
+    ['stats', 'Stats'],
     ['lesson-payments', 'Lesson payments'],
   ];
 
@@ -103,7 +105,7 @@ export default function AdminPage() {
       <main className='mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-6 px-4 py-8 sm:px-6'>
         <h1 className='text-2xl font-extrabold text-slate-900 sm:text-3xl'>Admin</h1>
         {error && <Message note={{ error: true, text: error }} />}
-        {tab !== 'lesson-payments' && <dl className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6'>
+        {tab !== 'lesson-payments' && tab !== 'stats' && <dl className='grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6'>
           {stats.map(([label, value, sub]) => (
             <div key={label} className='rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200'>
               <dt className='text-sm text-slate-500'>{label}</dt>
@@ -189,6 +191,7 @@ export default function AdminPage() {
         {tab === 'invites' && <Invites grants={grants} onChanged={load} />}
         {tab === 'activity' && <Activity entries={activity} />}
         {tab === 'lesson-payments' && <InvoiceDisputes />}
+        {tab === 'stats' && <Stats />}
       </main>
       {open && (
         <TutorPanel

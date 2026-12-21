@@ -5,5 +5,5 @@ export const LEGAL = {
   operator: 'Andrew Clark', // who runs the service (a sole proprietor until a business is registered)
   email: 'drew@drewclark.io', // where people write about privacy, billing and these terms
   state: 'Texas', // whose law governs the Terms
-  effective: 'December 18, 2026',
+  effective: 'December 21, 2026',
 };
