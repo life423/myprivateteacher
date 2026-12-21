@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // Plays the recorded sound and word clips (public/ladder-cues/<id>.flac) on the home page.
 // Nothing loads or plays until the visitor taps, so the page stays silent and light at first.
 // `speaking` is true while a clip plays, for the video tile's speaking ring.
+const MUTE_KEY = 'mpt-home-muted';
+const MUTE_EVENT = 'mpt-home-mute';
+
 export function useCueAudio() {
   const context = useRef(null);
   const buffers = useRef(new Map());
@@ -11,15 +14,19 @@ export function useCueAudio() {
   const [muted, setMuted] = useState(false);
   const mutedRef = useRef(false);
 
+  // One mute for every sound demo on the page: a toggle in one tells the others.
   useEffect(() => {
-    try { if (localStorage.getItem('mpt-home-muted') === '1') { mutedRef.current = true; setMuted(true); } } catch { /* private mode */ }
-    return () => { context.current?.close(); };
+    const apply = (value) => { mutedRef.current = value; setMuted(value); };
+    try { if (localStorage.getItem(MUTE_KEY) === '1') apply(true); } catch { /* private mode */ }
+    const onMute = (event) => apply(event.detail);
+    window.addEventListener(MUTE_EVENT, onMute);
+    return () => { window.removeEventListener(MUTE_EVENT, onMute); context.current?.close(); };
   }, []);
 
   const toggleMute = useCallback(() => {
-    mutedRef.current = !mutedRef.current;
-    setMuted(mutedRef.current);
-    try { localStorage.setItem('mpt-home-muted', mutedRef.current ? '1' : '0'); } catch { /* private mode */ }
+    const next = !mutedRef.current;
+    try { localStorage.setItem(MUTE_KEY, next ? '1' : '0'); } catch { /* private mode */ }
+    window.dispatchEvent(new CustomEvent(MUTE_EVENT, { detail: next }));
   }, []);
 
   const load = (ctx, id) => {
