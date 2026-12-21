@@ -430,6 +430,7 @@ export function attachRealtime(server, options = {}) {
           pictureGeneration: 0,
           // After a restart the tutor's browser hands back its copy of the board.
           restoring: reuse,
+          studentCounted: reuse && !again, // a lesson coming back after a restart already counted its student
         };
         initializePages(room);
         rooms.set(code, room);
@@ -485,7 +486,7 @@ export function attachRealtime(server, options = {}) {
       }
       const returning = isKey(msg.key) && msg.key === room.studentKey;
       if (room.student && room.student !== ws && !returning) return send(ws, { t: 'error', reason: 'room-full' });
-      if (!returning && room.student !== ws) tell('student-joined');
+      if (!room.studentCounted) { room.studentCounted = true; tell('student-joined'); } // once per lesson
       if (ws.room !== room) leaveRoom(ws);
       stopWaiting(ws);
       replace(room, room.student, ws);
