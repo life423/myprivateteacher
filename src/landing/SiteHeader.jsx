@@ -22,8 +22,9 @@ export default function SiteHeader({ current = 'home', onJoin }) {
   const [menu, setMenu] = useState(false); // the phone and tablet menu
   const { tutor } = useAccount();
   const headerRef = useRef(null);
-  // Signed in, "My desk" joins the wide bar's links. The phone and tablet menu shows the desk as its own group instead.
-  const links = tutor ? [...LINKS, { to: DESK.to, label: DESK.label, id: 'desk' }] : LINKS;
+  // The wide bar shows only the public pages. Signed in, the desk lives in the account menu (wide
+  // screens) or its own group in the phone and tablet menu, so the bar stays uncrowded.
+  const links = LINKS;
   const menuButtonRef = useRef(null);
   const panelRef = useRef(null);
   const [menuTop, setMenuTop] = useState(72); // the header's height: the menu fills the screen below it
@@ -104,12 +105,13 @@ export default function SiteHeader({ current = 'home', onJoin }) {
 
   return (
     <header ref={headerRef} className='sticky top-0 z-40 border-b border-slate-200 bg-white/90 backdrop-blur'>
-      <nav aria-label='Main navigation' className='mx-auto flex max-w-6xl items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6 lg:gap-6'>
+      <nav aria-label='Main navigation' className='mx-auto flex max-w-7xl items-center gap-2 px-4 py-3 sm:gap-4 sm:px-6 lg:gap-6'>
         <Link to='/' className='flex min-h-11 min-w-0 items-center gap-2 font-bold text-slate-900 lg:gap-2.5'>
           <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-violet-600 text-white sm:h-9 sm:w-9'>
             <BookOpen className='h-5 w-5' aria-hidden='true' />
           </span>
-          <span className='min-w-0 font-head text-base font-semibold leading-tight tracking-tight max-[389px]:sr-only sm:text-lg'>My Private Teacher</span>
+          {/* Small phones hide the name beside I'm a student; signed in, that button steps aside, so the name fits. */}
+          <span className={`min-w-0 whitespace-nowrap font-head text-base font-semibold leading-tight tracking-tight sm:text-lg ${tutor ? '' : 'max-[389px]:sr-only'}`}>My Private Teacher</span>
         </Link>
         <div className='hidden items-center gap-4 text-sm xl:gap-6 font-medium text-slate-600 lg:flex'>{links.map((link) => navLink(link, false))}</div>
         {/* Wide screens: Sign in, Join a lesson, and one primary button for the main action. */}
@@ -121,9 +123,12 @@ export default function SiteHeader({ current = 'home', onJoin }) {
               Sign in
             </Link>
           )}
-          <JoinLink {...joinProps} className={`${studentButton} student-shimmer`} aria-label="I'm a student: join a lesson">
-            <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
-          </JoinLink>
+          {/* Signed-in teachers don't need the students' way in, so it steps aside for them. */}
+          {!tutor && (
+            <JoinLink {...joinProps} className={`${studentButton} student-shimmer`} aria-label="I'm a student: join a lesson">
+              <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
+            </JoinLink>
+          )}
           {hasAccess(tutor) ? (
             <Link to='/whiteboard/teach' className={buttonClass('primary', 'sm')}>
               Start teaching <ArrowRight className='h-4 w-4' aria-hidden='true' />
@@ -135,9 +140,11 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           )}
         </div>
         {/* Phones and tablets: a Join button for students, and the menu for everything else. */}
-        <JoinLink {...joinProps} className={`${studentButton} student-shimmer ml-auto shrink-0 lg:hidden`} aria-label="I'm a student: join a lesson">
-          <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
-        </JoinLink>
+        {!tutor && (
+          <JoinLink {...joinProps} className={`${studentButton} student-shimmer ml-auto shrink-0 lg:hidden`} aria-label="I'm a student: join a lesson">
+            <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
+          </JoinLink>
+        )}
         <button
           ref={menuButtonRef}
           type='button'
@@ -145,7 +152,7 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           aria-expanded={menu}
           aria-controls='mobile-navigation'
           aria-label={menu ? 'Close menu' : 'Open menu'}
-          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-slate-100 lg:hidden ${focusRing}`}
+          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-slate-100 lg:hidden ${tutor ? 'ml-auto' : ''} ${focusRing}`}
         >
           {menu ? <X className='h-6 w-6' aria-hidden='true' /> : <Menu className='h-6 w-6' aria-hidden='true' />}
         </button>

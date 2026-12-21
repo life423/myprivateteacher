@@ -23,7 +23,7 @@ const open = async (page) => {
 try {
   for (let i = 0; i < 60; i++) { if (await fetch(BASE).then(() => true, () => false)) break; await delay(250); }
   browser = await chromium.launch({ channel: 'chrome' });
-  const sizes = { phone: { width: 375, height: 812 }, 'phone-landscape': { width: 740, height: 360 }, ipad: { width: 820, height: 1180 }, 'ipad-mini': { width: 768, height: 1024 } };
+  const sizes = { 'phone-small': { width: 320, height: 640 }, phone: { width: 375, height: 812 }, 'phone-landscape': { width: 740, height: 360 }, ipad: { width: 820, height: 1180 }, 'ipad-mini': { width: 768, height: 1024 } };
   for (const [name, viewport] of Object.entries(sizes)) {
     for (const signedIn of [true, false]) {
       const page = await browser.newPage({ viewport });
@@ -34,6 +34,7 @@ try {
       const menu = page.locator('#mobile-navigation');
       const panel = menu.locator('> div').nth(1);
       const label = `${name} ${signedIn ? 'in' : 'out'}`;
+      assert.equal(await page.locator('header').getByRole('link', { name: /I'm a student/ }).count(), signedIn ? 0 : 1, `${label}: I'm a student only when signed out`);
       assert.equal(await menu.getAttribute('aria-hidden'), 'false', `${label}: open`);
       assert.equal(await menu.getByRole('link', { name: /Start teaching/ }).count(), 0, `${label}: no Start teaching in the menu`);
       for (const page_ of ['Tools', 'Games', 'Resources', 'How it works', 'About']) {
