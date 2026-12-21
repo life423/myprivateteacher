@@ -7,8 +7,8 @@
 // Small one-shot features (OPEN_FEATURES: report drafts, invoice items) are open to every signed-in
 // tutor, with a tighter daily cap (perDayOpen) for tutors who are not listed. Anything chat-like,
 // which can run up the bill, stays on the lists only.
-export const LIMITS = { perMinute: 6, perDay: 150, perDayOpen: 20, siteDay: 400 };
-export const OPEN_FEATURES = new Set(['progress report', 'invoice fill']);
+const LIMITS = { perMinute: 6, perDay: 150, perDayOpen: 20, siteDay: 400 };
+const OPEN_FEATURES = new Set(['progress report', 'invoice fill']);
 const MINUTE = 60_000;
 
 const listFrom = (value) => new Set(String(value || '').split(/[\s,;]+/).map((item) => item.trim().toLowerCase()).filter(Boolean));

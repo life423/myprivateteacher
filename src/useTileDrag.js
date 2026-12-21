@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react';
 //
 //   const drag = useTileDrag((tile, box) => ...);
 //   <button {...drag(tile)}>…</button>   <button data-drop-target={box}>…</button>
-export const DRAG_THRESHOLD = 8;
+const DRAG_THRESHOLD = 8;
 
 export function useTileDrag(onDrop, { enabled = true } = {}) {
   const dropRef = useRef(onDrop);

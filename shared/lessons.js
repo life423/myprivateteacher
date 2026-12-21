@@ -7,8 +7,8 @@ export const MAX_LESSONS = 100;
 const LESSON_TYPES = ['review', 'build', 'dictation', 'read'];
 // Tutor-only helpers an activity can carry: the sounds whose mouth cards to offer, a starter
 // worksheet to open, and a game to start (with an optional ladder chain or bingo deck).
-export const LESSON_GAMES = ['phoneme', 'ladder', 'bingo', 'bridge'];
-export const MAX_ACTIVITY_SOUNDS = 8;
+const LESSON_GAMES = ['phoneme', 'ladder', 'bingo', 'bridge'];
+const MAX_ACTIVITY_SOUNDS = 8;
 const SOUND_ID = /^[a-z][a-z-]{0,23}$/;
 export const parseLessonGame = value => {
   const [id, option = ''] = String(value || '').split(':');

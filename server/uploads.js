@@ -12,7 +12,7 @@ import {
 // My uploads: one small MongoDB record per file or folder (name, folder, size), and each
 // file's bytes in private Blob Storage at uploads/<teacher>/<file>. Records and bytes are
 // always keyed by the signed-in teacher, so nobody can list or open another teacher's files.
-export const UPLOADS = 'uploads';
+const UPLOADS = 'uploads';
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const ms = (value) => (value instanceof Date ? value.getTime() : value);

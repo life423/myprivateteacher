@@ -84,7 +84,7 @@ export function findPicturePlacement(size, centre, { pieces = [], bounds } = {})
 
 // A worksheet page is read, not arranged beside other cards: it starts as large as the
 // visible board allows (leaving a margin), instead of the small card size.
-export const WORKSHEET_FILL = 0.92;
+const WORKSHEET_FILL = 0.92;
 export function worksheetPageWidth(crop, bounds) {
   if (!crop || !(crop.w > 0) || !(crop.h > 0)) return undefined;
   const area = picturePlacementBounds(bounds);

@@ -4,7 +4,7 @@ import { createUploads } from './uploads.js';
 const clone = (value) => (value === undefined ? undefined : structuredClone(value));
 const matches = (doc, query) => Object.entries(query).every(([key, expected]) => (expected && typeof expected === 'object' && Array.isArray(expected.$in) ? expected.$in.includes(doc[key]) : doc[key] === expected));
 
-export function memoryUploadCollection() {
+function memoryUploadCollection() {
   const records = new Map();
   return {
     records,
@@ -21,7 +21,7 @@ export function memoryUploadCollection() {
   };
 }
 
-export function memoryBlobContainer() {
+function memoryBlobContainer() {
   const blobs = new Map();
   const client = (name) => ({
     async uploadData(bytes, options = {}) { blobs.set(name, { bytes: Buffer.from(bytes), type: options.blobHTTPHeaders?.blobContentType }); },

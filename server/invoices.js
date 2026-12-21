@@ -4,9 +4,9 @@ import { cleanInvoiceInput, cleanRecordedPayment, invoicePaidCents, invoiceBalan
 import { parseOccurrenceId } from '../shared/scheduling.js';
 
 const INVOICES = 'teacherInvoices';
-export const RESTORE_MS = 10 * 60_000;
+const RESTORE_MS = 10 * 60_000;
 // Why an invoice cannot be deleted yet, or null when it can.
-export function deleteBlocker(doc) {
+function deleteBlocker(doc) {
   if (['issuing', 'voiding'].includes(doc.state)) return 'This invoice is still being finalized or voided. Finish that first, then delete it.';
   if (doc.pendingPayment || doc.pendingReversal || doc.pendingRefund) return 'A payment update on this invoice needs to finish before it can be deleted.';
   if (doc.state === 'issued' && doc.allowOnline && doc.online?.hostedInvoiceUrl && invoiceBalanceCents(doc) > 0) return 'Families can still pay this invoice online. Void it first, then delete it.';

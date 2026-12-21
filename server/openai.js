@@ -2,7 +2,7 @@
 // requests ask OpenAI not to store them, and callers send only what a request needs:
 // never a child's name or a family's contact details.
 // The lowest-cost model that writes these well. OPENAI_MODEL overrides it.
-export const DEFAULT_OPENAI_MODEL = 'gpt-5.6-luna';
+const DEFAULT_OPENAI_MODEL = 'gpt-5.6-luna';
 const ENDPOINT = 'https://api.openai.com/v1/responses';
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -18,8 +18,8 @@ export function outputText(body) {
 // Backstops at the source, whatever calls this: an off switch (AI_ENABLED=false), a daily cap on
 // requests for the whole site (OPENAI_DAILY_CAP), a cap on what is sent, and on what comes back.
 export const MAX_INPUT_CHARS = 120_000;
-export const MAX_OUTPUT_TOKENS = 2000;
-export const DEFAULT_DAILY_CAP = 500;
+const MAX_OUTPUT_TOKENS = 2000;
+const DEFAULT_DAILY_CAP = 500;
 
 export function createOpenAI({ apiKey = process.env.OPENAI_API_KEY, model = process.env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL, fetchImpl = fetch, timeoutMs = 60_000,
   enabled = String(process.env.AI_ENABLED ?? 'true').trim().toLowerCase() !== 'false', dailyCap = Number(process.env.OPENAI_DAILY_CAP) || DEFAULT_DAILY_CAP, now = () => Date.now() } = {}) {

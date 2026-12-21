@@ -4,7 +4,7 @@ import { saveFile, winAnsi } from '../reports/exporters.js';
 // Invoice downloads, built the same way as progress reports: each library loads only when asked.
 const VIOLET = [0.357, 0.255, 0.776];
 
-export async function invoicePdf(invoice) {
+async function invoicePdf(invoice) {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const form = invoiceForm(invoice);
   const pdf = await PDFDocument.create();
@@ -91,7 +91,7 @@ export async function invoicePdf(invoice) {
   return new Blob([await pdf.save()], { type: 'application/pdf' });
 }
 
-export async function invoiceDocx(invoice) {
+async function invoiceDocx(invoice) {
   const { AlignmentType, BorderStyle, Document, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } = await import('docx');
   const form = invoiceForm(invoice);
   const accent = '5B41C6', grey = '5A6475', none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };

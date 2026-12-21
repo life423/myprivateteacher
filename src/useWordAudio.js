@@ -4,8 +4,8 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 // Decode the full clip and give the device a lead-in for the first consonant.
 // A clip that never loads or never reports its end (an iPad switching the
 // call's audio route, a page sent to the background) must not block replays.
-export const LOAD_LIMIT_MS = 8000;
-export const END_GRACE_S = 0.5;
+const LOAD_LIMIT_MS = 8000;
+const END_GRACE_S = 0.5;
 
 function within(promise, ms, message) {
   let timer;

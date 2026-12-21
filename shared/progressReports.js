@@ -27,10 +27,10 @@ export const SECTIONS = [
   { id: 'workingOn', label: 'Working on next', list: true },
   { id: 'home', label: 'How to help at home', list: true },
 ];
-export const MAX_SKILLS = 24;
+const MAX_SKILLS = 24;
 export const MAX_ITEMS = 5;
-export const MAX_SUMMARY = 1200;
-export const MAX_ITEM = 300;
+const MAX_SUMMARY = 1200;
+const MAX_ITEM = 300;
 
 const text = (value, max) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim().slice(0, max) : '');
 const pick = (values, allowed) => (Array.isArray(values) ? [...new Set(values.filter((value) => allowed.includes(value)))] : []);

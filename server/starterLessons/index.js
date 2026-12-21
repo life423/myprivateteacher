@@ -6,7 +6,7 @@ import { STARTER_WORKSHEETS } from '../starterWorksheets/catalog.js';
 // The ready-made lessons ship with the app, like the starter worksheets: they are not in the
 // database, every tutor has them on any server, and they survive every deploy. "Use this lesson"
 // makes the tutor's own private copy, which opens straight in the classroom.
-export const starterLessonId = (id) => `ready-${id}`;
+const starterLessonId = (id) => `ready-${id}`;
 const GAME_NAMES = { phoneme: 'Phoneme Pop', ladder: 'Word Ladder', bingo: 'Sound Bingo', bridge: 'Alphabet Bridge' };
 const tilesOf = (word) => word.split(' ');
 const spelled = (word) => tilesOf(word).join('');

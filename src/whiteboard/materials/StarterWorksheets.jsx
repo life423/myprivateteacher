@@ -4,7 +4,7 @@ import { LibraryPhoto } from './LibraryCatalog.jsx';
 import { pageOf } from './worksheetPages.js';
 
 // The worksheets that come with My Private Teacher, grouped page by page into documents.
-export function starterDocuments(library, query = '') {
+function starterDocuments(library, query = '') {
   const terms = String(query).trim().toLowerCase().split(/\s+/).filter(Boolean);
   const docs = new Map();
   for (const card of library) {

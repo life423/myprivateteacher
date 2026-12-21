@@ -10,7 +10,7 @@ import { deviceOf, isBot, sourceOf } from './siteStats.js';
 // Nothing is counted for robots, for browsers asking not to be tracked (Global Privacy Control
 // or Do Not Track), or for signed-in tutors (so our own visits don't count). Lesson rooms, the
 // student join screen and signed-in pages never send anything, and the server ignores them.
-export const STAT_EVENTS = new Set([
+const STAT_EVENTS = new Set([
   'start-click', // a "Start teaching" button on a public page
   'student-click', // an "I'm a student" button on a public page
   ...FREE_RESOURCES.filter((r) => r.kind === 'tool').map((r) => `tool-use:${r.id}`),

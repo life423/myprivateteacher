@@ -8,7 +8,7 @@ export const winAnsi = (value) => String(value)
   .replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...')
   .replace(/[^\n\x20-\x7E\u00A0-\u00FF]/g, '');
 
-export async function reportPdf(report) {
+async function reportPdf(report) {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const form = reportForm(report);
   const pdf = await PDFDocument.create();
@@ -63,7 +63,7 @@ export async function reportPdf(report) {
   return new Blob([await pdf.save()], { type: 'application/pdf' });
 }
 
-export async function reportDocx(report) {
+async function reportDocx(report) {
   const { AlignmentType, BorderStyle, Document, HeadingLevel, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } = await import('docx');
   const form = reportForm(report);
   const accent = '5B41C6', none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };

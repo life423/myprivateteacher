@@ -39,7 +39,7 @@ export const CHAINS = [
   { id: 'fork', pattern: 'r', words: [w('fork', 'f or k'), w('fort', 'f or t'), w('port', 'p or t'), w('porch', 'p or ch'), w('torch', 't or ch')], extra: ['d', 'ar'] },
 ];
 
-export const MAX_BOXES = 6;
+const MAX_BOXES = 6;
 const BY_ID = new Map(CHAINS.map((chain) => [chain.id, chain]));
 export const chainById = (id) => BY_ID.get(id) || null;
 export const chainsFor = (pattern) => CHAINS.filter((chain) => chain.pattern === pattern);

@@ -2,9 +2,9 @@
 // All of it stays in this tab's sessionStorage: it is for the tutor who just taught.
 import { isRoomCode } from '../../shared/whiteboard.js';
 
-export const LESSON_SUMMARY_KEY = 'mpt.lessonSummary';
+const LESSON_SUMMARY_KEY = 'mpt.lessonSummary';
 export const LESSON_START_KEY = 'mpt.lessonStart';
-export const LESSON_STUDENT_KEY = 'mpt.lessonStudent';
+const LESSON_STUDENT_KEY = 'mpt.lessonStudent';
 
 const read = (storage, key) => {
   try { return JSON.parse(storage.getItem(key)); } catch { return null; }

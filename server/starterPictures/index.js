@@ -6,7 +6,7 @@ import { SOUND_PICTURE_SETS, wordParts } from './catalog.js';
 // server, they never touch the cloud library, and a lesson holds them as library cards, so they
 // never count against the tutor's own uploads.
 export const PICTURE_SIZE = 480;
-export const SOUND_PICTURE_KIND = 'sound-picture';
+const SOUND_PICTURE_KIND = 'sound-picture';
 const pictures = fileURLToPath(new URL('./pictures/', import.meta.url));
 export const soundPictureId = (word) => `sound-${word}`;
 

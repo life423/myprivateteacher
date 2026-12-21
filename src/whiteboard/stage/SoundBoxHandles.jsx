@@ -5,7 +5,7 @@ import { BOX_HOME, BOX_SCALE, soundBoxes } from '../../../shared/tiles.js';
 const SEND_EVERY_MS = 60; // the student's row follows while the tutor drags, without flooding the server
 
 // The row of sound boxes as it is drawn: its edges, centre and size.
-export function soundBoxRow(count, frame) {
+function soundBoxRow(count, frame) {
   const list = soundBoxes(count, frame);
   if (!list.length) return null;
   const left = list[0].x, top = list[0].y, width = list.at(-1).x + list.at(-1).width - left, height = list[0].height;
@@ -13,11 +13,11 @@ export function soundBoxRow(count, frame) {
 }
 
 // Dragging the move handle by (dx, dy) stage units.
-export const movedFrame = (start, dx, dy) => ({ cx: start.cx + dx, cy: start.cy + dy, scale: start.scale });
+const movedFrame = (start, dx, dy) => ({ cx: start.cx + dx, cy: start.cy + dy, scale: start.scale });
 
 // Dragging the corner by (dx, dy) stage units: the top-left corner stays put and the row grows
 // or shrinks evenly, following whichever way the corner moved further.
-export function resizedFrame(start, dx, dy) {
+function resizedFrame(start, dx, dy) {
   const ratio = Math.max((start.width + dx) / start.width, (start.height + dy) / start.height);
   const scale = Math.min(BOX_SCALE.max, Math.max(BOX_SCALE.min, start.scale * ratio));
   const grow = scale / start.scale;
