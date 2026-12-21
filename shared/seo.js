@@ -407,8 +407,8 @@ const PRIVATE_TITLES = {
   '/billing/done': 'Your account',
 };
 
-// Old addresses that moved for good.
-export const MOVED = { '/activities': '/games' };
+// Old addresses that moved for good, and /join, the short way to the student's code page.
+export const MOVED = { '/activities': '/games', '/join': '/whiteboard' };
 
 // What the server should answer for a path the app handles: a public page, a private page, a
 // permanent move, or not found. Mirrors the routes in src/App.jsx.

@@ -53,7 +53,7 @@ const LessonWrapUp = lazyPage(() => import('./whiteboard/LessonWrapUp.jsx'));
 
 // Old addresses and where they moved. A first visit is pointed there before the app starts;
 // MovedTo covers an old link followed from inside the app.
-const MOVED = { '/activities': '/games' };
+const MOVED = { '/activities': '/games', '/join': '/whiteboard' };
 const moved = MOVED[window.location.pathname];
 if (moved) window.history.replaceState(window.history.state, '', `${moved}${window.location.search}${window.location.hash}`);
 // A slashed address (/about/) is shown without the slash. replaceState, not a redirect: some browsers
@@ -113,6 +113,8 @@ function page(rawPath) {
   if (path === '/word-ladder') return one('Word Ladder', LadderSolo);
   // Alphabet Bridge is run from the whiteboard; this is solo practice
   if (path === '/bridge') return one('Alphabet Bridge', BridgeSolo);
+  // The short address a tutor can say out loud: myprivateteacher.com/join.
+  if (path === '/join') return { title: 'Start or join a lesson', needs: [WhiteboardLobby], element: <MovedTo to='/whiteboard' /> };
   // A student on the join page needs the lesson next: fetch it while they type the code.
   if (path === '/whiteboard') return { ...one('Start or join a lesson', WhiteboardLobby), soon: [StudentRoom] };
   if (path === '/whiteboard/done') return one('Lesson finished', LessonWrapUp);

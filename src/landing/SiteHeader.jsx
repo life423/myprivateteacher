@@ -110,8 +110,10 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-violet-600 text-white sm:h-9 sm:w-9'>
             <BookOpen className='h-5 w-5' aria-hidden='true' />
           </span>
-          {/* Small phones hide the name beside I'm a student; signed in, that button steps aside, so the name fits. */}
-          <span className={`min-w-0 whitespace-nowrap font-head text-base font-semibold leading-tight tracking-tight sm:text-lg ${tutor ? '' : 'max-[389px]:sr-only'}`}>My Private Teacher</span>
+          {/* Phones, signed out: the name takes two lines so it fits beside I'm a student; the smallest hide it. */}
+          <span className={`whitespace-nowrap font-head text-base font-semibold leading-tight tracking-tight sm:text-lg ${tutor ? '' : 'max-[439px]:text-sm max-[439px]:leading-[1.15] max-[349px]:sr-only'}`}>
+            My Private {!tutor && <br className='min-[440px]:hidden' />}Teacher
+          </span>
         </Link>
         <div className='hidden items-center gap-4 text-sm xl:gap-6 font-medium text-slate-600 xl:flex'>{links.map((link) => navLink(link, false))}</div>
         {/* Wide screens: Sign in, Join a lesson, and one primary button for the main action. */}
