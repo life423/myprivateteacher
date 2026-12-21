@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Pencil, X } from 'lucide-react';
 
 // The drawing tools on narrower screens: a labelled Tools button that opens the tool rail.
-export function FloatingTools({ tools, focus, docked = false, onOpen }) {
+export function FloatingTools({ tools, focus, docked = false, onOpen, onOpenChange }) {
   // Open by default on tablets; closed on a phone held sideways, where it would cover the short board
   const [open, setOpen] = useState(() => window.innerWidth >= 640 && window.innerHeight >= 500);
   const trigger = useRef(null);
@@ -16,6 +16,7 @@ export function FloatingTools({ tools, focus, docked = false, onOpen }) {
   useEffect(() => {
     if (focus) setOpen(false);
   }, [focus]);
+  useEffect(() => { onOpenChange?.(open); }, [open, onOpenChange]);
   useEffect(() => {
     if (!open) return undefined;
     const escape = (event) => {

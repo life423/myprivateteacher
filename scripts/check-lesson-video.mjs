@@ -178,7 +178,11 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
       if (await sheet.getAttribute('aria-expanded') !== 'true') await sheet.tap();
       const enlarge = student.getByRole('button', { name: 'Expand Materials panel' });
       if (await enlarge.isVisible()) await enlarge.tap();
+      await settleSheet(student);
       await checkSmall(student, 'materials-' + width);
+      // A tablet has room for the video with its controls even with Materials at full height.
+      if (width >= 768) for (const name of [/^(Mute|Unmute) microphone$/, /^Turn camera (off|on)$/, 'Leave video'])
+        await expect(student.locator('[data-video-state]').getByRole('button', { name, exact: typeof name === 'string' })).toBeVisible();
       await student.getByRole('button', { name: 'Close Materials' }).tap();
       await settleSheet(student);
     }

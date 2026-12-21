@@ -11,7 +11,7 @@ export const TABLET_SHARE = { open: 0.34, full: 0.88 };
 export const shortLandscapePanelWidth = (width) => Math.max(0, Math.min(320, width * 0.55, width - 352));
 const GLIDE = 'transition-[height] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none';
 
-export function PanelSheet({ panels, active, state, onState, onTab, hidden, panelNodes, shares = SHARE, landscape = false, landscapeWidth = 320, reserveVideo = false }) {
+export function PanelSheet({ panels, active, state, onState, onTab, hidden, panelNodes, shares = SHARE, landscape = false, landscapeWidth = 320, reserveVideo = false, videoRoom = '23rem' }) {
   const slot = useRef(null);
   const bar = useRef(null);
   const trigger = useRef(null);
@@ -57,7 +57,7 @@ export function PanelSheet({ panels, active, state, onState, onTab, hidden, pane
     <div ref={slot} data-panel-sheet-slot style={{
       height: landscape ? `${barHeight}px` : height,
       // Leave space for the header, alphabet, a compact call and the board footer.
-      maxHeight: reserveVideo && !landscape ? 'max(8rem, calc(100dvh - 23rem))' : undefined,
+      maxHeight: reserveVideo && !landscape ? `max(8rem, calc(100dvh - ${videoRoom}))` : undefined,
     }} className={`shrink-0 ${landscape ? '' : GLIDE} ${hidden ? 'hidden' : ''}`}>
     <section
       data-panel-sheet

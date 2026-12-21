@@ -193,7 +193,10 @@ async function settleSheet(page) {
   // Read final geometry after the user's height transition, including screenshots.
   await page.locator('[data-panel-sheet]').evaluate(async element => {
     await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
-    await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {})));
+    // The height glides on the sheet's slot, so wait for its transitions too.
+    const slot = element.closest('[data-panel-sheet-slot]') || element;
+    await Promise.all(slot.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {})));
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
   });
 }
 async function sidebarGeometry(page) {
