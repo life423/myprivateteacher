@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, BadgeCheck, Calculator, Download, Eye, FileText } from 'lucide-react';
-import { Link, pushUrl } from '../router.jsx';
+import { Link, onRouteChange, pushUrl } from '../router.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import { card } from '../landing/blocks.jsx';
 import Photo from '../landing/Photo.jsx';
@@ -48,34 +48,44 @@ const nextAfter = (resource) => {
   return [...after.filter((r) => r.category === resource.category), ...after.filter((r) => r.category !== resource.category)].slice(0, 2);
 };
 
+// Each preview opened here is its own history entry, marked with how many previews deep it is
+// since the list (a shared link opened straight away is 0), so Back to resources can step back
+// to the list however the visitor moved with Back and Forward in between.
+const DEPTH = 'mptPreviewDepth';
+const depthHere = () => window.history.state?.[DEPTH] || 0;
+
 function usePreview() {
   const [open, setOpen] = useState(null);
-  const depth = useRef(0); // previews opened here since the list, each its own history entry
   const listY = useRef(0); // where the list was scrolled to, to come back to it
   const from = useRef(null); // the resource whose card opened it, to put focus back on
+  const closing = useRef(false);
   useEffect(() => {
     const read = () => {
-      const id = previewInUrl();
-      depth.current = id ? Math.max(0, depth.current - 1) : 0;
+      let id = previewInUrl();
+      // Stepped back as far as a shared link's preview: take it out of the address too.
+      if (closing.current && id) {
+        window.history.replaceState(window.history.state, '', withPreview(null));
+        id = null;
+      }
+      closing.current = false;
       setOpen(id);
     };
     read();
-    window.addEventListener('popstate', read);
-    return () => window.removeEventListener('popstate', read);
+    return onRouteChange(read); // Back and Forward, and a link to /resources (the header) while reading
   }, []);
   const show = useCallback((id) => {
     setOpen((current) => {
       if (!current) { listY.current = window.scrollY; from.current = id; }
       return id;
     });
-    pushUrl(withPreview(id));
-    depth.current += 1;
+    pushUrl(withPreview(id), { [DEPTH]: depthHere() + 1 });
   }, []);
   const close = useCallback(() => {
-    // Opened here: step back to the list, so the address and Back stay as they were. Opened from
-    // a shared link: just take the preview out of the address.
-    if (depth.current > 0) window.history.go(-depth.current);
-    else {
+    const depth = depthHere();
+    if (depth > 0) {
+      closing.current = true;
+      window.history.go(-depth);
+    } else {
       window.history.replaceState(window.history.state, '', withPreview(null));
       setOpen(null);
     }
@@ -86,6 +96,7 @@ function usePreview() {
     if (open) { wasOpen.current = true; return; }
     if (!wasOpen.current) return;
     wasOpen.current = false;
+    if (!window.location.pathname.startsWith('/resources')) return; // left for another page
     window.scrollTo({ top: listY.current, behavior: 'instant' }); // the site scrolls smoothly; here, jump
     document.querySelector(`[data-preview-for="${from.current}"]`)?.focus({ preventScroll: true });
   }, [open]);

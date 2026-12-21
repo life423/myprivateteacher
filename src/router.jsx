@@ -43,9 +43,9 @@ export function navigate(to, { replace = false } = {}) {
 
 // Adds an address to the history without changing page (no listeners, no scroll): for a
 // dialog with its own link, such as a resource preview, so Back closes it.
-export function pushUrl(to) {
+export function pushUrl(to, state = {}) {
   ensurePosition();
-  window.history.pushState({ [HISTORY_KEY]: position() + 1 }, '', to);
+  window.history.pushState({ ...state, [HISTORY_KEY]: position() + 1 }, '', to);
 }
 
 // Runs fn after every change of page: a link, navigate(), or Back/Forward. Returns a remover.
