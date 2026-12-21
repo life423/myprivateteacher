@@ -223,24 +223,30 @@
 .tg-cursor { position: absolute; left: 66%; top: 80%; padding: 2px 8px; border-radius: 7px 7px 7px 0; background: #be185d; color: #fff; font-size: 12px; font-weight: 600; transition: left 0.6s ease, top 0.6s ease, opacity 0.4s; }
 .tg-cursor.is-moving, .tg-cursor.is-done { left: 46%; top: 30%; }
 .tg-cursor.is-done { opacity: 0; transition-delay: 0s, 0s, 1.6s; }
-.tg-strip { display: none; }
 .tg-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: #475569; }
 .tg-icon:hover { background: #ede9fe; color: #6d28d9; }
 .tg-icon[aria-pressed='true'] { color: #b45309; }
 /* Below desktop width the two screens stay side by side, just smaller. */
 @media (min-width: 640px) and (max-width: 1023.98px) { .tg-tablet { padding: 8px; border-radius: 22px; } .tg-lid { padding: 7px; } }
-/* Phones: the laptop board fills the width and the tablet becomes a live strip under it. */
+/* Phones: one screen at a time, full width, with a switch above (see TogetherBand.jsx). */
+.tg-switch { display: none; }
 @media (max-width: 639.98px) {
-  .tg-tablet { display: none; }
-  .tg-lid { padding: 6px; border-radius: 14px; }
-  .tg-base { display: none; }
-  .tg-strip { display: flex; align-items: center; gap: 10px; margin-top: -12px; padding: 10px 12px; border-radius: 14px; background: #1e1b2e; color: #fff; }
-  .tg-strip-label { font-size: 11px; font-weight: 600; line-height: 1.25; }
-  .tg-strip-boxes { flex: 1; display: flex; justify-content: center; gap: 6px; font-size: 16px; }
-  .tg-strip .tg-box { width: 2em; height: 2.15em; }
-  .tg-strip .tg-live { color: #6ee7b7; font-size: 12px; }
+  .tg-switch { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: #ede9fe; }
+  .tg-switch button { flex: 1; min-height: 44px; border-radius: 999px; font-size: 15px; font-weight: 600; color: #475569; transition: background-color 0.2s, color 0.2s, box-shadow 0.2s; }
+  .tg-switch button[aria-pressed='true'] { background: #fff; color: #5b21b6; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.14); }
+  .tg-switch .tg-live { font-size: 11px; }
+  .tg-desk[data-view='laptop'] .tg-tablet, .tg-desk[data-view='tablet'] .tg-laptop { display: none; }
+  .tg-lid { padding: 6px; border-radius: 14px 14px 6px 6px; }
+  .tg-base { height: 8px; margin: 0 -8px; }
+  .tg-tablet { max-width: none; padding: 9px; border-radius: 24px; }
+  .tg-screen.is-compact .tg-stage { font-size: clamp(28px, 3.2vw, 40px); }
 }
-@media (prefers-reduced-motion: reduce) { .tg-box, .tg-tile, .tg-cursor { transition: none; } }
+@media (max-width: 639.98px) and (prefers-reduced-motion: no-preference) {
+  .tg-desk > * { animation: tg-in 220ms ease-out both; }
+}
+@keyframes tg-in { from { opacity: 0; transform: scale(0.98); } }
+
+@media (prefers-reduced-motion: reduce) { .tg-box, .tg-tile, .tg-cursor, .tg-switch button { transition: none; } }
 
 /* ---------- Phones: the start button follows you down the page ---------- */
 .sticky-start {

@@ -15,6 +15,9 @@ import { focusRing, textLink } from './ui.js';
 // one) moves a tile on her tablet and it shows up on the laptop. Runs in the browser only.
 // "chop" has three sounds and ch is one of them, so it is one tile (TEACHING.md); colours follow
 // the whiteboard's own rule (multi-letter tiles are blue).
+// Phones have room for one screen at full size, so they show one at a time with a switch: after a
+// move, the view flips to the screen the tile reached (Maya's tablet, or the laptop when Maya
+// moves), holds it for a moment, then flips back to the laptop. Tapping the switch stops that.
 const START = '/whiteboard/teach';
 const WORD = 'chop';
 export const ANSWER = ['ch', 'o', 'p'];
@@ -22,6 +25,8 @@ const TRAY = ['p', 'ch', 'o'];
 const SOUNDS = { ch: popSounds.ch, o: popSounds['short-o'], p: popSounds.p };
 const SYNC_MS = 320; // how long a move takes to reach the other screen
 const MAYA_MS = 1500; // how long after the visitor's first move Maya answers
+const FLIP_HOLD_MS = 1400; // phones: how long the view stays on the screen a tile just reached
+const PHONE = '(max-width: 639.98px)';
 const EMPTY = [null, null, null];
 
 // Board moves, kept pure so they can be tested. A board is three boxes, each a tile id or null.
@@ -124,28 +129,34 @@ function Screen({ who, label, boxes, flash, built, onPlace, onRemove, cursor, co
   );
 }
 
-// Phones: the tablet becomes a thin live strip under the laptop board, showing the same boxes.
-function Strip({ boxes, flash, built }) {
-  return (
-    <div className='tg-strip' aria-label={`Maya's tablet shows: ${boxes.map((id) => id || 'empty').join(', ')}`} role='img'>
-      <span className='tg-strip-label'>Maya’s<br />tablet</span>
-      <span className='tg-strip-boxes'>
-        {boxes.map((id, index) => <span key={index} className={`tg-box ${built ? 'is-built' : ''} ${flash === index ? 'is-arrived' : ''}`}>{id && <Tile id={id} />}</span>)}
-      </span>
-      <span className='tg-live'><span aria-hidden='true'>●</span> live</span>
-    </div>
-  );
-}
-
 export default function TogetherBand() {
   const { play, muted, toggleMute } = useCueAudio();
   const [screens, setScreens] = useState({ laptop: EMPTY, tablet: EMPTY });
   const [flash, setFlash] = useState({ laptop: -1, tablet: -1 });
   const [maya, setMaya] = useState('idle'); // idle → waiting → moving → done
+  const [view, setView] = useState('laptop'); // phones: the one screen on show
   const truth = useRef(EMPTY);
   const timers = useRef([]);
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+
+  // Phones flip between the screens by themselves until the visitor picks one with the switch.
+  const autoFlip = useRef(true);
+  const holding = useRef(false); // a finger or the mouse is down on the board: never flip then
+  const flipTimer = useRef(null);
+  const onPhone = () => typeof window !== 'undefined' && window.matchMedia?.(PHONE).matches;
+  const flipTo = (screen) => {
+    if (!autoFlip.current || !onPhone()) return;
+    clearTimeout(flipTimer.current);
+    const show = (next, then) => {
+      if (holding.current) { flipTimer.current = setTimeout(() => show(next, then), 300); return; }
+      setView(next);
+      then?.();
+    };
+    show(screen, () => { if (screen !== 'laptop') flipTimer.current = setTimeout(() => show('laptop'), FLIP_HOLD_MS); });
+  };
+  useEffect(() => () => clearTimeout(flipTimer.current), []);
+  const pick = (screen) => { autoFlip.current = false; clearTimeout(flipTimer.current); setView(screen); };
 
   // A move happens on one screen straight away and reaches the other one a moment later.
   const commit = (from, next, changed) => {
@@ -156,6 +167,7 @@ export default function TogetherBand() {
     later(() => {
       setScreens((s) => ({ ...s, [to]: truth.current }));
       if (changed >= 0) {
+        flipTo(to);
         setFlash((f) => ({ ...f, [to]: changed }));
         later(() => setFlash((f) => ({ ...f, [to]: -1 })), 900);
       }
@@ -170,6 +182,8 @@ export default function TogetherBand() {
   const mayaTurn = () => {
     if (!mayaMove(truth.current)) { setMaya('done'); return; }
     setMaya('moving');
+    flipTo('tablet'); // on phones, show Maya's screen while she moves
+    clearTimeout(flipTimer.current); // and stay there until her tile reaches the laptop
     later(() => {
       const step = mayaMove(truth.current);
       if (step) commit('tablet', placeTile(truth.current, step.id, step.target), step.target);
@@ -191,6 +205,9 @@ export default function TogetherBand() {
     setScreens({ laptop: EMPTY, tablet: EMPTY });
     setFlash({ laptop: -1, tablet: -1 });
     setMaya('idle');
+    clearTimeout(flipTimer.current);
+    autoFlip.current = true;
+    setView('laptop');
   };
 
   const state = checkWord(screens.laptop);
@@ -210,7 +227,13 @@ export default function TogetherBand() {
         <p className='max-w-sm text-lg leading-relaxed text-slate-700'>Move a tile on your laptop and Maya’s tablet follows. <span className='text-slate-600'>Maya is a sample student.</span></p>
       </div>
 
-      <div className='tg-desk mt-10 lg:mt-12'>
+      {/* Phones: one screen at a time, with a switch between them. */}
+      <div className='tg-switch mt-8' role='group' aria-label='Screen to show'>
+        <button type='button' className={focusRing} aria-pressed={view === 'laptop'} onClick={() => pick('laptop')} data-together-view='laptop'>Your laptop</button>
+        <button type='button' className={focusRing} aria-pressed={view === 'tablet'} onClick={() => pick('tablet')} data-together-view='tablet'>Maya’s tablet <span className='tg-live' aria-hidden='true'>●</span></button>
+      </div>
+      <div className='tg-desk mt-4 sm:mt-10 lg:mt-12' data-view={view}
+        onPointerDownCapture={() => { holding.current = true; }} onPointerUpCapture={() => { holding.current = false; }} onPointerCancelCapture={() => { holding.current = false; }}>
         <div className='tg-laptop'>
           <div className='tg-lid'>
             <Screen who='laptop' label='Your laptop' boxes={screens.laptop} flash={flash.laptop} built={state === 'built'} onPlace={place('laptop')} onRemove={remove('laptop')} />
@@ -220,7 +243,6 @@ export default function TogetherBand() {
         <div className='tg-tablet'>
           <Screen who='tablet' label='Maya’s tablet' boxes={screens.tablet} flash={flash.tablet} built={tabletBuilt} onPlace={place('tablet')} onRemove={remove('tablet')} cursor={cursor} compact />
         </div>
-        <Strip boxes={screens.tablet} flash={flash.tablet} built={tabletBuilt} />
       </div>
 
       <div className='mt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center'>
