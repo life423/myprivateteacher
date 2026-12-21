@@ -18,9 +18,15 @@ const send = (body) => {
 };
 const isPublic = (path) => pageFor(path).kind === 'public';
 
+const allowed = () => typeof window !== 'undefined' && navigator.globalPrivacyControl !== true && navigator.doNotTrack !== '1' && window.doNotTrack !== '1';
+
+// One named click on a public page (the server only keeps names it knows: STAT_EVENTS).
+export function countEvent(name) {
+  if (allowed() && isPublic(window.location.pathname)) send({ path: window.location.pathname, event: name });
+}
+
 export function startSiteStats() {
-  if (typeof window === 'undefined') return;
-  if (navigator.globalPrivacyControl === true || navigator.doNotTrack === '1' || window.doNotTrack === '1') return;
+  if (!allowed()) return;
   let first = true;
   let lastPath = null;
   let toolUsed = false;

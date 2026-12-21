@@ -14,6 +14,7 @@ const STAT_EVENTS = new Set([
   'start-click', // a "Start teaching" button on a public page
   'student-click', // an "I'm a student" button on a public page
   ...FREE_RESOURCES.filter((r) => r.kind === 'tool').map((r) => `tool-use:${r.id}`),
+  ...FREE_RESOURCES.filter((r) => r.kind === 'pdf').map((r) => `preview:${r.id}`), // a PDF opened in the reader on /resources
 ]);
 const PDFS = new Set(FREE_RESOURCES.filter((r) => r.kind === 'pdf').map((r) => r.id));
 const HITS_PER_MINUTE = 60;

@@ -129,9 +129,11 @@ describe('site stats routes', () => {
     await hit({ path: '/admin' });
     await hit({ path: '/resources/nonsense-word-generator', event: 'tool-use:nonsense-word-generator' });
     await hit({ path: '/', event: 'start-click' });
+    await hit({ path: '/resources/for-parents', event: 'preview:signs-of-dyslexia-checklist' }); // read in the reader
     await hit({ path: '/', event: 'made-up' });
     await settle();
-    expect(seen).toEqual(expect.arrayContaining(['view:resources', 'source:google', 'visitors:all', 'device:desktop', 'event:tool-use:nonsense-word-generator', 'event:start-click']));
+    expect(seen).toEqual(expect.arrayContaining(['view:resources', 'source:google', 'visitors:all', 'device:desktop', 'event:tool-use:nonsense-word-generator', 'event:start-click', 'event:preview:signs-of-dyslexia-checklist']));
+    expect(seen.some((s) => s.startsWith('download:'))).toBe(false); // a preview isn't a download
     expect(seen.some((s) => s.includes('whiteboard') || s.includes('admin') || s.includes('made-up'))).toBe(false);
   });
 

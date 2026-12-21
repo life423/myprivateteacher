@@ -3,6 +3,7 @@
 // its card. The lesson plan's boxes become form fields, so it can be typed in as well as printed.
 // Every page carries a small footer back to the site, naming the reviewer once Donna has checked it.
 // Run: node scripts/make-free-resources.mjs [--browser msedge] [--only <id>]
+// Then: node scripts/make-resource-pages.mjs (the page pictures the preview reader shows).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
