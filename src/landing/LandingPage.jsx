@@ -5,6 +5,7 @@ import RecentlyShipped from './RecentlyShipped.jsx';
 import StickyStart from './StickyStart.jsx';
 import ClosingCta from './ClosingCta.jsx';
 import WordBuild from './WordBuild.jsx';
+import SoundFaces from './SoundFaces.jsx';
 import LandingDialog from './LandingDialog.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, KeyRound, Laptop, PlayCircle, Smartphone, Tablet } from 'lucide-react';
@@ -78,6 +79,8 @@ export default function LandingPage() {
 
         <div data-landing-chapters>
           <LessonStory />
+
+          <SoundFaces />
 
           <GamesSpotlight />
 

@@ -158,7 +158,7 @@ export default function SiteHeader({ current = 'home', onJoin }) {
         aria-hidden={!menu}
         inert={!menu ? '' : undefined}
         style={{ height: `calc(100dvh - ${menuTop}px)` }}
-        className={`absolute inset-x-0 top-full transition-[opacity,visibility] duration-300 ease-out motion-reduce:transition-none lg:hidden ${menu ? 'visible opacity-100' : 'invisible opacity-0'}`}
+        className={`absolute inset-x-0 top-full overflow-hidden transition-[opacity,visibility] duration-300 ease-out motion-reduce:transition-none lg:hidden ${menu ? 'visible opacity-100' : 'invisible opacity-0'}`}
       >
         <div aria-hidden='true' onClick={() => setMenu(false)} className='absolute inset-0 bg-ink/40' />
         <div
