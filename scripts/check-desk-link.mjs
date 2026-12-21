@@ -1,4 +1,4 @@
-// The wide header bar: the public pages, then Sign in / I'm a student when signed out, or the account
+// The wide header bar (1280px and up; narrower screens use the menu button): the public pages, then Sign in / I'm a student when signed out, or the account
 // menu (which holds My desk) when signed in, then Start teaching. Signed-in teachers get no My desk
 // link and no I'm a student in the bar. (The phone and tablet menu: scripts/check-mobile-menu.mjs.) Serves the built site with /api/me faked, so run
 // `npm run build` first. Headless; closes every window. Usage: node scripts/check-desk-link.mjs [shotsDir]
@@ -16,7 +16,7 @@ let browser;
 try {
   for (let i = 0; i < 60; i++) { if (await fetch(BASE).then(() => true, () => false)) break; await delay(250); }
   browser = await chromium.launch({ channel: 'chrome' });
-  const sizes = { 'laptop-1024': { width: 1024, height: 768 }, 'laptop-1100': { width: 1100, height: 800 }, laptop: { width: 1280, height: 800 }, 'desktop-1440': { width: 1440, height: 900 }, desktop: { width: 1680, height: 1000 } };
+  const sizes = { laptop: { width: 1280, height: 800 }, 'desktop-1440': { width: 1440, height: 900 }, desktop: { width: 1680, height: 1000 } };
   for (const [name, viewport] of Object.entries(sizes)) {
     for (const signedIn of [true, false]) {
       const page = await browser.newPage({ viewport });
