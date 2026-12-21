@@ -1,5 +1,6 @@
-// Signed-in teachers see a "My desk" page link beside Tools / Games / How it works / About, and the
-// Start teaching buttons stay as they are. Serves the built site with /api/me faked, so run
+// Signed-in teachers see a "My desk" page link beside Tools / Games / How it works / About in the wide
+// bar, and the Start teaching buttons stay as they are. (The phone and tablet menu shows the desk as
+// its own group: scripts/check-mobile-menu.mjs.) Serves the built site with /api/me faked, so run
 // `npm run build` first. Headless; closes every window. Usage: node scripts/check-desk-link.mjs [shotsDir]
 import { spawn } from 'node:child_process';
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ let browser;
 try {
   for (let i = 0; i < 60; i++) { if (await fetch(BASE).then(() => true, () => false)) break; await delay(250); }
   browser = await chromium.launch({ channel: 'chrome' });
-  const sizes = { phone: { width: 375, height: 812 }, ipad: { width: 820, height: 1180 }, laptop: { width: 1280, height: 800 }, desktop: { width: 1680, height: 1000 } };
+  const sizes = { laptop: { width: 1280, height: 800 }, desktop: { width: 1680, height: 1000 } };
   for (const [name, viewport] of Object.entries(sizes)) {
     for (const signedIn of [true, false]) {
       const page = await browser.newPage({ viewport });
