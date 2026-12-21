@@ -156,6 +156,17 @@ export default function TogetherBand() {
     show(screen, () => { if (screen !== 'laptop') flipTimer.current = setTimeout(() => show('laptop'), FLIP_HOLD_MS); });
   };
   useEffect(() => () => clearTimeout(flipTimer.current), []);
+  // The press can end anywhere on the page, so the release is heard on the window.
+  const hold = () => {
+    holding.current = true;
+    const release = () => {
+      holding.current = false;
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+    };
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+  };
   const pick = (screen) => { autoFlip.current = false; clearTimeout(flipTimer.current); setView(screen); };
 
   // A move happens on one screen straight away and reaches the other one a moment later.
@@ -233,7 +244,7 @@ export default function TogetherBand() {
         <button type='button' className={focusRing} aria-pressed={view === 'tablet'} onClick={() => pick('tablet')} data-together-view='tablet'>Maya’s tablet <span className='tg-live' aria-hidden='true'>●</span></button>
       </div>
       <div className='tg-desk mt-4 sm:mt-10 lg:mt-12' data-view={view}
-        onPointerDownCapture={() => { holding.current = true; }} onPointerUpCapture={() => { holding.current = false; }} onPointerCancelCapture={() => { holding.current = false; }}>
+        onPointerDownCapture={hold}>
         <div className='tg-laptop'>
           <div className='tg-lid'>
             <Screen who='laptop' label='Your laptop' boxes={screens.laptop} flash={flash.laptop} built={state === 'built'} onPlace={place('laptop')} onRemove={remove('laptop')} />
