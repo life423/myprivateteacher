@@ -151,6 +151,7 @@ describe('site stats routes', () => {
     await fetch(`${base}/resources/nonsense-word-lists.pdf`, { headers: { 'user-agent': IPHONE } });
     await fetch(`${base}/resources/nonsense-word-lists.pdf`, { headers: { 'user-agent': IPHONE, range: 'bytes=5000-9000' } });
     await fetch(`${base}/resources/not-a-resource.pdf`, { headers: { 'user-agent': IPHONE } });
+    await fetch(`${base}/resources/nonsense-word-lists.pdf`, { method: 'HEAD', headers: { 'user-agent': IPHONE } });
     await settle();
     expect(seen.filter((s) => s.startsWith('download:'))).toEqual(['download:nonsense-word-lists']);
     expect(seen).toContain('device:phone');
@@ -163,5 +164,27 @@ describe('site stats routes', () => {
     const body = await res.json();
     expect(body.counts[0].key).toBe('nonsense-word-lists');
     expect(Object.values(body.signups)).toEqual([1]);
+  });
+});
+
+describe('site stats review fixes', () => {
+  it('lists every calendar day once across daylight saving changes', async () => {
+    for (const at of ['2026-11-02T05:30:00Z', '2026-03-09T05:30:00Z']) {
+      const stats = createSiteStats({ collection: fakeCollection(), now: () => new Date(at) });
+      const { days } = await stats.summary(5);
+      expect(new Set(days).size).toBe(5);
+      for (let i = 1; i < days.length; i += 1) expect(Date.parse(days[i - 1]) - Date.parse(days[i])).toBe(86400000);
+    }
+  });
+
+  it('tries deleting yesterday’s codes again after a failure, counting nobody until it works', async () => {
+    const collection = fakeCollection();
+    const real = collection.deleteMany.bind(collection);
+    let fail = true;
+    collection.deleteMany = async (q) => { if (fail) throw new Error('down'); return real(q); };
+    const stats = createSiteStats({ collection, now: () => new Date('2026-12-21T18:00:00Z') });
+    await expect(stats.visitor('203.0.113.9', CHROME)).rejects.toThrow('down');
+    fail = false;
+    expect(await stats.visitor('203.0.113.9', CHROME)).toBe(true);
   });
 });

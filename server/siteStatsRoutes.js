@@ -50,9 +50,12 @@ export function siteStatsRoutes({ stats, sessionCookie, sameSite, ownHost = '' }
   router.get(/^\/resources\/([a-z0-9-]+)\.pdf$/, (req, res, next) => {
     const id = req.params[0];
     const range = req.get('range');
-    // A PDF viewer may fetch one file in pieces: only the first piece is a download.
-    if (PDFS.has(id) && (!range || /^bytes=0-/.test(range)) && counted(req)) {
-      void quietly(Promise.all([stats.count('download', id), visit(req)]));
+    // A PDF viewer may fetch one file in pieces: only the first piece is a download. It counts
+    // once the file was actually sent (not for a HEAD request, a missing file or a cache check).
+    if (req.method === 'GET' && PDFS.has(id) && (!range || /^bytes=0-/.test(range)) && counted(req)) {
+      res.on('finish', () => {
+        if (res.statusCode === 200 || res.statusCode === 206) void quietly(Promise.all([stats.count('download', id), visit(req)]));
+      });
     }
     next();
   });
