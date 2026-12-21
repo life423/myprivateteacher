@@ -88,7 +88,10 @@ export function attachRealtime(server, options = {}) {
     maxPictureBytes = 200 * 1024 * 1024, // every room's pictures together, since they live in memory
     // May this person start a new lesson? Given their cookie header; answers { ok, reason }.
     canStartLesson = async () => ({ ok: true }),
+    // Told 'started' for each new lesson and 'student-joined' when a student first joins one (counts only).
+    onLessonEvent = () => {},
   } = options;
+  const tell = (what) => { try { onLessonEvent(what); } catch { /* counting never breaks a lesson */ } };
 
   const rooms = new Map();
   // Lessons the tutor ended: code -> { key, studentKey, waiters, timer }. Only the same tutor
@@ -431,6 +434,7 @@ export function attachRealtime(server, options = {}) {
         initializePages(room);
         rooms.set(code, room);
         fresh = true;
+        if (!reuse || again) tell('started'); // not a lesson coming back after a restart
         // The tutor is teaching again on the code they ended: their student's finished
         // screen keeps its seat and goes back in.
         const previous = reuse && again ? forgetEnded(code) : null;
@@ -481,6 +485,7 @@ export function attachRealtime(server, options = {}) {
       }
       const returning = isKey(msg.key) && msg.key === room.studentKey;
       if (room.student && room.student !== ws && !returning) return send(ws, { t: 'error', reason: 'room-full' });
+      if (!returning && room.student !== ws) tell('student-joined');
       if (ws.room !== room) leaveRoom(ws);
       stopWaiting(ws);
       replace(room, room.student, ws);

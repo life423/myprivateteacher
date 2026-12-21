@@ -98,6 +98,16 @@ export default function PrivacyPage() {
         session.
       </P>
       <P>
+        <strong>Visitor counts.</strong> On our public pages (the home page, tools, games, free resources and similar) we
+        count page views, downloads of our free printables, uses of our free online tools, clicks on the main buttons,
+        the website or search engine a visit came from, and whether the device is a phone, tablet or computer. We keep only
+        daily totals. To count a visitor once a day without cookies, we turn the IP address and browser details into a
+        one-way code using a random value that is replaced, and the old one deleted, every day; the IP address itself is
+        not stored, and the code can’t be traced back to you or linked across days. Lesson rooms, the student joining
+        screen and signed-in pages are never counted, and nothing is counted for browsers that send Global Privacy
+        Control or Do Not Track. We count lessons started and students joining a lesson as totals only.
+      </P>
+      <P>
         <strong>Cookies.</strong> We use one essential cookie to keep tutors signed in. We don’t use advertising or analytics
         cookies. Google’s sign-in button may set its own cookies, under Google’s privacy policy.
       </P>

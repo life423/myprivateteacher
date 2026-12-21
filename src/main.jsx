@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App, { firstPageReady } from './App.jsx';
 import './index.css';
+import { startSiteStats } from './siteStats.js';
 // The public pages' styles stay in the one full stylesheet, so a page opened from another is
 // styled before its code arrives.
 import './landing/landing.css';
@@ -44,6 +45,7 @@ if (document.querySelector('link[rel="preload"][data-app-css]')) {
 // (hydration) instead of drawing it again. If a page renders differently in the browser (one
 // that needs browser-only state, or random letters), React quietly draws that page fresh.
 // Other pages render now and show the loading screen while their code arrives.
+startSiteStats(); // public pages only; see src/siteStats.js
 const root = document.getElementById('root');
 if (root.hasChildNodes()) {
   // A page drawn fresh has markup its inline styles don't cover: give it the full stylesheet.

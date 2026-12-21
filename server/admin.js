@@ -1,5 +1,6 @@
 import express from 'express';
 import { tutorAccess } from './accounts.js';
+import { dayOf } from './siteStats.js';
 
 // The owner's admin panel: every tutor and their access, free access (with an end date or
 // none), a free extension, signing someone out everywhere, and a record of every action. Each
@@ -33,7 +34,7 @@ const view = (t) => ({
 
 const CURRENT = new Set(['trialing', 'active', 'past_due']);
 
-export function adminRoutes({ accounts, billing, currentTutor, sameSite, liveLessons = () => null, planPrice = 1900 }) {
+export function adminRoutes({ accounts, billing, currentTutor, sameSite, liveLessons = () => null, siteStats = null, planPrice = 1900 }) {
   const router = express.Router();
   router.use(async (req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -68,6 +69,25 @@ export function adminRoutes({ accounts, billing, currentTutor, sameSite, liveLes
     handle(async (req, res) => {
       const [all, grants] = await Promise.all([accounts.listTutors(), accounts.listGrants()]);
       res.json({ tutors: all.map(view), grants, billing: Boolean(billing) });
+    }),
+  );
+
+  // The site's visitor counts for the last ?days= days (see server/siteStats.js), with new
+  // tutor sign-ups per day from the accounts themselves.
+  router.get(
+    '/stats',
+    handle(async (req, res) => {
+      if (!siteStats) return res.status(503).json({ error: 'Site stats need the database.' });
+      const summary = await siteStats.summary(Number(req.query.days) || 30);
+      const from = summary.days[summary.days.length - 1];
+      const signups = {};
+      for (const t of await accounts.listTutors()) {
+        const at = t.createdAt ? new Date(t.createdAt) : null;
+        if (!at || Number.isNaN(at.getTime())) continue;
+        const day = dayOf(at);
+        if (day >= from) signups[day] = (signups[day] || 0) + 1;
+      }
+      res.json({ ...summary, signups });
     }),
   );
 

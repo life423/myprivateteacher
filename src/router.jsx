@@ -41,6 +41,17 @@ export function navigate(to, { replace = false } = {}) {
   return true;
 }
 
+// Runs fn after every change of page: a link, navigate(), or Back/Forward. Returns a remover.
+export function onRouteChange(fn) {
+  const pop = () => setTimeout(fn, 0); // after a navigation guard has had its say
+  listeners.add(fn);
+  window.addEventListener('popstate', pop);
+  return () => {
+    listeners.delete(fn);
+    window.removeEventListener('popstate', pop);
+  };
+}
+
 // Starts fetching a page's code before it is opened (set by App).
 let preload = () => {};
 export function setPreloader(fn) {

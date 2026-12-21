@@ -12,6 +12,8 @@ import { withStarterWorksheets } from './starterWorksheets/index.js';
 import { SESSION_COOKIE, SESSION_DAYS, connectAccounts, publicTutor, tutorAccess } from './accounts.js';
 import { connectWords } from './words.js';
 import { adminRoutes } from './admin.js';
+import { connectSiteStats } from './siteStats.js';
+import { siteStatsRoutes } from './siteStatsRoutes.js';
 import { PLAN_PRICE_CENTS, TRIAL_DAYS, connectBilling } from './billing.js';
 import { closeDatabases, warmDatabase } from './db.js';
 import { connectLessons } from './lessons.js';
@@ -138,7 +140,7 @@ function sameSite(req) {
   return !origin || sameOrigin(origin, req.get('host'));
 }
 
-export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads, progressReports, lessonChat, invoiceHelper = null, aiGuard = null } = {}) {
+export function createApp({ pictures, library, accounts, billing, requirePlan = false, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads, progressReports, lessonChat, invoiceHelper = null, aiGuard = null, siteStats = null } = {}) {
   const gate = lessonGate({ accounts, billing, requirePlan });
   const app = express();
   app.disable('x-powered-by');
@@ -159,6 +161,9 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
   });
 
   const currentTutor = async (req) => (accounts ? accounts.tutorFor(cookieValue(req, SESSION_COOKIE)).catch(() => null) : null);
+
+  // The site's own visitor counter: public page views and free PDF downloads (server/siteStatsRoutes.js).
+  if (siteStats) app.use(siteStatsRoutes({ stats: siteStats, sessionCookie: SESSION_COOKIE, sameSite, ownHost: CANONICAL_HOST }));
 
   // Authenticate before an asynchronous copy or request body can outlive a clear/rejoin.
   // Minimal picture adapters used by embedders/tests can still provide synchronous add.
@@ -400,7 +405,7 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
   }
 
   // The owner's admin panel (owners only, checked on every request).
-  if (accounts) app.use('/api/admin', adminRoutes({ accounts, billing, currentTutor, sameSite, liveLessons, planPrice: PLAN_PRICE_CENTS }));
+  if (accounts) app.use('/api/admin', adminRoutes({ accounts, billing, currentTutor, sameSite, liveLessons, siteStats, planPrice: PLAN_PRICE_CENTS }));
 
   // Pages from the site's old version (a Create React App build) can still be saved in a
   // browser's cache. They ask for their old code under /static, which no longer exists: answer
@@ -500,12 +505,16 @@ export function start(port = PORT) {
   if (lessons) console.log('Saved lesson storage configured');
   if (uploads) console.log('My uploads configured');
   // Lessons running now, for the admin panel (the realtime server starts just below).
+  const siteStats = connectSiteStats();
+  if (siteStats) console.log('Site stats connected');
   const liveLessons = () => (realtime ? { lessons: realtime.rooms.size, withStudent: [...realtime.rooms.values()].filter((r) => r.student).length } : null);
-  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads, progressReports, lessonChat, invoiceHelper, aiGuard }));
+  const server = http.createServer(createApp({ pictures, library, accounts, billing, requirePlan, liveLessons, words, lessons, templates, scheduling, invoices, invoicePayments, lessonNotes, uploads, progressReports, lessonChat, invoiceHelper, aiGuard, siteStats }));
   realtime = attachRealtime(server, {
     allowOrigin: socketOrigins({ canonicalHost: CANONICAL_HOST, extra: process.env.EXTRA_ORIGINS }),
     turn: { host: process.env.TURN_HOST, secret: process.env.TURN_SECRET, tls: process.env.TURN_TLS === 'true' },
     canStartLesson: lessonGate({ accounts, billing, requirePlan }),
+    // Only how many: nothing about the lesson, the tutor or the student is kept.
+    onLessonEvent: (what) => siteStats?.count('lesson', what).catch(() => {}),
   });
 
   server.listen(port, () => {
