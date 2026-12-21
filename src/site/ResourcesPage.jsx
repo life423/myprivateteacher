@@ -2,6 +2,7 @@ import { ArrowRight, BadgeCheck, Calculator, Download, FileText } from 'lucide-r
 import { Link } from '../router.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import { card } from '../landing/blocks.jsx';
+import Photo from '../landing/Photo.jsx';
 import { buttonClass, focusRing, textLink } from '../landing/ui.js';
 import { FREE_RESOURCES, RESOURCE_CATEGORIES, REVIEWER, resourceHref } from '../../shared/freeResources.js';
 
@@ -86,14 +87,19 @@ function Cards({ resources, headingLevel: Heading, className }) {
         <li key={resource.id} className='flex'>
           <article className={`flex w-full flex-col ${card} overflow-hidden`}>
             <Go {...go} className='group flex justify-center bg-[#eef0f6] px-8 pt-8' aria-label={tool ? `Open the ${resource.title}` : `Download the ${resource.title} PDF`}>
-              <img
-                src={`/resources/${resource.id}.webp`}
-                width='680'
-                height='880'
+              {/* Shown at most 280px wide, so a phone gets the 280px file and a sharp screen the 560px one. */}
+              <Photo
+                dir='resources'
+                name={resource.id}
+                widths={[280, 560]}
+                sizes='280px'
+                avif
+                fallback={`/resources/${resource.id}.webp`}
+                width={680}
+                height={880}
                 alt={tool ? `The ${resource.title}` : `First page of the ${resource.title}`}
-                loading='lazy'
-                decoding='async'
-                className='block h-auto w-full max-w-[280px] rounded-t-lg shadow-[0_18px_40px_-20px_rgba(15,23,42,0.45)] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:group-hover:translate-y-0'
+                frameClass='w-full max-w-[280px]'
+                className='block aspect-[680/880] h-auto w-full rounded-t-lg shadow-[0_18px_40px_-20px_rgba(15,23,42,0.45)] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:group-hover:translate-y-0'
               />
             </Go>
             <div className='flex flex-1 flex-col p-6'>

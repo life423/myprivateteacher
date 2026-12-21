@@ -78,7 +78,7 @@ export default function GamesSpotlight() {
             {/* Every game's picture shares one shape, so switching tabs never moves the page. */}
             <div className='aspect-[20/13] overflow-hidden rounded-[20px] border border-violet-100 bg-violet-50/70'>
               {shown.id === 'pop' ? (
-                <Photo name='phoneme-pop' width={1200} height={780} alt='Phoneme Pop with sound bubbles and c, short a, and t arranged to spell cat' className='block h-auto w-full' />
+                <Photo name='phoneme-pop' width={1200} height={780} widths={[640, 960, 1200]} avif alt='Phoneme Pop with sound bubbles and c, short a, and t arranged to spell cat' className='block h-auto w-full' />
               ) : (
                 <GameArt id={shown.id} />
               )}

@@ -428,8 +428,16 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
   // The prerendered pages are only sent at their own addresses.
   app.use('/prerendered', (req, res) => res.sendStatus(404));
 
-  // Everything else revalidates on each visit.
-  app.use(express.static(DIST, { index: false, redirect: false, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
+  // Photos and icons keep their names when replaced, so they can't cache forever: a browser reuses
+  // its copy for a day without asking, then shows it while it checks for a new one in the
+  // background (so a replaced photo appears on the next visit after that). Everything else
+  // revalidates on each visit.
+  const PICTURE = /\.(?:avif|webp|jpe?g|png|gif|svg|ico)$/i;
+  app.use(express.static(DIST, {
+    index: false,
+    redirect: false,
+    setHeaders: (res, file) => res.set('Cache-Control', PICTURE.test(file) ? 'public, max-age=86400, stale-while-revalidate=604800' : 'no-cache'),
+  }));
 
   // Client-side routes (/, /phoneme-pop, /whiteboard/4827, ...) all get the app. Public pages come
   // prerendered with their own title, description, canonical address and structured data; signed-in

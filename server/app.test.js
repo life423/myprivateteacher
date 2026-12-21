@@ -141,6 +141,15 @@ describe('web server', () => {
     expect((await get('/assets/nope.js')).status).toBe(404);
   });
 
+  it('lets browsers reuse photos for a day, but checks pages and other files every visit', async () => {
+    for (const path of ['/about/founder-640.webp', '/resources/spelling-rules-chart-280.avif', '/og-site.jpg']) {
+      const res = await get(path);
+      expect(res.status, path).toBe(200);
+      expect(res.headers['cache-control'], path).toBe('public, max-age=86400, stale-while-revalidate=604800');
+    }
+    expect((await get('/robots.txt')).headers['cache-control']).toBe('no-cache');
+  });
+
   it('answers health checks on any host without redirecting', async () => {
     expect((await get('/healthz', { host: '10.0.0.5' })).status).toBe(200);
   });
