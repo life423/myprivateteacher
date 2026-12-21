@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { expect } from '@playwright/test';
+import { gamesOpener } from './dock-helpers.mjs';
 import { join } from 'node:path';
 import { visibleVideo } from './check-game-layout.mjs';
 import { popSounds } from '../shared/popSounds.js';
@@ -15,7 +16,7 @@ const sizes = [[320,568],[393,852],[568,320],[667,375],[740,390],[768,1024],[102
 
 async function reachable(page) {
   const tutor = await page.locator('.tb-game').isVisible();
-  await expect(async () => {
+  const check = async () => {
     const clipped = await card(page).evaluate(node => {
       const frame = node.closest('.bingo-scroll') || node;
       return frame.scrollWidth > frame.clientWidth+1 || document.documentElement.scrollWidth > innerWidth+1;
@@ -32,7 +33,9 @@ async function reachable(page) {
       });
       assert(!error,JSON.stringify(error));
     }
-  }).toPass({ timeout: 5000, intervals:[200,350] });
+  };
+  // On timeout, check once more so the report names the cell that failed.
+  await expect(check).toPass({ timeout: 5000, intervals:[200,350] }).catch(check);
 }
 
 async function playSolo(page, base, out) {
@@ -42,7 +45,7 @@ async function playSolo(page, base, out) {
     if (match) calls.push(match[1]);
   });
   await page.goto(base+'/games');
-  await page.getByRole('link',{ name:/Play free: Sound Bingo/ }).tap();
+  await page.getByRole('link',{ name:/^Play free\s*:\s*Sound Bingo$/ }).tap();
   await button(page,'Play Sound Bingo').waitFor();
   await page.screenshot({ path: join(out,'bingo-setup.png') });
   await page.getByLabel('Sound group').selectOption('custom');
@@ -83,9 +86,11 @@ async function playSolo(page, base, out) {
 
 export async function checkSoundBingo({ tutor, student, context }, base, out) {
   const solo = await context.newPage();
-  try { await playSolo(solo,base,out); } finally { await solo.close(); }
+  try { await playSolo(solo,base,out); }
+  catch (error) { await solo.screenshot({ path: join(out,'bingo-solo-failure.png') }).catch(() => {}); throw error; }
+  finally { await solo.close(); }
   await student.getByText(/^Room [0-9]{4}$/).first().tap();
-  await tap(tutor,'Games');
+  await gamesOpener(tutor).tap();
   await tap(tutor,'Set up Sound Bingo');
   await expect(tutor.getByRole('dialog', { name:'Sound Bingo' })).toBeVisible();
   await tutor.getByLabel('Confirm each tap').check();
@@ -166,6 +171,10 @@ export async function checkSoundBingo({ tutor, student, context }, base, out) {
       await page.screenshot({ path:join(out,'bingo-'+(page===tutor?'teacher-':'student-')+width+'.png') });
     }
   }
+  // Resizing a phone-emulated page can leave Chrome pinch-zoomed, which sends taps to the wrong place.
+  const cdp = await tutor.context().newCDPSession(tutor);
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+  await cdp.detach();
   await tap(tutor,'Show match');
   await expect(card(student).locator('.bingo-marked')).toHaveCount(1);
   await tutor.setViewportSize({ width:393, height:852 });
@@ -173,7 +182,7 @@ export async function checkSoundBingo({ tutor, student, context }, base, out) {
   await tap(tutor,'Game settings');
   await visibleVideo(tutor);
   await tap(tutor,'Keep playing');
-  await tap(tutor,'Games');
+  await gamesOpener(tutor).tap();
   await visibleVideo(tutor);
   await tap(tutor,'Back to Sound Bingo');
   await tap(tutor,'Materials');

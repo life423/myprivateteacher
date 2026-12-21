@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { gamesOpener } from './dock-helpers.mjs';
 
 export async function checkSoundBoxView(room, { lessonSizes, countOnBoth, activate, out }) {
   const { tutor, student, mobile } = room;
@@ -127,7 +128,7 @@ export async function checkStudentControls(room, { lessonSizes, countOnBoth, act
   assert(await leave.evaluate(el => document.activeElement === el));
   if (mobile) await student.setViewportSize({ width: 393, height: 852 });
   await tutor.bringToFront();
-  await tutor.getByRole('button', { name: 'Games', exact: true }).click();
+  await gamesOpener(tutor).click();
   for (const [start, stop] of [['Start the bridge', 'Put the bridge away'], ['Start Phoneme Pop', 'Put Phoneme Pop away']]) {
     await tutor.getByRole('button', { name: start, exact: true }).click();
     await student.locator('[data-board-surface]').waitFor({ state: 'hidden' });

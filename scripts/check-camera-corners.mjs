@@ -2,6 +2,7 @@ import { checkFloatingVideo } from './check-floating-video.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { gamesOpener, leaveGames } from './dock-helpers.mjs';
 
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
@@ -88,10 +89,11 @@ export async function checkCameraCorners({ tutor, student }, { out, materials, m
   await tutor.evaluate(() => { document.documentElement.style.removeProperty('font-size'); });
   await grip.press('End');
   const wide = await checkVideoRow(tutor, out, 'video-wide');
-  await button(tutor, 'Games').click();
-  await expect(button(tutor, 'Return to materials')).toBeVisible();
+  await gamesOpener(tutor).click();
+  await expect(tutor.locator('[data-materials-workspace]').getByRole('region', { name: 'Games', exact: true })).toBeVisible();
   await tutor.locator('[data-workspace-sidebar]').screenshot({ path: join(out, 'video-games.png') });
-  await button(tutor, 'Return to materials').click();
+  await leaveGames(tutor, 'Letters');
+  await expect(tutor.locator('[data-materials-workspace]').getByRole('region', { name: 'Games', exact: true })).toBeHidden();
   await button(tutor, 'Show video details').press('Enter');
   const open = await checkVideoRow(tutor, out, 'video-details');
   assert.equal(open.left, wide.left);
@@ -132,24 +134,30 @@ export async function checkCameraCorners({ tutor, student }, { out, materials, m
   for (const [width, height] of [[1440, 900], [1280, 640], [1366, 768], [1024, 720], [1180, 560], [1920, 1080]]) {
     await tutor.setViewportSize({ width, height });
     await tutor.waitForTimeout(200);
-    for (const key of ['Home', 'End']) {
-      await grip.press(key);
+    // Short screens put the dock under the board, where the sidebar has no resize grip.
+    const resizable = await grip.isVisible();
+    for (const key of resizable ? ['Home', 'End'] : ['End']) {
+      if (resizable) await grip.press(key);
       await tutor.waitForTimeout(140);
       const preview = await checkCorner(tutor, 'right');
       const fit = await footer.evaluate(foot => {
-        const nav = foot.querySelector('[data-teaching-shortcuts]');
-        const buttons = [...foot.querySelectorAll('button')].filter(button => !button.disabled && button.offsetWidth);
-        const reachable = buttons.every(button => {
+        const hit = button => {
           const r = button.getBoundingClientRect();
           return r.width >= 44 && r.height >= 44 && button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-        });
-        return { board: foot.clientWidth, slot: nav?.parentElement.clientWidth, buttons: nav?.offsetWidth, reachable };
+        };
+        const nav = foot.querySelector('[data-teaching-shortcuts]');
+        const buttons = [...foot.querySelectorAll('button')].filter(button => !button.disabled && button.offsetWidth);
+        // With the teaching dock, Lesson plans sits in the dock's This lesson row, not under the board.
+        const plans = [...document.querySelectorAll('[data-teaching-dock] button')].find(button => /Lesson plans/.test(button.textContent) && button.offsetWidth);
+        return { board: foot.clientWidth, slot: nav?.parentElement.clientWidth, buttons: nav?.offsetWidth, reachable: buttons.every(hit),
+          dockPlans: plans ? plans.contains(document.elementFromPoint(plans.getBoundingClientRect().x + plans.offsetWidth / 2, plans.getBoundingClientRect().y + plans.offsetHeight / 2)) : null };
       });
       layouts.push({ width, height, key, preview, ...fit });
       if (key === 'End') await shot('wide-' + width);
     }
   }
-  assert(layouts.every(s => s.buttons > 0 && s.slot >= s.buttons && s.reachable), JSON.stringify(layouts.filter(s => !s.reachable || s.slot < s.buttons)));
+  const fits = s => s.reachable && (s.dockPlans === null ? s.buttons > 0 && s.slot >= s.buttons : s.dockPlans);
+  assert(layouts.every(fits), JSON.stringify(layouts.filter(s => !fits(s))));
   if (media) await Promise.all(pages.map(checkPlayback));
   return { media, browsers: pages.map(p => p.context().browser().version()), layouts };
 }
