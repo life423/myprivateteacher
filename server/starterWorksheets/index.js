@@ -8,8 +8,8 @@ import { soundPictureCards, soundPictureImage } from '../starterPictures/index.j
 // card of kind 'worksheet', titled "Name (Page N)" so its pages stay together.
 const PAGE = { w: 1275, h: 1650 };
 const pages = fileURLToPath(new URL('./pages/', import.meta.url));
-export const STARTER_COLLECTION = 'Starter worksheets';
-export const starterCardId = (sheet, n) => `starter-${sheet}-${n}`;
+const STARTER_COLLECTION = 'Starter worksheets';
+const starterCardId = (sheet, n) => `starter-${sheet}-${n}`;
 
 const CARDS = STARTER_WORKSHEETS.flatMap((sheet, s) => sheet.pages.map((page, i) => ({
   id: starterCardId(sheet.id, i + 1),

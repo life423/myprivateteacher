@@ -12,7 +12,7 @@ const text = (value, max) => (typeof value === 'string' ? value.replace(/[\u0000
 const addDays = (date, days) => new Date(Date.parse(`${date}T12:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / DAY);
 const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-export const MAX_FILL_TEXT = 600;
+const MAX_FILL_TEXT = 600;
 
 // The price most of an invoice's lesson lines use, or its first line's.
 export function usualRate(lines = []) {
@@ -27,7 +27,7 @@ export function usualRate(lines = []) {
 
 // What the AI is told. It never sees a name or contact detail, only the tutor's sentence with
 // names replaced, the currency and the usual rate.
-export function fillPrompt({ request, currency, rateCents, issueDate }) {
+function fillPrompt({ request, currency, rateCents, issueDate }) {
   return {
     instructions: [
       'You turn a tutor\'s short description of what to bill into invoice line items for a tutoring business.',

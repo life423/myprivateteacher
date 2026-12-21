@@ -11,7 +11,7 @@ import { scheduleInstant } from '../shared/scheduling.js';
 // My Private Teacher takes no fee, pays no Stripe fees and carries no negative balances.
 // Accounts made before this (destination charges through the platform) are not used again:
 // the teacher reconnects, which makes a new account of the right kind.
-export const DIRECT = 'direct';
+const DIRECT = 'direct';
 const TEACHER_CARRIES_COSTS = { fees_collector: 'stripe', losses_collector: 'stripe' };
 const teacherCarriesCosts = account => account?.defaults?.responsibilities?.fees_collector === 'stripe' &&
   account?.defaults?.responsibilities?.losses_collector === 'stripe';

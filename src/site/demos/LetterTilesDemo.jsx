@@ -13,13 +13,13 @@ const TRAY = [
   { id: 'n', sound: 'n' }, { id: 't', sound: 't' }, { id: 'sh', sound: 'sh' },
   { id: 'a', sound: 'short-a', kind: 'vowel' }, { id: 'i', sound: 'short-i', kind: 'vowel' }, { id: 'e', sound: 'short-e', kind: 'vowel' }, { id: 'o', sound: 'short-o', kind: 'vowel' },
 ];
-export const CHAIN = [['c', 'a', 't'], ['s', 'a', 't'], ['s', 'i', 't'], ['p', 'i', 't'], ['p', 'i', 'n'], ['p', 'e', 'n'], ['h', 'e', 'n']];
+const CHAIN = [['c', 'a', 't'], ['s', 'a', 't'], ['s', 'i', 't'], ['p', 'i', 't'], ['p', 'i', 'n'], ['p', 'e', 'n'], ['h', 'e', 'n']];
 const MAX = 5;
 const tileOf = Object.fromEntries(TRAY.map((tile) => [tile.id, tile]));
 const wordOf = (tiles) => tiles.join('');
 
 // Put a tile in the word: replacing the picked tile, or at the end when nothing is picked.
-export function placeTile(word, picked, id) {
+function placeTile(word, picked, id) {
   if (picked !== null) return word.map((tile, n) => (n === picked ? id : tile));
   return word.length < MAX ? [...word, id] : word;
 }

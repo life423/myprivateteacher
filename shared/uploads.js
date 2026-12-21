@@ -5,7 +5,7 @@ export const MAX_UPLOAD_FOLDERS = 300;
 export const MAX_UPLOAD_DEPTH = 6; // folders inside folders
 export const MAX_UPLOAD_TOTAL_BYTES = 2 * 1024 * 1024 * 1024; // 2 GB per teacher
 export const MAX_UPLOAD_PDF_BYTES = 20_000_000;
-export const MAX_UPLOAD_NAME = 120;
+const MAX_UPLOAD_NAME = 120;
 export const FROM_LESSONS = 'From lessons'; // the folder pictures uploaded during a lesson land in
 
 export const isUploadId = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value);
@@ -18,7 +18,7 @@ export function cleanUploadName(value, fallback = '') {
 
 // Folders first, then files, each in the order a person expects ("Page 2" before "Page 10").
 const collator = typeof Intl !== 'undefined' ? new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' }) : null;
-export function sortUploads(items) {
+function sortUploads(items) {
   return [...items].sort((a, b) => (a.type === b.type ? 0 : a.type === 'folder' ? -1 : 1) || (collator ? collator.compare(a.name, b.name) : a.name.localeCompare(b.name)));
 }
 

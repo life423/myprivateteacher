@@ -6,11 +6,11 @@ import { isLessonId } from './lessons.js';
 import { FOUNDER } from './founder.js';
 import { FREE_RESOURCES, RESOURCE_CATEGORIES, resourceHref } from './freeResources.js';
 
-export const SITE_NAME = 'My Private Teacher';
-export const SITE_URL = 'https://myprivateteacher.com';
-export const OG_IMAGE = `${SITE_URL}/og-site.jpg`; // a new name, so sites that cached the old picture fetch this one
+const SITE_NAME = 'My Private Teacher';
+const SITE_URL = 'https://myprivateteacher.com';
+const OG_IMAGE = `${SITE_URL}/og-site.jpg`; // a new name, so sites that cached the old picture fetch this one
 // The link-preview picture for the games pages (scripts/make-share-images.mjs makes both).
-export const OG_GAMES_IMAGE = `${SITE_URL}/og-games.jpg`;
+const OG_GAMES_IMAGE = `${SITE_URL}/og-games.jpg`;
 const shareImage = (page) => page.image || (page.path === '/games' || GAME_PAGES.some(game => game.path === page.path) ? OG_GAMES_IMAGE : OG_IMAGE);
 
 // The founder, as search engines read her: who designed the site and why her word counts.
@@ -82,7 +82,7 @@ function breadcrumbs(trail) {
   };
 }
 
-export const GAME_PAGES = [
+const GAME_PAGES = [
   game({
     path: '/word-ladder',
     name: 'Word Ladder',
@@ -245,7 +245,7 @@ function freeToolPage({ id, title, description }) {
   };
 }
 
-export const FREE_TOOL_PAGES = [
+const FREE_TOOL_PAGES = [
   freeToolPage({
     id: 'reading-fluency-calculator',
     title: 'Free reading fluency calculator (WCPM) with timer',

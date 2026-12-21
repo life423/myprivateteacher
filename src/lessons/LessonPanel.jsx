@@ -41,7 +41,7 @@ const savedWhen = (time) => {
   return `Saved ${date.toDateString() === today.toDateString() ? 'today' : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(date.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) })}`;
 };
 // The ready-made lessons, one tap each: it makes (or reopens) the tutor's own copy and starts step 1.
-export function ReadyLessons({ runner }) {
+function ReadyLessons({ runner }) {
   const [templates, setTemplates] = useState(null), [error, setError] = useState(null), [opening, setOpening] = useState(null);
   const live = useRef(true);
   useEffect(() => {

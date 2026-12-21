@@ -4,7 +4,7 @@ import { RotateCcw, Send, Sparkles } from 'lucide-react';
 // The tutor's private lesson helper: a short chat that knows the lesson on screen. It lives in
 // the Helper tab of the tutor's materials. The student's screen never shows it, and nothing is
 // kept after the lesson.
-export const WAIT_MS = 45_000;
+const WAIT_MS = 45_000;
 const VOWELS = ['a', 'e', 'i', 'o', 'u'];
 const MAX_STARTERS = 6;
 

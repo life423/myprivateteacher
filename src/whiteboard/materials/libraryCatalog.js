@@ -95,8 +95,7 @@ export const keepPictureLibraryOpen = (event, preference = false) => Boolean(pre
 
 // What Add puts on the board from an articulation card: the mouth photo, the diagram, both
 // (as two separate pieces), or the whole card. Other cards keep their own default.
-export const PLACE_AS = ['mouth', 'diagram', 'both', 'card'];
-export const PLACE_AS_LABEL = { mouth: 'Mouth', diagram: 'Diagram', both: 'Both', card: 'Card' };
+const PLACE_AS = ['mouth', 'diagram', 'both', 'card'];
 
 // Every articulation card is drawn from one layout (articulation/cardLayout.js), so a card whose
 // mouth photo sits exactly where that layout puts it has its diagram where the layout puts it too.

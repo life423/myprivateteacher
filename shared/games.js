@@ -3,7 +3,7 @@
 
 export const LADDER_VERSION = 1;
 export const BINGO_VERSION = 1;
-export const GAME_KINDS = ['bridge', 'phoneme', 'ladder', 'bingo'];
+const GAME_KINDS = ['bridge', 'phoneme', 'ladder', 'bingo'];
 
 // Which game a state belongs to, or null when no game is on.
 export function gameKind(game) {

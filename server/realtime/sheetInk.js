@@ -2,7 +2,7 @@
 // it stays on the worksheet as the tutor turns pages and comes back. Points are fractions of
 // the page's width (x 0-1, y 0-height/width), so they line up on every screen size.
 const COLORS = new Set(['blue', 'red', 'green', 'black', 'yellow']); // yellow: the highlighter
-export const MAX_INK_STROKES = 400; // per worksheet page
+const MAX_INK_STROKES = 400; // per worksheet page
 const MAX_INK_NUMBERS = 2000; // 1,000 points a stroke
 const MAX_INKED_PAGES = 64;
 const INK_PER_SECOND = 40;

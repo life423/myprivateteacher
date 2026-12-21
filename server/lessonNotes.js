@@ -6,16 +6,16 @@ import { isLessonId } from '../shared/lessons.js';
 // Only the tutor who wrote one can read it.
 const NOTES = 'lessonNotes';
 export const MAX_NOTE_LENGTH = 2000;
-export const MAX_NOTES = 500;
+const MAX_NOTES = 500;
 export const RECENT_NOTES = 10;
-export const SOUND_STATUSES = ['new', 'working', 'secure'];
-export const MAX_SOUNDS = 20;
+const SOUND_STATUSES = ['new', 'working', 'secure'];
+const MAX_SOUNDS = 20;
 
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
 const text = (value, max) => (typeof value === 'string' ? value.replace(/\r\n?/g, '\n').trim().slice(0, max) : '');
 const time = (value) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : null);
 
-export function cleanLessonNote(input) {
+function cleanLessonNote(input) {
   if (!input || typeof input !== 'object') fail(400, 'The note could not be read.');
   if (typeof input.note !== 'string') fail(400, 'The note could not be read.');
   if (input.note.length > MAX_NOTE_LENGTH) fail(400, `Keep the note under ${MAX_NOTE_LENGTH} characters.`);

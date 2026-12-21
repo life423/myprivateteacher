@@ -6,7 +6,7 @@ import { forwardRef, useState } from 'react';
 // onChange gets the digits (at most 4); onOverflow fires when more than 4 are pasted or typed,
 // so the form can say so instead of silently joining a different lesson.
 export const CODE_LENGTH = 4;
-export const codeDigits = (text) => text.replace(/[^0-9]/g, '');
+const codeDigits = (text) => text.replace(/[^0-9]/g, '');
 
 const CodeBoxes = forwardRef(function CodeBoxes({ id, value, onChange, onOverflow, describedBy, invalid = false, done = false, size = 'md', label }, ref) {
   const [focused, setFocused] = useState(false);

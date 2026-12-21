@@ -25,7 +25,7 @@ async function request(path, { method = 'GET', body, headers = {}, fetcher = glo
 export const isPdfFile = (file) => file?.type === 'application/pdf' || /\.pdf$/i.test(file?.name || '');
 export const isImageFile = (file) => /^image\//.test(file?.type || '') || /\.(jpe?g|png|webp|gif|heic|bmp)$/i.test(file?.name || '');
 
-export const uploadsApi = (fetcher) => ({
+const uploadsApi = (fetcher) => ({
   list: () => request('', { fetcher }),
   addFolder: (name, parentId) => request('/folders', { method: 'POST', body: { name, parentId }, fetcher }),
   rename: (id, name) => request(`/items/${id}`, { method: 'PATCH', body: { name }, fetcher }),

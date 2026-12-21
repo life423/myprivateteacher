@@ -52,7 +52,7 @@ export function readRegions(text, { width, height }) {
 const key = (value) => String(value || '').normalize('NFKC').trim().toLowerCase();
 const sameCollection = (a, b) => key(a.collection) === key(b.collection);
 const digest = (card) => card.sha256 || card.image?.sha256 || card.computedSha256;
-export const TEACHING_FIELDS = ['ipa', 'keyword', 'kind', 'inventory', 'category'];
+const TEACHING_FIELDS = ['ipa', 'keyword', 'kind', 'inventory', 'category'];
 
 export function teachingMetadata(row) {
   const result = {};
@@ -67,7 +67,7 @@ export function teachingMetadata(row) {
   return result;
 }
 
-export const cardMetadata = (card, existing) => ({
+const cardMetadata = (card, existing) => ({
   collection: card.collection,
   file: card.file,
   order: card.order,

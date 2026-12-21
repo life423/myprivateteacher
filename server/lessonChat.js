@@ -4,13 +4,13 @@ import { hideName, showName } from './progressReports.js';
 
 // The tutor's lesson helper: a short chat that knows the lesson on screen and this student's
 // recent notes. Nothing is stored. The student's name never leaves this server.
-export const MAX_MESSAGES = 12;
-export const MAX_MESSAGE = 1500;
+const MAX_MESSAGES = 12;
+const MAX_MESSAGE = 1500;
 const LIMIT = 40, WINDOW_MS = 10 * 60_000;
 const SOUND_WORDS = { new: 'new', working: 'working on', secure: 'secure' };
-export const MAX_WORDS = 12;
+const MAX_WORDS = 12;
 // The answer, plus any practice words split into the tiles the tutor can put on the board.
-export const REPLY_SCHEMA = {
+const REPLY_SCHEMA = {
   name: 'lesson_helper_reply',
   schema: {
     type: 'object', additionalProperties: false, required: ['reply', 'words'],
@@ -35,7 +35,7 @@ export function cleanLessonContext(input = {}) {
   };
 }
 
-export function cleanMessages(value) {
+function cleanMessages(value) {
   if (!Array.isArray(value)) fail(400, 'The chat could not be read.');
   const messages = value.slice(-MAX_MESSAGES).map((item) => ({ role: item?.role === 'assistant' ? 'assistant' : 'user', text: text(item?.text, MAX_MESSAGE) })).filter((item) => item.text);
   if (!messages.length || messages.at(-1).role !== 'user') fail(400, 'Type a question first.');

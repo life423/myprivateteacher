@@ -9,15 +9,15 @@ import { DATABASE } from './library.js';
 // a random salt that is replaced every day (and the old one deleted), so nobody can be followed
 // from one day to the next, or traced back from a code.
 const STATS = 'siteStats';
-export const STATS_ZONE = 'America/Chicago'; // the owner's days
-export const MAX_SUMMARY_DAYS = 400;
+const STATS_ZONE = 'America/Chicago'; // the owner's days
+const MAX_SUMMARY_DAYS = 400;
 const KEY = /^[a-z0-9][a-z0-9/:._-]{0,79}$/;
-export const COUNT_KINDS = ['view', 'visitors', 'device', 'source', 'download', 'event', 'lesson'];
+const COUNT_KINDS = ['view', 'visitors', 'device', 'source', 'download', 'event', 'lesson'];
 
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: STATS_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
 export const dayOf = (date) => dayFormat.format(date); // YYYY-MM-DD in the owner's time zone
 // The calendar day before a YYYY-MM-DD day (plain date arithmetic, so daylight saving can't skip or repeat one).
-export function dayBefore(day) {
+function dayBefore(day) {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
 }

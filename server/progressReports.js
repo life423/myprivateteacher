@@ -8,8 +8,8 @@ import { cleanChoices, cleanSections, cleanSkills, levelLabel, progressLabel, PR
 // writes the short sections of a fixed form from those choices and the tutor's lesson notes.
 // The tutor can change any line before downloading it. Each report belongs to one tutor.
 const REPORTS = 'progressReports';
-export const MAX_REPORTS = 300;
-export const MAX_REPORT_DAYS = 366;
+const MAX_REPORTS = 300;
+const MAX_REPORT_DAYS = 366;
 const STAND_IN = '[Student]';
 const DAY = 86_400_000;
 
@@ -35,7 +35,7 @@ export function skillsFromNotes(notes) {
 }
 
 const list = { type: 'array', items: { type: 'string' } };
-export const REPORT_SCHEMA = {
+const REPORT_SCHEMA = {
   name: 'progress_report',
   schema: { type: 'object', additionalProperties: false, required: ['summary', 'strengths', 'workingOn', 'home'], properties: { summary: { type: 'string' }, strengths: list, workingOn: list, home: list } },
 };

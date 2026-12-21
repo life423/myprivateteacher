@@ -8,7 +8,7 @@ import { useCueAudio } from '../../landing/useCueAudio.js';
 // Sound boxes (Elkonin boxes): hear a word, push one counter into a box for each sound, then
 // swap the counters for the letters. One box per sound, never per letter: ship is sh-i-p.
 // Each sound plays its recorded clip as its counter lands.
-export const WORDS = [
+const WORDS = [
   { word: 'ship', parts: [['sh', 'sh'], ['i', 'short-i', 'vowel'], ['p', 'p']] },
   { word: 'cat', parts: [['c', 'k'], ['a', 'short-a', 'vowel'], ['t', 't']] },
   { word: 'boat', parts: [['b', 'b'], ['oa', 'long-o', 'team'], ['t', 't']] },
@@ -16,7 +16,7 @@ export const WORDS = [
   { word: 'thin', parts: [['th', 'th-unvoiced'], ['i', 'short-i', 'vowel'], ['n', 'n']] },
 ];
 
-export const nextStage = (filled, total, letters) => (letters ? 'letters' : filled >= total ? 'counted' : filled ? 'counting' : 'start');
+const nextStage = (filled, total, letters) => (letters ? 'letters' : filled >= total ? 'counted' : filled ? 'counting' : 'start');
 
 export default function SoundBoxesDemo() {
   const { play, muted, toggleMute } = useCueAudio();

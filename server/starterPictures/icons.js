@@ -2,7 +2,7 @@
 // 2px round stroke, the style of the home page's ship and fish.
 // LUCIDE: copied from Lucide (lucide.dev) v1.94.0, ISC licence (./LICENSE-lucide.txt).
 // DRAWN: our own, in the same grid and stroke, for words Lucide has no picture for.
-export const LUCIDE = {
+const LUCIDE = {
   apple: '<path d="M12 6.528V3a1 1 0 0 1 1-1"/><path d="M18.237 21A15 15 0 0 0 22 11a6 6 0 0 0-10-4.472A6 6 0 0 0 2 11a15.1 15.1 0 0 0 3.763 10 3 3 0 0 0 3.648.648 5.5 5.5 0 0 1 5.178 0A3 3 0 0 0 18.237 21"/>', // lucide apple
   bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>', // lucide bell
   cat: '<path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7s4.72.23 6.5 2.23A9 9 0 0 1 12 5"/><path d="M8 14v.5"/><path d="M16 14v.5"/><path d="M11.25 16.25h1.5L12 17z"/>', // lucide cat
@@ -85,7 +85,7 @@ export const LUCIDE = {
   cube: '<path d="M10 22v-8"/><path d="M2.336 8.89 10 14l11.715-7.029"/><path d="M22 14a2 2 0 0 1-.971 1.715l-10 6a2 2 0 0 1-2.138-.05l-6-4A2 2 0 0 1 2 16v-6a2 2 0 0 1 .971-1.715l10-6a2 2 0 0 1 2.138.05l6 4A2 2 0 0 1 22 8z"/>', // lucide cuboid
 };
 
-export const DRAWN = {
+const DRAWN = {
   igloo: '<path d="M2 19h20"/><path d="M3 19a9 9 0 0 1 18 0"/><path d="M9.5 19v-2a2.5 2.5 0 0 1 5 0v2"/><path d="M3.9 15h5.6M14.5 15h5.6"/><path d="M7 11.5h10"/><path d="M12 11.5V14.5M6.5 15v4M17.5 15v4M9 11.5v3.5M15 11.5v3.5"/>',
   jam: '<rect x="7" y="2.5" width="10" height="3.5" rx="1"/><path d="M8 6v1.2a3 3 0 0 1-2 2.8V19a2.5 2.5 0 0 0 2.5 2.5h7A2.5 2.5 0 0 0 18 19v-9a3 3 0 0 1-2-2.8V6"/><path d="M6 12.5h12M6 18h12"/><path d="M12 14.2c-.6-.6-1.8-.3-1.8.6 0 .8 1.8 1.7 1.8 1.7s1.8-.9 1.8-1.7c0-.9-1.2-1.2-1.8-.6z"/>',
   octopus: '<path d="M6 13.5V9a6 6 0 0 1 12 0v4.5"/><path d="M6 13.5c0 3-1.5 5-3.5 5.5"/><path d="M9.5 14c0 3-.8 5.5-2.5 7"/><path d="M14.5 14c0 3 .8 5.5 2.5 7"/><path d="M18 13.5c0 3 1.5 5 3.5 5.5"/><path d="M9.5 9v.5M14.5 9v.5"/><path d="M10.5 12c1 .7 2 .7 3 0"/>',
