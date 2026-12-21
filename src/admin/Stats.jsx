@@ -34,13 +34,14 @@ export function tally({ days = [], counts = [], signups = {} }) {
     visitors: sum('visitors'),
     views: sum('view'),
     downloads: sum('download'),
+    previews: sum('event', (k) => k.startsWith('preview:')),
     toolUses: sum('event', (k) => k.startsWith('tool-use:')),
     startClicks: by.event?.['start-click'] || 0,
     studentClicks: by.event?.['student-click'] || 0,
     signups: Object.values(signups).reduce((t, n) => t + n, 0),
     lessons: by.lesson?.started || 0,
     studentJoins: by.lesson?.['student-joined'] || 0,
-    downloadsBy: FREE_RESOURCES.filter((r) => r.kind === 'pdf').map((r) => [r.id, by.download?.[r.id] || 0]).sort((a, b) => b[1] - a[1]),
+    downloadsBy: FREE_RESOURCES.filter((r) => r.kind === 'pdf').map((r) => [r.id, by.event?.[`preview:${r.id}`] || 0, by.download?.[r.id] || 0]).sort((a, b) => b[2] - a[2] || b[1] - a[1]),
     toolsBy: FREE_RESOURCES.filter((r) => r.kind === 'tool').map((r) => [r.id, by.view?.[r.path.slice(1)] || 0, by.event?.[`tool-use:${r.id}`] || 0]),
     pages: sorted('view'),
     sources: sorted('source'),
@@ -87,7 +88,7 @@ export default function Stats() {
             {[
               ['Visitors', t.visitors, 'unique per day, added up'],
               ['Page views', t.views, null],
-              ['PDF downloads', t.downloads, null],
+              ['PDF downloads', t.downloads, `${number(t.previews)} previews read on the site`],
               ['Tool uses', t.toolUses, 'calculators and generator'],
               ['Start teaching clicks', t.startClicks, null],
               ['New tutors', t.signups, 'signed up with Google'],
@@ -101,7 +102,7 @@ export default function Stats() {
           </dl>
           <DailyChart rows={t.daily} />
           <div className='grid gap-4 lg:grid-cols-2'>
-            <Table title='PDF downloads' head={['Resource', 'Downloads']} rows={t.downloadsBy.map(([id, n]) => [TITLES[id] || id, n])} />
+            <Table title='Free PDFs' head={['Resource', 'Previewed', 'Downloaded']} rows={t.downloadsBy.map(([id, previewed, n]) => [TITLES[id] || id, previewed, n])} />
             <Table title='Free tools' head={['Tool', 'Opened', 'Used']} rows={t.toolsBy.map(([id, opened, used]) => [TITLES[id] || id, opened, used])} />
             <Table title='Where visitors came from' head={['Source', 'Visits']} rows={t.sources.map(([k, n]) => [sourceName(k), n])} empty='No visits yet.' note={<>Add <code className='whitespace-nowrap'>?utm_source=name</code> to links you share (for example <code className='whitespace-nowrap'>?utm_source=pinterest</code>) to see them here by name.</>} />
             <Table title='Top pages' head={['Page', 'Views']} rows={t.pages.slice(0, 15).map(([k, n]) => [pageName(k), n])} empty='No page views yet.' />

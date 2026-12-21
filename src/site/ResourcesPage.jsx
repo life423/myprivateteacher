@@ -1,5 +1,6 @@
-import { ArrowRight, BadgeCheck, Calculator, Download, FileText } from 'lucide-react';
-import { Link } from '../router.jsx';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowRight, BadgeCheck, Calculator, Download, Eye, FileText } from 'lucide-react';
+import { Link, pushUrl } from '../router.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import { card } from '../landing/blocks.jsx';
 import Photo from '../landing/Photo.jsx';
@@ -17,8 +18,64 @@ const ALL = {
 
 const inCategory = (id) => FREE_RESOURCES.filter((resource) => resource.category === id);
 
+// Each PDF can be read here before downloading: tapping its picture (or Preview) opens it in the
+// reader (ResourceReader.jsx), whose code loads only then. The preview has its own address,
+// /resources...?preview=<id>, so it can be shared, and Back closes it.
+const loadReader = () => import('./ResourceReader.jsx');
+const ResourceReader = lazy(loadReader);
+const PDFS = new Map(FREE_RESOURCES.filter((r) => r.kind === 'pdf').map((r) => [r.id, r]));
+const previewInUrl = () => {
+  const id = new URLSearchParams(window.location.search).get('preview');
+  return PDFS.has(id) ? id : null;
+};
+const withPreview = (id) => {
+  const url = new URL(window.location.href);
+  if (id) url.searchParams.set('preview', id);
+  else url.searchParams.delete('preview');
+  return `${url.pathname}${url.search}${url.hash}`;
+};
+// Getting ready on hover or focus: the reader's code, and the first page at the size a laptop shows.
+const warm = (id) => {
+  void loadReader();
+  const img = new Image();
+  img.src = `/resources/pages/${id}-1-${window.devicePixelRatio > 1.2 ? 1600 : 800}.webp`;
+};
+
+function usePreview() {
+  const [open, setOpen] = useState(null);
+  const pushed = useRef(false);
+  const trigger = useRef(null);
+  useEffect(() => {
+    const read = () => {
+      const id = previewInUrl();
+      if (!id) pushed.current = false;
+      setOpen(id);
+    };
+    read();
+    window.addEventListener('popstate', read);
+    return () => window.removeEventListener('popstate', read);
+  }, []);
+  const show = useCallback((id, from) => {
+    trigger.current = from;
+    pushUrl(withPreview(id));
+    pushed.current = true;
+    setOpen(id);
+  }, []);
+  const close = useCallback(() => {
+    // Opened here: step back, so the address and Back stay as they were. Opened from a shared
+    // link: just take the preview out of the address.
+    if (pushed.current) window.history.back();
+    else {
+      window.history.replaceState(window.history.state, '', withPreview(null));
+      setOpen(null);
+    }
+  }, []);
+  return { open: open ? PDFS.get(open) : null, show, close, trigger };
+}
+
 export default function ResourcesPage({ category = null }) {
   const current = RESOURCE_CATEGORIES.find((c) => c.id === category);
+  const preview = usePreview();
   const tabs = [{ id: null, name: 'All', to: '/resources', count: FREE_RESOURCES.length },
     ...RESOURCE_CATEGORIES.map((c) => ({ id: c.id, name: c.name, to: `/resources/${c.id}`, count: inCategory(c.id).length }))];
   return (
@@ -49,7 +106,7 @@ export default function ResourcesPage({ category = null }) {
           </ul>
         </nav>
         {current ? (
-          <Cards resources={inCategory(current.id)} headingLevel='h2' className='mt-8' />
+          <Cards resources={inCategory(current.id)} headingLevel='h2' className='mt-8' onPreview={preview.show} />
         ) : (
           RESOURCE_CATEGORIES.map((c) => (
             <section key={c.id} aria-labelledby={`kind-${c.id}`} className='mt-12 first-of-type:mt-10'>
@@ -62,7 +119,7 @@ export default function ResourcesPage({ category = null }) {
                   Only {c.name.toLowerCase()} <ArrowRight className='h-4 w-4' aria-hidden='true' />
                 </Link>
               </div>
-              <Cards resources={inCategory(c.id)} headingLevel='h3' className='mt-6' />
+              <Cards resources={inCategory(c.id)} headingLevel='h3' className='mt-6' onPreview={preview.show} />
             </section>
           ))
         )}
@@ -71,22 +128,39 @@ export default function ResourcesPage({ category = null }) {
           <Link to='/tools' className={textLink}>Try the free online phonics tools</Link>.
         </p>
       </PageTop>
+      {preview.open && (
+        <Suspense fallback={<div className='fixed inset-0 z-50 bg-[#0c1120]/80' aria-hidden='true' />}>
+          <ResourceReader key={preview.open.id} resource={preview.open} onClose={preview.close} returnFocus={preview.trigger.current} />
+        </Suspense>
+      )}
       <StartBand title='Teach the lesson you planned, online' text='Letter tiles, sound boxes, writing lines, games and video on one shared board. Free during early access.' />
     </SitePage>
   );
 }
 
-function Cards({ resources, headingLevel: Heading, className }) {
+function Cards({ resources, headingLevel: Heading, className, onPreview }) {
   return (
     <ul className={`grid gap-6 md:grid-cols-2 lg:gap-7 ${className}`}>
       {resources.map((resource) => {
         const tool = resource.kind === 'tool';
         const Go = tool ? Link : 'a';
         const go = tool ? { to: resource.path } : { href: resourceHref(resource), download: true };
+        // A PDF's picture opens the preview; a plain click or tap, not one that opens a new tab.
+        const look = tool ? go : {
+          href: `?preview=${resource.id}`,
+          onClick: (e) => {
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            onPreview(resource.id, e.currentTarget);
+          },
+          onPointerEnter: () => warm(resource.id),
+          onFocus: () => warm(resource.id),
+        };
+        const Picture = tool ? Link : 'a';
         return (
         <li key={resource.id} className='flex'>
           <article className={`flex w-full flex-col ${card} overflow-hidden`}>
-            <Go {...go} className='group flex justify-center bg-[#eef0f6] px-8 pt-8' aria-label={tool ? `Open the ${resource.title}` : `Download the ${resource.title} PDF`}>
+            <Picture {...look} className={`group relative flex justify-center bg-[#eef0f6] px-8 pt-8 ${focusRing} focus-visible:-outline-offset-[3px]`} aria-label={tool ? `Open the ${resource.title}` : `Preview the ${resource.title} PDF`}>
               {/* Shown at most 280px wide, so a phone gets the 280px file and a sharp screen the 560px one. */}
               <Photo
                 dir='resources'
@@ -101,7 +175,12 @@ function Cards({ resources, headingLevel: Heading, className }) {
                 frameClass='w-full max-w-[280px]'
                 className='block aspect-[680/880] h-auto w-full rounded-t-lg shadow-[0_18px_40px_-20px_rgba(15,23,42,0.45)] transition-transform duration-200 group-hover:-translate-y-1 motion-reduce:group-hover:translate-y-0'
               />
-            </Go>
+              {!tool && (
+                <span aria-hidden='true' className='pointer-events-none absolute bottom-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink/85 px-3.5 py-1.5 text-sm font-semibold text-white shadow-lg backdrop-blur transition-[opacity,transform] duration-200 [@media(hover:hover)]:translate-y-1 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:translate-y-0 [@media(hover:hover)]:group-hover:opacity-100 group-focus-visible:translate-y-0 group-focus-visible:opacity-100 motion-reduce:transition-none'>
+                  <Eye className='h-4 w-4' /> Look inside
+                </span>
+              )}
+            </Picture>
             <div className='flex flex-1 flex-col p-6'>
               <Heading className='font-head text-card font-semibold leading-snug'>{resource.title}</Heading>
               <p className='mt-2 text-base leading-relaxed text-slate-600'>{resource.line}</p>
@@ -115,9 +194,16 @@ function Cards({ resources, headingLevel: Heading, className }) {
                 </p>
               )}
               <div className='mt-auto flex flex-col gap-3 pt-5'>
-                <Go {...go} className={`${buttonClass('primary')} self-start`}>
-                  {tool ? <>{resource.action} <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' /></> : <><Download className='h-5 w-5 shrink-0' aria-hidden='true' /> Download PDF</>}
-                </Go>
+                <div className={tool ? 'flex' : 'grid gap-3 sm:flex sm:flex-wrap'}>
+                  <Go {...go} className={buttonClass('primary')}>
+                    {tool ? <>{resource.action} <ArrowRight className='h-5 w-5 shrink-0' aria-hidden='true' /></> : <><Download className='h-5 w-5 shrink-0' aria-hidden='true' /> Download PDF</>}
+                  </Go>
+                  {!tool && (
+                    <a {...look} className={buttonClass('secondary')} aria-label={`Preview the ${resource.title}`}>
+                      <Eye className='h-5 w-5 shrink-0' aria-hidden='true' /> Preview
+                    </a>
+                  )}
+                </div>
                 <p className='text-sm leading-relaxed text-slate-600'>
                   {resource.inApp.text}{' '}
                   <Link to={resource.inApp.to} className={`${textLink} inline-flex items-center gap-1`}>
