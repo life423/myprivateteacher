@@ -8,12 +8,15 @@ import { FOUNDER } from '../site/founders.js';
 // from the dyslexia therapist who designed it, and the teaching guidance the tools are designed against.
 // No testimonials until real tutors give them. Add the newest release at the top.
 const SHIPPED = [
-  { date: '2026-12-18', text: 'Word Ladder can be played solo, free, with no sign-up' },
-  { date: '2026-12-18', text: 'Bill families through your own Stripe account, with no fee from us' },
-  { date: '2026-12-16', text: 'Float, resize and dock lesson video beside the board' },
-  { date: '2026-12-15', text: 'Sound check, and lesson audio that keeps playing when you change the video layout' },
-  { date: '2026-12-14', text: 'The full row of sound boxes stays visible on phones' },
-  { date: '2026-11-25', text: 'A teaching calendar and lesson invoices' },
+  { date: '2026-12-21', text: 'A simpler menu on phones and tablets' },
+  { date: '2026-12-20', text: 'Free printables, calculators and a parent checklist, reviewed by a licensed dyslexia therapist', to: '/resources' },
+  { date: '2026-12-20', text: 'Invoices that fill themselves in, with PDF and Word downloads' },
+  { date: '2026-12-20', text: '14 ready-made lessons, from short a to bossy r' },
+  { date: '2026-12-20', text: 'Meet the dyslexia therapist who designed the tools', to: '/about' },
+  { date: '2026-12-19', text: 'Progress reports for parents in a few taps, as PDF or Word' },
+  { date: '2026-12-19', text: 'My uploads: your pictures and PDFs, in folders, kept with your account' },
+  { date: '2026-12-19', text: '109 sound pictures and starter worksheets ready in the library' },
+  { date: '2026-12-18', text: 'Write and highlight on a shared worksheet, Apple Pencil included' },
 ];
 
 const SOURCES = [
@@ -31,10 +34,12 @@ export default function RecentlyShipped() {
           <p className={sectionLabel}>Built in the open</p>
           <h2 id='shipped-title' className='writing-lines mt-3 font-head text-title font-bold'>Recently shipped for tutors</h2>
           <ol className='mt-8 flex flex-col gap-2.5'>
-            {SHIPPED.map(({ date, text }) => (
+            {SHIPPED.map(({ date, text, to }) => (
               <li key={text} className='flex items-start gap-4 rounded-2xl border border-paper-edge bg-white px-4 py-3'>
-                <time dateTime={date} className='mt-0.5 w-16 shrink-0 rounded-lg border border-tile-team-edge/40 bg-tile-team/60 px-2 py-0.5 text-center text-sm font-semibold text-blue-900'>{dateLabel(date)}</time>
-                <span className='text-base leading-relaxed text-slate-700'>{text}</span>
+                <time dateTime={date} className='mt-0.5 w-[4.5rem] shrink-0 whitespace-nowrap rounded-lg border border-tile-team-edge/40 bg-tile-team/60 px-2 py-0.5 text-center text-sm font-semibold text-blue-900'>{dateLabel(date)}</time>
+                {to
+                  ? <Link to={to} className='text-base leading-relaxed text-slate-700 underline decoration-slate-300 underline-offset-4 hover:text-ink hover:decoration-ink'>{text}</Link>
+                  : <span className='text-base leading-relaxed text-slate-700'>{text}</span>}
               </li>
             ))}
           </ol>
