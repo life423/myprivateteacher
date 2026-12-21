@@ -32,6 +32,9 @@ export default function SiteHeader({ current = 'home', onJoin }) {
     ...TUTOR_PAGES.filter((page) => page.key !== 'account'),
     ...(tutor?.owner ? [{ to: '/admin', key: 'admin', label: 'Site admin', Icon: ShieldCheck }] : []),
   ];
+  // Sign in and Log out at the foot of the menu: purple outline and text, so the eye finds them,
+  // while the solid purple stays for the one main action on the page.
+  const menuAccountButton = `flex min-h-12 w-full items-center justify-center gap-2 rounded-[14px] border-2 border-violet-600 bg-white px-4 font-semibold text-violet-700 transition-colors hover:bg-violet-50 active:bg-violet-100 ${focusRing}`;
   const groupLabel = 'mx-1 mb-1.5 mt-5 text-sm font-semibold text-slate-500';
   
   const showJoinLesson = (event) => {
@@ -203,12 +206,12 @@ export default function SiteHeader({ current = 'home', onJoin }) {
                   setMenu(false);
                   signOut();
                 }}
-                className={`mx-auto flex min-h-11 items-center gap-2 rounded-xl px-3 font-semibold text-slate-600 hover:bg-slate-50 ${focusRing}`}
+                className={menuAccountButton}
               >
-                <LogOut className='h-[18px] w-[18px] text-slate-500' aria-hidden='true' /> Log out
+                <LogOut className='h-[18px] w-[18px]' aria-hidden='true' /> Log out
               </button>
             ) : (
-              <Link to='/login' onClick={() => setMenu(false)} className={`${buttonClass('secondary')} w-full`}>
+              <Link to='/login' onClick={() => setMenu(false)} className={menuAccountButton}>
                 Sign in
               </Link>
             )}
