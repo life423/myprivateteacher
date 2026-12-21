@@ -6,6 +6,7 @@ import StickyStart from './StickyStart.jsx';
 import ClosingCta from './ClosingCta.jsx';
 import WordBuild from './WordBuild.jsx';
 import SoundFaces from './SoundFaces.jsx';
+import TogetherBand from './TogetherBand.jsx';
 import LandingDialog from './LandingDialog.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, KeyRound, Laptop, PlayCircle, Smartphone, Tablet } from 'lucide-react';
@@ -78,6 +79,8 @@ export default function LandingPage() {
         </section>
 
         <div data-landing-chapters>
+          <TogetherBand />
+
           <LessonStory />
 
           <SoundFaces />

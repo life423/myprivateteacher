@@ -203,6 +203,56 @@
   .ls-screen .ls-boxes, .ls-screen .ls-tray { font-size: 1.75rem; }
 }
 
+/* ---------- Two screens, one lesson: the laptop and the tablet share one board ---------- */
+.tg-desk { display: grid; gap: 28px; align-items: center; }
+@media (min-width: 1024px) { .tg-desk { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 48px; } }
+.tg-lid { padding: 10px; border-radius: 18px 18px 6px 6px; background: #1e1b2e; box-shadow: 0 30px 60px -34px rgba(30, 18, 64, 0.55); }
+.tg-base { height: 12px; margin: 0 -14px; border-radius: 0 0 14px 14px; background: linear-gradient(#d6cfbf, #bfb7a6); }
+.tg-tablet { width: 100%; max-width: 30rem; justify-self: end; padding: 12px; border-radius: 30px; background: #1e1b2e; box-shadow: 0 30px 60px -34px rgba(30, 18, 64, 0.55); }
+.tg-screen { position: relative; overflow: hidden; border-radius: 9px; background: #fff; }
+.tg-tablet .tg-screen { border-radius: 18px; }
+.tg-bar { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 0 14px; border-bottom: 1px solid #f1ece2; background: #fffdf8; font-size: 13px; font-weight: 600; color: #475569; }
+.tg-code { padding: 2px 10px; border-radius: 8px; background: #6d28d9; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+.tg-live { color: #047857; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.tg-stage {
+  display: flex; flex-direction: column; align-items: center; gap: clamp(16px, 2.4vw, 24px);
+  padding: clamp(22px, 3vw, 34px) 12px clamp(20px, 3vw, 30px); font-size: clamp(28px, 3.2vw, 40px);
+  background-image: radial-gradient(#efeadf 1px, transparent 1.2px); background-size: 22px 22px;
+}
+.tg-screen.is-compact .tg-stage { font-size: clamp(24px, 2.4vw, 32px); }
+.tg-boxes { display: flex; gap: 0.32em; }
+.tg-box { display: grid; place-items: center; width: 2.05em; height: 2.2em; border: 2px solid #94a3b8; border-radius: 0.3em; background: #fff; transition: background-color 0.25s, border-color 0.25s, box-shadow 0.25s; }
+.tg-box.is-built { border-color: #059669; background: #ecfdf5; }
+.tg-box.is-arrived { box-shadow: 0 0 0 4px #a7f3d0; border-color: #059669; }
+.tg-box .letter-tile { font-size: 1.15em; }
+.tg-tray { display: flex; gap: 0.4em; min-height: 1.6em; }
+.tg-tile { display: grid; place-items: center; min-width: 44px; min-height: 44px; border-radius: 0.3em; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; transition: transform 0.15s, opacity 0.15s; }
+.tg-tile:active { cursor: grabbing; }
+@media (hover: hover) { .tg-tile:hover { transform: translateY(-2px); } }
+.tg-tile.is-lifted { opacity: 0.3; }
+.tg-ghost { position: fixed; z-index: 60; pointer-events: none; font-size: 36px; transform: translate(-50%, -60%) rotate(-4deg); filter: drop-shadow(0 12px 16px rgba(76, 29, 149, 0.35)); }
+.tg-cursor { position: absolute; left: 66%; top: 80%; padding: 2px 8px; border-radius: 7px 7px 7px 0; background: #be185d; color: #fff; font-size: 12px; font-weight: 600; transition: left 0.6s ease, top 0.6s ease, opacity 0.4s; }
+.tg-cursor.is-moving, .tg-cursor.is-done { left: 46%; top: 30%; }
+.tg-cursor.is-done { opacity: 0; transition-delay: 0s, 0s, 1.6s; }
+.tg-strip { display: none; }
+.tg-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: #475569; }
+.tg-icon:hover { background: #ede9fe; color: #6d28d9; }
+.tg-icon[aria-pressed='true'] { color: #b45309; }
+/* iPad upright: the tablet tucks under the laptop, to the right, so the link reads at a glance. */
+@media (min-width: 640px) and (max-width: 1023.98px) { .tg-tablet { width: 72%; margin-top: -6px; } }
+/* Phones: the laptop board fills the width and the tablet becomes a live strip under it. */
+@media (max-width: 639.98px) {
+  .tg-tablet { display: none; }
+  .tg-lid { padding: 6px; border-radius: 14px; }
+  .tg-base { display: none; }
+  .tg-strip { display: flex; align-items: center; gap: 10px; margin-top: -12px; padding: 10px 12px; border-radius: 14px; background: #1e1b2e; color: #fff; }
+  .tg-strip-label { font-size: 11px; font-weight: 600; line-height: 1.25; }
+  .tg-strip-boxes { flex: 1; display: flex; justify-content: center; gap: 6px; font-size: 16px; }
+  .tg-strip .tg-box { width: 2em; height: 2.15em; }
+  .tg-strip .tg-live { color: #6ee7b7; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .tg-box, .tg-tile, .tg-cursor { transition: none; } }
+
 /* ---------- Phones: the start button follows you down the page ---------- */
 .sticky-start {
   position: fixed; inset: auto 0 0; z-index: 40;
