@@ -86,7 +86,7 @@ function usePreview() {
     if (open) { wasOpen.current = true; return; }
     if (!wasOpen.current) return;
     wasOpen.current = false;
-    window.scrollTo(0, listY.current);
+    window.scrollTo({ top: listY.current, behavior: 'instant' }); // the site scrolls smoothly; here, jump
     document.querySelector(`[data-preview-for="${from.current}"]`)?.focus({ preventScroll: true });
   }, [open]);
   return { open: open ? PDFS.get(open) : null, show, close };

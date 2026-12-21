@@ -46,7 +46,7 @@ export default function ResourceReader({ resource, next = [], onClose, onOpen })
     const header = document.querySelector('header');
     const measure = () => setTop(header ? Math.round(header.getBoundingClientRect().height) : 0);
     measure();
-    window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, behavior: 'instant' });
     heading.current?.focus({ preventScroll: true });
     const observer = header ? new ResizeObserver(measure) : null;
     observer?.observe(header);

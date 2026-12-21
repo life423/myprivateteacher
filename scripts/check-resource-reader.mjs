@@ -45,6 +45,8 @@ try {
     const tab = await page({ width: 1440, height: 900 });
     await tab.goto(`${BASE}/resources/for-parents`);
     const picture = tab.getByRole('link', { name: 'Preview the Signs of dyslexia checklist for parents PDF' });
+    await tab.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+    const listY = await tab.evaluate(() => window.scrollY);
     await picture.click();
     await reader(tab).waitFor();
     assert.match(tab.url(), /\/resources\/for-parents\?preview=signs-of-dyslexia-checklist$/, 'own address');
@@ -81,6 +83,8 @@ try {
     await tab.keyboard.press('Escape');
     await reader(tab).waitFor({ state: 'detached' });
     assert.match(tab.url(), /\/resources\/for-parents$/, 'address back');
+    await delay(600);
+    assert.equal(await tab.evaluate(() => window.scrollY), listY, 'back where the list was');
     assert.equal(await tab.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Preview the Signs of dyslexia checklist for parents PDF', 'focus back on the picture');
     assert.equal(await tab.evaluate(() => document.documentElement.style.overflow), '', 'page scrolls again');
     // Read next, then Back to resources goes all the way back to the list.
