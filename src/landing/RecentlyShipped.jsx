@@ -2,7 +2,7 @@ import { ArrowRight } from 'lucide-react';
 import { Link } from '../router.jsx';
 import { Band } from './blocks.jsx';
 import { sectionLabel, textLink } from './ui.js';
-import { FOUNDER } from '../site/founders.js';
+import { FOUNDER } from '../../shared/founder.js';
 
 // Honest proof for a new product: what we shipped lately (from the merge history, dated), a note
 // from the dyslexia therapist who designed it, and the teaching guidance the tools are designed against.

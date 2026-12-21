@@ -8,7 +8,7 @@ import { Band, Callout, SectionHeading, card } from '../landing/blocks.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
 import ToolArt from './ToolArt.jsx';
 import Photo from '../landing/Photo.jsx';
-import { FOUNDER } from './founders.js';
+import { FOUNDER } from '../../shared/founder.js';
 
 // Why the site exists: the problem, who designed it, what we built, what we believe, and how to
 // reach us. The founder band takes its colors from the portrait (navy blazer, walnut shelves,

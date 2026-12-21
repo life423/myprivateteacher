@@ -3,9 +3,14 @@ import TurnControls from '../whiteboard/controls/TurnControls.jsx';
 import LadderBoard from './LadderBoard.jsx';
 import { useState } from 'react';
 import { PATTERNS, changedBox, chainById, chainsFor, isFinished, isSolved, positionName, swapSummary } from '../../shared/ladder.js';
-import GameStartButton from '../whiteboard/controls/GameStartButton.jsx';
 
 const label = 'text-xs font-bold uppercase tracking-wide text-slate-500';
+
+// The primary action that starts the game, with its keyboard focus ring.
+function GameStartButton({ children, ...props }) {
+  return <button type='button' {...props} className='min-h-11 rounded-full bg-violet-600 px-5 py-2 text-base font-bold text-white shadow hover:bg-violet-700 disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-500'>{children}</button>;
+}
+
 const secondary = 'min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50';
 
 // Choosing a chain before starting. The chain is the tutor's plan: it never shows on the student's
