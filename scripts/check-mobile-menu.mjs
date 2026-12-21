@@ -1,4 +1,4 @@
-// The phone and tablet menu: one sheet with two groups. Signed in: the name row (to Account), the
+// The menu-button header (phones, tablets and laptops below 1280px wide): one sheet with two groups. Signed in: the name row (to Account), the
 // My desk group, the Explore group and a quiet Log out; signed out: the pages and Sign in. Never a
 // Start teaching button inside the menu. Phones get the full width, tablets a side panel of at most
 // 24rem. Escape, tapping the dimmed page and following a link all close it; Tab stays inside it;
@@ -23,7 +23,7 @@ const open = async (page) => {
 try {
   for (let i = 0; i < 60; i++) { if (await fetch(BASE).then(() => true, () => false)) break; await delay(250); }
   browser = await chromium.launch({ channel: 'chrome' });
-  const sizes = { 'phone-small': { width: 320, height: 640 }, phone: { width: 375, height: 812 }, 'phone-landscape': { width: 740, height: 360 }, ipad: { width: 820, height: 1180 }, 'ipad-mini': { width: 768, height: 1024 } };
+  const sizes = { 'phone-small': { width: 320, height: 640 }, phone: { width: 375, height: 812 }, 'phone-landscape': { width: 740, height: 360 }, ipad: { width: 820, height: 1180 }, 'ipad-mini': { width: 768, height: 1024 }, 'laptop-1024': { width: 1024, height: 768 }, 'laptop-1100': { width: 1100, height: 800 }, 'laptop-1200': { width: 1200, height: 800 }, 'laptop-1279': { width: 1279, height: 800 } };
   for (const [name, viewport] of Object.entries(sizes)) {
     for (const signedIn of [true, false]) {
       const page = await browser.newPage({ viewport });

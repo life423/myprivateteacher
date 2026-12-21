@@ -19,7 +19,7 @@ const LINKS = [
 const modified = (event) => event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 
 export default function SiteHeader({ current = 'home', onJoin }) {
-  const [menu, setMenu] = useState(false); // the phone and tablet menu
+  const [menu, setMenu] = useState(false); // the menu below 1280px wide (phones, tablets, laptops)
   const { tutor } = useAccount();
   const headerRef = useRef(null);
   // The wide bar shows only the public pages. Signed in, the desk lives in the account menu (wide
@@ -113,9 +113,9 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           {/* Small phones hide the name beside I'm a student; signed in, that button steps aside, so the name fits. */}
           <span className={`min-w-0 whitespace-nowrap font-head text-base font-semibold leading-tight tracking-tight sm:text-lg ${tutor ? '' : 'max-[389px]:sr-only'}`}>My Private Teacher</span>
         </Link>
-        <div className='hidden items-center gap-4 text-sm xl:gap-6 font-medium text-slate-600 lg:flex'>{links.map((link) => navLink(link, false))}</div>
+        <div className='hidden items-center gap-4 text-sm xl:gap-6 font-medium text-slate-600 xl:flex'>{links.map((link) => navLink(link, false))}</div>
         {/* Wide screens: Sign in, Join a lesson, and one primary button for the main action. */}
-        <div className='ml-auto hidden items-center gap-2 lg:flex'>
+        <div className='ml-auto hidden items-center gap-2 xl:flex'>
           {tutor ? (
             <AccountMenu tutor={tutor} />
           ) : (
@@ -139,9 +139,9 @@ export default function SiteHeader({ current = 'home', onJoin }) {
             </Link>
           )}
         </div>
-        {/* Phones and tablets: a Join button for students, and the menu for everything else. */}
+        {/* Below 1280px wide (phones, tablets, laptops): a Join button for students, and the menu for everything else. */}
         {!tutor && (
-          <JoinLink {...joinProps} className={`${studentButton} student-shimmer ml-auto shrink-0 lg:hidden`} aria-label="I'm a student: join a lesson">
+          <JoinLink {...joinProps} className={`${studentButton} student-shimmer ml-auto shrink-0 xl:hidden`} aria-label="I'm a student: join a lesson">
             <KeyRound className='h-4 w-4 shrink-0' aria-hidden='true' /> I'm a student
           </JoinLink>
         )}
@@ -152,12 +152,12 @@ export default function SiteHeader({ current = 'home', onJoin }) {
           aria-expanded={menu}
           aria-controls='mobile-navigation'
           aria-label={menu ? 'Close menu' : 'Open menu'}
-          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-slate-100 lg:hidden ${tutor ? 'ml-auto' : ''} ${focusRing}`}
+          className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-ink hover:bg-slate-100 xl:hidden ${tutor ? 'ml-auto' : ''} ${focusRing}`}
         >
           {menu ? <X className='h-6 w-6' aria-hidden='true' /> : <Menu className='h-6 w-6' aria-hidden='true' />}
         </button>
       </nav>
-      {/* Phones and tablets: one sheet with two groups. Signed in, the teacher's desk comes first under
+      {/* Below 1280px wide (phones, tablets, laptops): one sheet with two groups. Signed in, the teacher's desk comes first under
           who is signed in, then the public pages as quieter rows, then a quiet Log out at the bottom.
           Phones get the full width; tablets get a side panel (at most 24rem) over the dimmed page. */}
       <div
@@ -165,7 +165,7 @@ export default function SiteHeader({ current = 'home', onJoin }) {
         aria-hidden={!menu}
         inert={!menu ? '' : undefined}
         style={{ height: `calc(100dvh - ${menuTop}px)` }}
-        className={`absolute inset-x-0 top-full overflow-hidden transition-[opacity,visibility] duration-300 ease-out motion-reduce:transition-none lg:hidden ${menu ? 'visible opacity-100' : 'invisible opacity-0'}`}
+        className={`absolute inset-x-0 top-full overflow-hidden transition-[opacity,visibility] duration-300 ease-out motion-reduce:transition-none xl:hidden ${menu ? 'visible opacity-100' : 'invisible opacity-0'}`}
       >
         <div aria-hidden='true' onClick={() => setMenu(false)} className='absolute inset-0 bg-ink/40' />
         <div
