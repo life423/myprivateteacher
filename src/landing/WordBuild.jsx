@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Check, Laptop, RotateCcw, Smartphone, Tablet, Volume2, VolumeX } from 'lucide-react';
 import { ladderCues } from '../../shared/ladderCues.js';
 import { popSounds } from '../../shared/popSounds.js';
 import { TILE_COLORS } from '../../shared/tileColors.js';
@@ -86,6 +86,10 @@ export default function WordBuild() {
           <p className={`wb-message ${state === 'built' ? 'is-built' : ''}`} role='status'>{message}</p>
           {state === 'built' && <button type='button' className='wb-again' onClick={reset}>Build it again</button>}
         </div>
+        <p className='wb-foot'>
+          <span className='wb-foot-icons' aria-hidden='true'><Laptop size={19} /><Tablet size={19} /><Smartphone size={19} /></span>
+          <span>Works on a laptop, iPad or phone. <span className='whitespace-nowrap'>Nothing to download.</span></span>
+        </p>
       </section>
     </div>
   );

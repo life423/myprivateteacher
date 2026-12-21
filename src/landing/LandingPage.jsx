@@ -9,7 +9,7 @@ import SoundFaces from './SoundFaces.jsx';
 import TogetherBand from './TogetherBand.jsx';
 import LandingDialog from './LandingDialog.jsx';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, KeyRound, Laptop, PlayCircle, Smartphone, Tablet } from 'lucide-react';
+import { ArrowRight, PlayCircle } from 'lucide-react';
 import { Link } from '../router.jsx';
 import SiteHeader from './SiteHeader.jsx';
 import SiteFooter from './SiteFooter.jsx';
@@ -60,21 +60,12 @@ export default function LandingPage() {
               </button>
             </div>
             <p className='mt-6 text-sm leading-5 text-slate-600'>Free for tutors and students during early access · Sign in with Google</p>
-            {/* Students: one quiet line under the tutor's actions, next to the header's amber button. */}
-            <p className='mt-3 flex flex-wrap items-center justify-center gap-x-2 text-[15px] text-slate-700'>
-              <span>Joining as a student?</span>
-              <button type='button' onClick={(event) => openJoin(event.currentTarget)}
-                className='inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 font-semibold text-ink underline decoration-tile-vowel-edge decoration-2 underline-offset-[5px] hover:decoration-[3px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600'>
-                <KeyRound className='h-4 w-4 text-tile-vowel-edge' aria-hidden='true' /> Enter your lesson code
-              </button>
-            </p>
+            {/* Students: type the lesson code right here, under the tutor's actions. The header's
+                gold button opens the same form from anywhere on the page. */}
+            <div className='mt-6 flex justify-center'><LessonJoinForm variant='strip' /></div>
             <div className='mx-auto mt-12 max-w-3xl text-left sm:mt-16'>
               <WordBuild />
             </div>
-            <p className='mx-auto mt-8 flex max-w-xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-base text-slate-600'>
-              <span className='flex items-center gap-1.5 text-slate-500' aria-hidden='true'><Laptop className='h-5 w-5' /><Tablet className='h-5 w-5' /><Smartphone className='h-5 w-5' /></span>
-              <span>Any device to any device: laptop, iPad or phone. Nothing to download.</span>
-            </p>
           </div>
         </section>
 

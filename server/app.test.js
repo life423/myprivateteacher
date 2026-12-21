@@ -102,6 +102,7 @@ describe('web server', () => {
     }
     expect((await get('/activities?x=1')).headers.location).toBe('/games?x=1');
     expect((await get('/activities')).status).toBe(301);
+    expect((await get('/join')).headers.location).toBe('/whiteboard');
     expect((await get('/games/')).headers.location).toBe('/games');
     expect((await get('/prerendered/games.html')).status).toBe(404);
   });

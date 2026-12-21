@@ -1,12 +1,12 @@
 import { forwardRef, useId, useImperativeHandle, useRef, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, KeyRound } from 'lucide-react';
 import { navigate } from '../router.jsx';
 import { isRoomCode } from '../../shared/whiteboard.js';
 import CodeBoxes, { CODE_LENGTH } from './CodeBoxes.jsx';
 
 // Students type the tutor's 4-digit code and go straight into the lesson: no account and no
-// second join page. The fourth number joins on its own; the button is there for anyone who
-// prefers it. Used in the hero ("strip") and in the header's Join dialog ("dialog").
+// second join page. The fourth number joins on its own. Used in the header's Join dialog ("dialog",
+// with a Join button for anyone who prefers it) and as one quiet line in the hero ("strip").
 const LessonJoinForm = forwardRef(function LessonJoinForm({ variant = 'dialog' }, ref) {
   const fieldId = useId();
   const hintId = `${fieldId}-hint`;
@@ -32,13 +32,13 @@ const LessonJoinForm = forwardRef(function LessonJoinForm({ variant = 'dialog' }
   return (
     <form id={strip ? undefined : 'join-lesson'} noValidate onSubmit={(event) => { event.preventDefault(); join(code); }} className={strip ? 'join-strip' : ''} aria-label='Join your lesson'>
       <label htmlFor={fieldId} className={strip ? 'join-strip-label' : 'block text-base leading-relaxed text-slate-700'}>
-        {strip ? <>Got a lesson code<span className='max-[379px]:hidden'> from your tutor</span>?</> : 'Type the 4-digit code from your tutor.'}
+        {strip ? <><KeyRound className='h-4 w-4 shrink-0 text-tile-vowel-edge' aria-hidden='true' /> Got a lesson code?</> : 'Type the 4-digit code from your tutor.'}
       </label>
       <div className={`flex items-center gap-3 ${strip ? '' : 'mt-4 flex-wrap'}`}>
         <CodeBoxes
           ref={input}
           id={fieldId}
-          size={strip ? 'md' : 'lg'}
+          size={strip ? 'sm' : 'lg'}
           value={code}
           describedBy={hintId}
           invalid={Boolean(error)}
@@ -52,9 +52,9 @@ const LessonJoinForm = forwardRef(function LessonJoinForm({ variant = 'dialog' }
             else if (digits !== code) join(digits);
           }}
         />
-        <button type='submit' className='join-go' disabled={joining}>
+        {!strip && <button type='submit' className='join-go' disabled={joining}>
           {joining ? 'Joining…' : 'Join'} <ArrowRight className='h-4 w-4' aria-hidden='true' />
-        </button>
+        </button>}
       </div>
       <p id={hintId} role={error ? 'alert' : undefined} className={`join-hint ${error ? 'is-error' : ''} ${strip && !error ? 'sr-only' : ''}`}>{hint}</p>
     </form>
