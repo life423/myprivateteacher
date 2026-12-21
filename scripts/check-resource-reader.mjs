@@ -99,6 +99,28 @@ try {
     await reader(tab, nextName).getByRole('button', { name: 'Back to resources' }).click();
     await tab.locator('[data-preview-for]').first().waitFor();
     assert.match(tab.url(), /\/resources\/for-parents$/, 'back to the list');
+    // Read next, then the browser's Back and Forward, then Back to resources: still the list.
+    await tab.getByRole('link', { name: 'Preview the Signs of dyslexia checklist for parents', exact: true }).click();
+    await reader(tab).waitFor();
+    await tab.keyboard.press('End');
+    await delay(500);
+    await reader(tab).getByRole('link', { name: /Look inside/ }).first().click();
+    await reader(tab, nextName).waitFor();
+    await tab.goBack();
+    await reader(tab).waitFor();
+    await tab.goForward();
+    await reader(tab, nextName).waitFor();
+    await reader(tab, nextName).getByRole('button', { name: 'Back to resources' }).click();
+    await tab.locator('[data-preview-for]').first().waitFor();
+    assert.match(tab.url(), /\/resources\/for-parents$/, 'back to the list after Back and Forward');
+    // The header's Resources link while reading: the list.
+    await tab.getByRole('link', { name: 'Preview the Signs of dyslexia checklist for parents', exact: true }).click();
+    await reader(tab).waitFor();
+    await tab.locator('header').getByRole('link', { name: 'Resources', exact: true }).first().click();
+    await tab.locator('[data-preview-for]').first().waitFor();
+    assert.equal(await reader(tab).count(), 0, 'header link closes the reader');
+    assert.match(tab.url(), /\/resources$/, 'header link goes to Resources');
+    await tab.goto(`${BASE}/resources/for-parents`);
     // Preview button, then Back closes it.
     await tab.getByRole('link', { name: 'Preview the Signs of dyslexia checklist for parents', exact: true }).click();
     await reader(tab).waitFor();
@@ -119,6 +141,19 @@ try {
     await reader(tab).getByRole('button', { name: /Back/ }).click();
     await reader(tab).waitFor({ state: 'detached' });
     assert.match(tab.url(), /\/resources$/, 'link closed');
+    // A shared link, then Read next, then Back to resources: the list, not the first preview.
+    await tab.goto(`${BASE}/resources?preview=${ID}`);
+    await reader(tab).waitFor();
+    await reader(tab).getByRole('button', { name: 'What next' }).last().click().catch(() => tab.keyboard.press('End'));
+    await delay(600);
+    const shared = reader(tab).getByRole('link', { name: /Look inside/ }).first();
+    const sharedNext = (await shared.innerText()).split('\n')[0];
+    await shared.click();
+    await reader(tab, sharedNext).waitFor();
+    await reader(tab, sharedNext).getByRole('button', { name: /Back/ }).first().click();
+    await tab.locator('[data-preview-for]').first().waitFor();
+    assert.match(tab.url(), /\/resources$/, 'shared chain closes to the list');
+    assert.equal(await tab.getByRole('region', { name: /Signs of dyslexia/ }).count(), 0, 'no preview left open');
     assert.deepEqual(tab.errors, [], 'no errors');
     await tab.close();
   }
