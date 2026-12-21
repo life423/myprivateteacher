@@ -1,7 +1,8 @@
 // The home page's "Two screens, one lesson" band: a tile dragged or tapped on the laptop shows up
 // on Maya's tablet a moment later (and the other way round), Maya answers with one tile of her
-// own, and building chop turns both boards green. On phones the tablet is a live strip under the
-// laptop. Checks drag with a mouse and with touch, the tap fallback and no sideways scroll.
+// own, and building chop turns both boards green. On phones one screen shows at a time, with a
+// switch, and the view flips to the screen a tile just reached. Checks drag with a mouse and
+// with touch, the tap fallback and no sideways scroll.
 // Serves the built site, so run `npm run build` first. Headless; closes every window.
 // Usage: node scripts/check-together.mjs [shotsDir]
 import { spawn } from 'node:child_process';
@@ -16,7 +17,9 @@ const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'previe
 let browser;
 
 const boxes = (page, screen) => page.locator(`[data-together] [data-screen='${screen}'] [data-together-box]`).evaluateAll((els) => els.map((el) => el.textContent.trim() || null));
-const strip = (page) => page.locator('[data-together] .tg-strip .tg-box').evaluateAll((els) => els.map((el) => el.textContent.trim() || null));
+const view = (page) => page.locator('[data-together] .tg-desk').getAttribute('data-view');
+// Phones show one screen at a time: wait until the laptop is the one on show.
+const laptopShown = (page) => page.waitForSelector("[data-together] .tg-desk[data-view='laptop'] .tg-laptop", { state: 'visible', timeout: 4000 });
 const tile = (page, screen, id) => page.locator(`[data-together] .tg-screen[data-screen='${screen}'] .tg-tray button`).filter({ hasText: new RegExp(`^${id}$`) });
 const box = (page, screen, index) => page.locator(`[data-together] [data-screen='${screen}'][data-together-box='${index}']`);
 
@@ -62,7 +65,7 @@ try {
     await page.waitForTimeout(200);
     const phone = options.viewport.width < 640;
     const touch = Boolean(options.hasTouch);
-    const mirror = (p) => (phone ? strip(p) : boxes(p, 'tablet'));
+    const mirror = (p) => boxes(p, 'tablet');
 
     // Drag ch onto the first box of the laptop: it lands there, then on the tablet.
     const drag = touch ? dragTouch : dragMouse;
@@ -70,6 +73,7 @@ try {
     assert.deepEqual(await boxes(page, 'laptop'), ['ch', null, null], `${name}: drag lands on the laptop`);
     await page.waitForTimeout(450);
     assert.deepEqual(await mirror(page), ['ch', null, null], `${name}: the tablet follows`);
+    if (phone) assert.equal(await view(page), 'tablet', `${name}: the phone view flips to Maya's tablet`);
 
     // Maya answers with o, on her tablet first and then on the laptop.
     await page.waitForTimeout(2600);
@@ -78,6 +82,7 @@ try {
     assert.match(await page.locator('[data-together-message]').textContent(), /Maya moved/, `${name}: message says Maya moved`);
 
     // Tap fallback: tap p, and the word is built on both screens.
+    if (phone) await laptopShown(page);
     await tile(page, 'laptop', 'p').click();
     await page.waitForTimeout(450);
     assert.deepEqual(await boxes(page, 'laptop'), ['ch', 'o', 'p'], `${name}: tap places p`);
@@ -85,11 +90,17 @@ try {
     assert.match(await page.locator('[data-together-message]').textContent(), /built chop/, `${name}: built message`);
     if (shots) await band.screenshot({ path: `${shots}/together-${name}-built.png` });
 
-    // Tap a filled box to send it back; on wider screens, move a tile from the tablet side too.
+    // Tap a filled box to send it back, then move a tile from the tablet side too (on phones,
+    // after picking Maya's tablet with the switch, which stops the automatic flips).
+    if (phone) await laptopShown(page);
     await box(page, 'laptop', 2).locator('button').click();
     await page.waitForTimeout(450);
     assert.deepEqual(await mirror(page), ['ch', 'o', null], `${name}: send back syncs`);
-    if (!phone) {
+    {
+      if (phone) {
+        await page.locator('[data-together-view=tablet]').click();
+        assert.equal(await view(page), 'tablet', `${name}: the switch shows the tablet`);
+      }
       await tile(page, 'tablet', 'p').click();
       await page.waitForTimeout(450);
       assert.deepEqual(await boxes(page, 'laptop'), ['ch', 'o', 'p'], `${name}: a move on the tablet reaches the laptop`);
@@ -99,6 +110,7 @@ try {
     await page.locator('[data-together-reset]').click();
     await page.waitForTimeout(450);
     assert.deepEqual(await boxes(page, 'laptop'), [null, null, null], `${name}: reset`);
+    if (phone) assert.equal(await view(page), 'laptop', `${name}: reset shows the laptop again`);
     if (shots) await band.screenshot({ path: `${shots}/together-${name}.png` });
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
