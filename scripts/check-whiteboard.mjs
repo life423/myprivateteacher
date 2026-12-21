@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, expect, firefox, webkit } from '@playwright/test';
+import { expectTab, gamesOpener, inDock, leaveGames, materials } from './dock-helpers.mjs';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
 import { DEFAULT_HAND_SIZE, HAND_SCALES } from '../shared/handSizes.js';
@@ -242,14 +243,15 @@ function assertNoSidebarOverlap(geometry) {
 }
 async function dismissLibrary(page) {
   const drawer = page.locator('#tutor-picture-library');
+  // On wide screens the worksheet library opens beside the board instead of in a window.
+  const pane = page.locator('[data-worksheet-pane]');
+  if (await pane.isVisible()) {
+    await pane.getByRole('button', { name: 'Close worksheet', exact: true }).click();
+    await expect(pane).toHaveCount(0);
+    return;
+  }
   await drawer.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(drawer.locator('[data-library-view]')).toHaveCount(0);
-}
-async function materials(page, tab) {
-  const back = page.locator('[data-materials-workspace]').getByRole('button', { name: 'Return to materials', exact: true });
-  if (await back.isVisible()) await back.click();
-  if (!await page.getByRole('tab', { name: tab, exact: true }).isVisible()) await page.getByRole('button', { name: 'Materials', exact: true }).click();
-  await page.getByRole('tab', { name: tab, exact: true }).click();
 }
 
 function lessonSizes(mobile) {
@@ -551,9 +553,9 @@ try {
       await materials(tutor, 'Letters');
       await tutor.getByRole('searchbox', { name: 'Search letters', exact: true }).fill('sh');
       await materials(tutor, 'Pictures');
-      await tutor.getByRole('searchbox', { name: 'Search picture library', exact: true }).fill('Smoke card');
-      await tutor.getByRole('list', { name: 'Library cards', exact: true }).locator('> li').first().waitFor();
-      assert.equal(await tutor.getByRole('list', { name: 'Library cards', exact: true }).locator('> li').count(), 28);
+      await tutor.locator('#tutor-picture-library').getByRole('searchbox', { name: 'Search picture library', exact: true }).fill('Smoke card');
+      await tutor.locator('#tutor-picture-library').getByRole('list', { name: 'Library cards', exact: true }).locator('> li').first().waitFor();
+      assert.equal(await tutor.locator('#tutor-picture-library').getByRole('list', { name: 'Library cards', exact: true }).locator('> li').count(), 28);
       if (mobile) await settleSheet(tutor);
       await pause(350);
       const scroll = tutor.locator('#tutor-picture-library [data-picture-library-scroll]');
@@ -610,7 +612,7 @@ try {
     await check(room, 'Games stays inline, exposes level controls, and restores Materials', async () => {
       if (room.pictureScroll == null) await prepareMaterials();
       const sentBefore = await student.evaluate(() => window.smokeReceived.length);
-      await activate(room, tutor.getByRole('button', { name: 'Games', exact: true }));
+      await activate(room, gamesOpener(tutor));
       const games = tutor.locator('[data-materials-workspace]').getByRole('region', { name: 'Games', exact: true });
       await games.waitFor();
       assert.equal(await tutor.getByRole('dialog').count(), 0, 'Opening Games must not open a modal');
@@ -628,13 +630,19 @@ try {
       assert.equal(await level.getAttribute('aria-pressed'), 'true');
       await tutor.screenshot({ path: join(out, `${mobile ? 'phone' : 'desktop'}-inline-games.png`) });
       await activate(room, tutor.getByRole('button', { name: 'Back to game', exact: true }));
-      await activate(room, tutor.getByRole('button', { name: 'Games', exact: true }));
+      await activate(room, gamesOpener(tutor));
       // Returning keeps the active game running and recovers the exact browsing context.
-      await activate(room, games.getByRole('button', { name: 'Return to materials', exact: true }));
-      assert.equal(await tutor.getByRole('tab', { name: 'Pictures', exact: true }).getAttribute('aria-selected'), 'true');
-      const reopen = tutor.getByRole('button', { name: 'Games', exact: true });
+      // While a game runs on a wide screen the dock gives way to the game's own Materials
+      // panel. That panel has no Materials shelf tab, so it shows its first tab, Letters.
+      const docked = await inDock(tutor);
+      const before = docked || mobile ? 'Pictures' : 'Letters';
+      await leaveGames(tutor, before, locator => activate(room, locator));
+      await expectTab(tutor, before);
+      const reopen = gamesOpener(tutor);
       await reopen.waitFor();
-      assert.equal(await reopen.evaluate(element => document.activeElement === element), true, 'Return should restore focus to the game launcher');
+      // Outside the dock Return gives focus back to the Games button; in the dock focus stays on the chosen category.
+      const focused = docked ? tutor.locator('[data-dock-tabs]').getByRole('tab', { name: 'Materials', exact: true }) : reopen;
+      assert.equal(await focused.evaluate(element => document.activeElement === element), true, 'Return should keep focus on the control the teacher used');
       await materials(tutor, 'Pictures');
       assert.equal(await tutor.getByRole('searchbox', { name: 'Search picture library', exact: true }).inputValue(), 'Smoke card');
       await expect.poll(() => tutor.locator('#tutor-picture-library [data-picture-library-scroll]').evaluate(el => el.scrollTop)).toBe(room.pictureScroll);
@@ -642,8 +650,8 @@ try {
       await activate(room, reopen);
       await activate(room, games.getByRole('button', { name: 'Back to Phoneme Pop', exact: true }));
       await activate(room, tutor.getByRole('button', { name: 'Put Phoneme Pop away', exact: true }));
-      if (!await games.isVisible()) await activate(room, tutor.getByRole('button', { name: 'Games', exact: true }));
-      await activate(room, games.getByRole('button', { name: 'Return to materials', exact: true }));
+      if (!await games.isVisible()) await activate(room, gamesOpener(tutor));
+      await leaveGames(tutor, 'Pictures', locator => activate(room, locator));
       return { inlineNotModal: true, levelChangedOnStudent: 2, searchAndScrollRestored: true, gameContinuesWhenReturning: true };
     });
     await check(room, 'Unsent tile text survives opening Games and returning', async () => {
@@ -652,9 +660,10 @@ try {
       const draft = tutor.getByRole('textbox', { name: 'Add tiles', exact: true });
       await draft.fill('sh i p');
       const before = await tutor.evaluate(() => window.smokeSent.filter(message => message.t === 'tile:add').length);
-      await activate(room, tutor.getByRole('button', { name: 'Games', exact: true }));
-      await activate(room, tutor.locator('[data-materials-workspace]').getByRole('region', { name: 'Games', exact: true }).getByRole('button', { name: 'Return to materials', exact: true }));
-      assert.equal(await tutor.getByRole('tab', { name: 'Letters', exact: true }).getAttribute('aria-selected'), 'true');
+      await activate(room, gamesOpener(tutor));
+      await tutor.locator('[data-materials-workspace]').getByRole('region', { name: 'Games', exact: true }).waitFor();
+      await leaveGames(tutor, 'Letters', locator => activate(room, locator));
+      await expectTab(tutor, 'Letters');
       assert.equal(await tutor.getByRole('searchbox', { name: 'Search letters', exact: true }).inputValue(), 'sh');
       assert.equal(await draft.inputValue(), 'sh i p', 'Unsubmitted letter entry must survive the activity switch');
       assert.equal(await tutor.evaluate(() => window.smokeSent.filter(message => message.t === 'tile:add').length), before, 'Browsing Games must not submit the tile draft');

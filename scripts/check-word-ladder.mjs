@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
+import { gamesOpener } from './dock-helpers.mjs';
 import { checkGameDock, visibleVideo } from './check-game-layout.mjs';
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
@@ -54,7 +55,7 @@ export async function checkWordLadder({ tutor, student }, out) {
     await expect(target).toHaveText(tile);
     await expect(board(tutor).locator('[data-ladder-box]').nth(box)).toHaveText(tile);
   };
-  await tap(tutor, 'Games');
+  await gamesOpener(tutor).tap();
   const setup = button(tutor, 'Set up Word Ladder');
   await setup.press('ArrowDown');
   await expect(button(tutor, 'Start Phoneme Pop')).toBeFocused();
@@ -155,7 +156,8 @@ export async function checkWordLadder({ tutor, student }, out) {
     await Promise.all(pages.map(page => page.setViewportSize({ width, height })));
     await checkGameDock(tutor, student, 'ladder');
     for (const page of pages) {
-      await expect(() => checkTargets(page)).toPass({ timeout: 4000, intervals: [150, 300] });
+      // On timeout, check once more so the report names the target that failed.
+      await expect(() => checkTargets(page)).toPass({ timeout: 4000, intervals: [150, 300] }).catch(() => checkTargets(page));
       await page.screenshot({ path: join(out, 'ladder-' + (page === tutor ? 'tutor-' : 'student-') + width + '.png') });
     }
   }
@@ -180,7 +182,7 @@ export async function checkWordLadder({ tutor, student }, out) {
     await visibleVideo(tutor);
     await tap(tutor, 'Back to game');
   };
-  await tap(tutor, 'Games');
+  await gamesOpener(tutor).tap();
   await tap(tutor, 'Start the bridge');
   await expect(tutor.locator('[data-tutor-game="bridge"] [data-game-undo]')).toContainText('Switched to Alphabet Bridge');
   await tap(tutor, 'Dismiss');
@@ -189,7 +191,7 @@ export async function checkWordLadder({ tutor, student }, out) {
   await tap(tutor, 'Show me the next gap');
   await expect(student.getByRole('list', { name: 'The bridge' }).getByRole('button')).toHaveCount(1);
   // Switching games offers an undo that brings the bridge back as it was.
-  await tap(tutor, 'Games');
+  await gamesOpener(tutor).tap();
   await tap(tutor, 'Start Phoneme Pop');
   await tap(tutor, 'Undo: bring back Alphabet Bridge');
   const gaps = student.getByRole('list', { name: 'The bridge' }).getByRole('button');
@@ -200,7 +202,7 @@ export async function checkWordLadder({ tutor, student }, out) {
   await drag(student, button(student.locator('[aria-label="Letters to choose from"]'), answer), gaps.first(), 'touch');
   await expect(gaps).toHaveCount(0);
   await expect(tutor.locator('[data-tutor-game="bridge"]')).toContainText('Bridge built!');
-  await tap(tutor, 'Games');
+  await gamesOpener(tutor).tap();
   await tap(tutor, 'Start Phoneme Pop');
   await tap(tutor, 'Dismiss');
   await tap(tutor, 'Split word');

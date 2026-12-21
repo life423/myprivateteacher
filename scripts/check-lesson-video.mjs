@@ -163,7 +163,7 @@ export async function checkVideo(room, { dismissLibrary, drag, materials, out, p
           const hit = document.elementFromPoint(r.x + r.width * x, r.y + r.height * y);
           // The alphabet glove hangs over the board and deliberately catches taps where it rests.
           if (hit?.closest('[data-bar-hand]')) continue;
-          if (!node.contains(hit) && !(node.tagName === 'VIDEO' && hit?.closest('.lesson-self-preview, .camera-controls'))) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName]); break; }
+          if (!node.contains(hit) && !(node.tagName === 'VIDEO' && hit?.closest('.lesson-self-preview, .camera-controls'))) { errors.push([node.getAttribute('aria-label') || node.tagName, hit?.tagName, hit?.getAttribute('aria-label') || hit?.textContent?.trim().slice(0, 40)]); break; }
         }
       }
       return errors;
