@@ -3,8 +3,8 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { templateAssetSources, validateStarterTemplate } from '../server/starterLesson.js';
-import { connectLessonTemplates } from '../server/lessonTemplates.js';
+import { templateAssetSources, validateStarterTemplate } from '../server/lessons/starterLesson.js';
+import { connectLessonTemplates } from '../server/lessons/lessonTemplates.js';
 import { closeDatabases } from '../server/db.js';
 import { MAX_PICTURE_BYTES } from '../shared/pieces.js';
 

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
-import { WORD_BANK, WORD_LEVELS } from '../server/wordBank.js';
+import { WORD_BANK, WORD_LEVELS } from '../server/words/wordBank.js';
 
 // Real tutor/student components, HTTP image uploads, and room WebSockets. All
 // services and pictures are ephemeral fixtures; no running user app or cloud data.

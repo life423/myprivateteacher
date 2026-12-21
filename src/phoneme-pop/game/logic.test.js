@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { wordLists } from '../data/wordLists.js';
 import { checkAnswer, makeTiles, pickNextWord, shuffleTiles } from './logic.js';
 import { playableBank } from './wordBank.js';
-import { WORD_BANK } from '../../../server/wordBank.js';
+import { WORD_BANK } from '../../../server/words/wordBank.js';
 
 const solvedAll = (level) => new Set(wordLists[level].map((w) => w.word));
 const sounds = (tiles) => tiles.map((t) => t.sound).join('|');

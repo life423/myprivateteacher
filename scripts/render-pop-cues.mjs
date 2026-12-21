@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WORD_BANK } from '../server/wordBank.js';
+import { WORD_BANK } from '../server/words/wordBank.js';
 import { ladderCues } from '../shared/ladderCues.js';
 import { soundId } from '../shared/soundIds.js';
 import { PHONEME_ARTICULATION_CARDS } from '../src/data/phonemeArticulation.js';

@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {describe,it,expect} from 'vitest';
 import {studentProjection} from '../shared/lessons.js';
-import {validateStarterTemplate} from '../server/starterLesson.js';
+import {validateStarterTemplate} from '../server/lessons/starterLesson.js';
 const folder=fileURLToPath(new URL('../content/lessons/short-a-teaching-pack/',import.meta.url));
 const lesson=JSON.parse(readFileSync(folder+'lesson.json','utf8'));
 const source=id=>readFileSync(folder+id+'.svg','utf8');

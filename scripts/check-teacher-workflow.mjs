@@ -5,9 +5,9 @@ import { resolve, join } from 'node:path';
 import { chromium } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
-import { memoryLessonCollection, memoryLessons } from '../server/lessonFixtures.js';
-import { createSchedulingRepository } from '../server/scheduling.js';
-import { createInvoiceRepository } from '../server/invoices.js';
+import { memoryLessonCollection, memoryLessons } from '../server/lessons/lessonFixtures.js';
+import { createSchedulingRepository } from '../server/scheduling/scheduling.js';
+import { createInvoiceRepository } from '../server/invoices/invoices.js';
 import { scheduleLocalParts } from '../shared/scheduling.js';
 
 const output = resolve(process.argv[2] || '.teacher-workflow-check');

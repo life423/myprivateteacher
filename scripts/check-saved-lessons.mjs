@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
-import { memoryLessons } from '../server/lessonFixtures.js';
+import { memoryLessons } from '../server/lessons/lessonFixtures.js';
 
 // Isolated preparation and live-teaching checks. The real owner-scoped repository
 // and routes use memory adapters, never MongoDB, Azure, Google or a user's service.

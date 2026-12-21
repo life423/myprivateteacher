@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { WORD_BANK } from '../../../server/wordBank.js';
+import { WORD_BANK } from '../../../server/words/wordBank.js';
 import { gameForStudent, cleanStudentAct } from '../../../server/realtime/games.js';
 import { popWords } from '../../../shared/popWords.js';
 import { popSounds } from '../../../shared/popSounds.js';

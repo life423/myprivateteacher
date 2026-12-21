@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
-import { memoryLessons } from '../server/lessonFixtures.js';
+import { memoryLessons } from '../server/lessons/lessonFixtures.js';
 import { withStarterLessons } from '../server/starterLessons/index.js';
 import { withStarterWorksheets } from '../server/starterWorksheets/index.js';
 

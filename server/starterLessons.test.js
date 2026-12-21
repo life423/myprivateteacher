@@ -7,7 +7,7 @@ import { PHONEME_ARTICULATION_CARDS } from '../src/data/phonemeArticulation.js';
 import { CHAINS } from '../shared/ladder.js';
 import { DECKS } from '../shared/bingo.js';
 import { cleanLessonInput, parseLessonGame, studentProjection } from '../shared/lessons.js';
-import { memoryLessons } from './lessonFixtures.js';
+import { memoryLessons } from './lessons/lessonFixtures.js';
 
 const pictures = new Set(soundPictureCards().map((card) => card.id));
 const sounds = new Set(PHONEME_ARTICULATION_CARDS.map((card) => card.id));

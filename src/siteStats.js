@@ -2,7 +2,7 @@ import { pageFor } from '../shared/seo.js';
 import { FREE_RESOURCES } from '../shared/freeResources.js';
 import { onRouteChange } from './router.jsx';
 
-// Tells the site's own visitor counter (server/siteStatsRoutes.js) about page views and a few
+// Tells the site's own visitor counter (server/stats/siteStatsRoutes.js) about page views and a few
 // clicks on the PUBLIC pages only. Lesson rooms, the student join screen and every signed-in
 // page send nothing. No cookies or stored ids: the server keeps daily counts and nothing else.
 // Browsers set to Global Privacy Control or Do Not Track send nothing at all.

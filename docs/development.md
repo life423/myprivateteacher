@@ -94,7 +94,7 @@ Read the [teaching requirements](../TEACHING.md) and [structured literacy notes]
 
 ### Words and sounds
 
-- [Managed words](../server/wordBank.js) live in Cosmos DB. The [offline list](../src/phoneme-pop/data/wordLists.js) is the fallback. Startup corrects exact, active copies of five legacy entries (*box*, *fox*, *pink*, *bank*, and *think*). It preserves custom and inactive records.
+- [Managed words](../server/words/wordBank.js) live in Cosmos DB. The [offline list](../src/phoneme-pop/data/wordLists.js) is the fallback. Startup corrects exact, active copies of five legacy entries (*box*, *fox*, *pink*, *bank*, and *think*). It preserves custom and inactive records.
 - In `display`, a breve marks a short vowel and a macron marks a long vowel. The app underlines letters grouped in `[brackets]` to show one sound. Keep sound tokens separate from spelling. For example, the *x* in *box* represents /k/ followed by /s/.
 - Each [keyword picture](../src/phoneme-pop/data/phonemeSymbols.js) should start with its intended sound and represent only that sound. Use text-to-speech for whole words and feedback. Tutors model individual sounds live. Have a literacy specialist review any new isolated sound recordings.
 

@@ -1,6 +1,6 @@
 import express from 'express';
 import { tutorAccess } from './accounts.js';
-import { dayOf } from './siteStats.js';
+import { dayOf } from './stats/siteStats.js';
 
 // The owner's admin panel: every tutor and their access, free access (with an end date or
 // none), a free extension, signing someone out everywhere, and a record of every action. Each
@@ -72,7 +72,7 @@ export function adminRoutes({ accounts, billing, currentTutor, sameSite, liveLes
     }),
   );
 
-  // The site's visitor counts for the last ?days= days (see server/siteStats.js), with new
+  // The site's visitor counts for the last ?days= days (see server/stats/siteStats.js), with new
   // tutor sign-ups per day from the accounts themselves.
   router.get(
     '/stats',
