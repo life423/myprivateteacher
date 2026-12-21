@@ -6,10 +6,10 @@ import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { chromium } from '@playwright/test';
-import { createSchedulingRepository } from '../server/scheduling.js';
-import { schedulingRoutes } from '../server/schedulingRoutes.js';
-import { memoryLessonCollection, memoryLessons } from '../server/lessonFixtures.js';
-import { lessonRoutes } from '../server/lessonRoutes.js';
+import { createSchedulingRepository } from '../server/scheduling/scheduling.js';
+import { schedulingRoutes } from '../server/scheduling/schedulingRoutes.js';
+import { memoryLessonCollection, memoryLessons } from '../server/lessons/lessonFixtures.js';
+import { lessonRoutes } from '../server/lessons/lessonRoutes.js';
 
 // Actual CalendarPage, isolated synthetic account/storage. Vite serves this
 // focused fixture without rebuilding dist while other feature work is underway.

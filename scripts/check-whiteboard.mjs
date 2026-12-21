@@ -10,7 +10,7 @@ import { chromium, expect, firefox, webkit } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
 import { DEFAULT_HAND_SIZE, HAND_SCALES } from '../shared/handSizes.js';
-import { WORD_BANK, WORD_LEVELS } from '../server/wordBank.js';
+import { WORD_BANK, WORD_LEVELS } from '../server/words/wordBank.js';
 
 // Isolated smoke coverage: real browser, HTTP upload, tutor/student sockets, and
 // in-memory fixture services. Only the explicit Relay call uses an external service.

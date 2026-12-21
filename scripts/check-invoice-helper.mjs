@@ -6,12 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { chromium } from '@playwright/test';
-import { createInvoiceRepository } from '../server/invoices.js';
-import { invoiceRoutes } from '../server/invoiceRoutes.js';
-import { createInvoiceHelper } from '../server/invoiceHelper.js';
-import { createAiGuard } from '../server/aiGuard.js';
-import { createSchedulingRepository } from '../server/scheduling.js';
-import { memoryLessonCollection } from '../server/lessonFixtures.js';
+import { createInvoiceRepository } from '../server/invoices/invoices.js';
+import { invoiceRoutes } from '../server/invoices/invoiceRoutes.js';
+import { createInvoiceHelper } from '../server/invoices/invoiceHelper.js';
+import { createAiGuard } from '../server/ai/aiGuard.js';
+import { createSchedulingRepository } from '../server/scheduling/scheduling.js';
+import { memoryLessonCollection } from '../server/lessons/lessonFixtures.js';
 
 // Invoices fill themselves in, and download as PDF and Word. Synthetic accounts, in-memory
 // records and a stand-in for the AI: no OpenAI, Stripe or real families. Runs headless.

@@ -15,7 +15,7 @@ import { chromium } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
 import { withStarterWorksheets } from '../server/starterWorksheets/index.js';
-import { memoryUploads } from '../server/uploadFixtures.js';
+import { memoryUploads } from '../server/uploads/uploadFixtures.js';
 
 let browserName = 'chrome', output;
 const args = process.argv.slice(2);

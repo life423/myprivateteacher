@@ -5,10 +5,10 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { deflateSync } from 'node:zlib';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { memoryLessonTemplates, memoryLessons } from '../server/lessonFixtures.js';
+import { memoryLessonTemplates, memoryLessons } from '../server/lessons/lessonFixtures.js';
 import { MAX_PICTURE_BYTES } from '../shared/pieces.js';
 import { studentProjection } from '../shared/lessons.js';
-import { preparedPng, validateStarterTemplate } from '../server/starterLesson.js';
+import { preparedPng, validateStarterTemplate } from '../server/lessons/starterLesson.js';
 import { loadTemplateSources, parsePublisherArguments, publishOriginalTemplate } from './publish-lesson-template.mjs';
 
 const original = JSON.parse(readFileSync(new URL('../content/lessons/short-a-first-practice/lesson.json', import.meta.url), 'utf8'));

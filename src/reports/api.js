@@ -1,4 +1,4 @@
-// The tutor's progress reports (server/progressReportRoutes.js).
+// The tutor's progress reports (server/ai/progressReportRoutes.js).
 async function request(path = '', { method = 'GET', body, signal } = {}) {
   let response;
   try {

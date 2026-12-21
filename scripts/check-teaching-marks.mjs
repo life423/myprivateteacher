@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, expect, webkit } from '@playwright/test';
 import { createApp } from '../server/index.js';
 import { attachRealtime } from '../server/realtime.js';
-import { memoryLessons } from '../server/lessonFixtures.js';
+import { memoryLessons } from '../server/lessons/lessonFixtures.js';
 import { TEACHING_MARKS } from '../shared/teachingMarks.js';
 
 // Real preparation/whiteboard components and sockets, isolated synthetic accounts

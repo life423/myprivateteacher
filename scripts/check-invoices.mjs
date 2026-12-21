@@ -7,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { join, resolve } from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { chromium } from '@playwright/test';
-import { createInvoiceRepository } from '../server/invoices.js';
-import { invoiceRoutes } from '../server/invoiceRoutes.js';
-import { memoryLessonCollection } from '../server/lessonFixtures.js';
+import { createInvoiceRepository } from '../server/invoices/invoices.js';
+import { invoiceRoutes } from '../server/invoices/invoiceRoutes.js';
+import { memoryLessonCollection } from '../server/lessons/lessonFixtures.js';
 import { createApp } from '../server/index.js';
 import { SESSION_COOKIE } from '../server/accounts.js';
 

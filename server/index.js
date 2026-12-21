@@ -10,32 +10,32 @@ import { cleanPictureMetadata } from '../shared/pictureMetadata.js';
 import { connectLibrary } from './library.js';
 import { withStarterWorksheets } from './starterWorksheets/index.js';
 import { SESSION_COOKIE, SESSION_DAYS, connectAccounts, publicTutor, tutorAccess } from './accounts.js';
-import { connectWords } from './words.js';
+import { connectWords } from './words/words.js';
 import { adminRoutes } from './admin.js';
-import { connectSiteStats } from './siteStats.js';
-import { siteStatsRoutes } from './siteStatsRoutes.js';
+import { connectSiteStats } from './stats/siteStats.js';
+import { siteStatsRoutes } from './stats/siteStatsRoutes.js';
 import { PLAN_PRICE_CENTS, TRIAL_DAYS, connectBilling } from './billing.js';
 import { closeDatabases, warmDatabase } from './db.js';
-import { connectLessons } from './lessons.js';
-import { lessonRoutes } from './lessonRoutes.js';
-import { connectUploads } from './uploads.js';
-import { uploadRoutes } from './uploadRoutes.js';
-import { connectLessonTemplates, templateRoutes } from './lessonTemplates.js';
+import { connectLessons } from './lessons/lessons.js';
+import { lessonRoutes } from './lessons/lessonRoutes.js';
+import { connectUploads } from './uploads/uploads.js';
+import { uploadRoutes } from './uploads/uploadRoutes.js';
+import { connectLessonTemplates, templateRoutes } from './lessons/lessonTemplates.js';
 import { withStarterLessons } from './starterLessons/index.js';
-import { connectScheduling } from './scheduling.js';
-import { schedulingRoutes } from './schedulingRoutes.js';
-import { connectLessonNotes } from './lessonNotes.js';
-import { lessonNoteRoutes } from './lessonNoteRoutes.js';
-import { connectProgressReports } from './progressReports.js';
-import { progressReportRoutes } from './progressReportRoutes.js';
-import { createOpenAI } from './openai.js';
-import { createLessonChat, lessonChatRoutes } from './lessonChat.js';
-import { createAiGuard } from './aiGuard.js';
-import { connectInvoices } from './invoices.js';
-import { invoiceRoutes } from './invoiceRoutes.js';
-import { createInvoiceHelper } from './invoiceHelper.js';
-import { connectInvoicePayments } from './invoicePayments.js';
-import { installInvoicePaymentRoutes } from './invoicePaymentRoutes.js';
+import { connectScheduling } from './scheduling/scheduling.js';
+import { schedulingRoutes } from './scheduling/schedulingRoutes.js';
+import { connectLessonNotes } from './lessons/lessonNotes.js';
+import { lessonNoteRoutes } from './lessons/lessonNoteRoutes.js';
+import { connectProgressReports } from './ai/progressReports.js';
+import { progressReportRoutes } from './ai/progressReportRoutes.js';
+import { createOpenAI } from './ai/openai.js';
+import { createLessonChat, lessonChatRoutes } from './ai/lessonChat.js';
+import { createAiGuard } from './ai/aiGuard.js';
+import { connectInvoices } from './invoices/invoices.js';
+import { invoiceRoutes } from './invoices/invoiceRoutes.js';
+import { createInvoiceHelper } from './invoices/invoiceHelper.js';
+import { connectInvoicePayments } from './invoices/invoicePayments.js';
+import { installInvoicePaymentRoutes } from './invoices/invoicePaymentRoutes.js';
 import { sameOrigin, socketOrigins } from './origins.js';
 import { pageFor, pageHtml } from '../shared/seo.js';
 
@@ -162,7 +162,7 @@ export function createApp({ pictures, library, accounts, billing, requirePlan = 
 
   const currentTutor = async (req) => (accounts ? accounts.tutorFor(cookieValue(req, SESSION_COOKIE)).catch(() => null) : null);
 
-  // The site's own visitor counter: public page views and free PDF downloads (server/siteStatsRoutes.js).
+  // The site's own visitor counter: public page views and free PDF downloads (server/stats/siteStatsRoutes.js).
   if (siteStats) app.use(siteStatsRoutes({ stats: siteStats, sessionCookie: SESSION_COOKIE, sameSite, ownHost: CANONICAL_HOST }));
 
   // Authenticate before an asynchronous copy or request body can outlive a clear/rejoin.

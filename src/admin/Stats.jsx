@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FREE_RESOURCES } from '../../shared/freeResources.js';
 import { api } from './api.js';
 
-// The site's own visitor counts (server/siteStats.js): visitors, page views, free resource
+// The site's own visitor counts (server/stats/siteStats.js): visitors, page views, free resource
 // downloads, tool use, where visitors came from, and the path from a visit to a lesson. Counts
 // only: no cookies, no IP addresses, nothing about students, and signed-in tutors aren't counted.
 

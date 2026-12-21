@@ -1,4 +1,4 @@
-// The tutor's private lesson notes (server/lessonNoteRoutes.js).
+// The tutor's private lesson notes (server/lessons/lessonNoteRoutes.js).
 const reply = async (response) => {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw Object.assign(new Error(body.error || 'Lesson notes are not available right now.'), { status: response.status });
