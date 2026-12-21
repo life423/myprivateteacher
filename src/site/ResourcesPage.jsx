@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, BadgeCheck, Calculator, Download, Eye, FileText } from 'lucide-react';
 import { Link, pushUrl } from '../router.jsx';
 import { PageTop, SitePage, StartBand } from './SitePage.jsx';
@@ -41,36 +41,55 @@ const warm = (id) => {
   img.src = `/resources/pages/${id}-1-${window.devicePixelRatio > 1.2 ? 1600 : 800}.webp`;
 };
 
+// After the last page: the other PDFs of the same kind first, then the rest in order.
+const nextAfter = (resource) => {
+  const pdfs = [...PDFS.values()];
+  const after = [...pdfs.slice(pdfs.indexOf(resource) + 1), ...pdfs.slice(0, pdfs.indexOf(resource))];
+  return [...after.filter((r) => r.category === resource.category), ...after.filter((r) => r.category !== resource.category)].slice(0, 2);
+};
+
 function usePreview() {
   const [open, setOpen] = useState(null);
-  const pushed = useRef(false);
-  const trigger = useRef(null);
+  const depth = useRef(0); // previews opened here since the list, each its own history entry
+  const listY = useRef(0); // where the list was scrolled to, to come back to it
+  const from = useRef(null); // the resource whose card opened it, to put focus back on
   useEffect(() => {
     const read = () => {
       const id = previewInUrl();
-      if (!id) pushed.current = false;
+      depth.current = id ? Math.max(0, depth.current - 1) : 0;
       setOpen(id);
     };
     read();
     window.addEventListener('popstate', read);
     return () => window.removeEventListener('popstate', read);
   }, []);
-  const show = useCallback((id, from) => {
-    trigger.current = from;
+  const show = useCallback((id) => {
+    setOpen((current) => {
+      if (!current) { listY.current = window.scrollY; from.current = id; }
+      return id;
+    });
     pushUrl(withPreview(id));
-    pushed.current = true;
-    setOpen(id);
+    depth.current += 1;
   }, []);
   const close = useCallback(() => {
-    // Opened here: step back, so the address and Back stay as they were. Opened from a shared
-    // link: just take the preview out of the address.
-    if (pushed.current) window.history.back();
+    // Opened here: step back to the list, so the address and Back stay as they were. Opened from
+    // a shared link: just take the preview out of the address.
+    if (depth.current > 0) window.history.go(-depth.current);
     else {
       window.history.replaceState(window.history.state, '', withPreview(null));
       setOpen(null);
     }
   }, []);
-  return { open: open ? PDFS.get(open) : null, show, close, trigger };
+  // Back on the list: where the visitor was, with focus on the card they opened.
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (open) { wasOpen.current = true; return; }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    window.scrollTo(0, listY.current);
+    document.querySelector(`[data-preview-for="${from.current}"]`)?.focus({ preventScroll: true });
+  }, [open]);
+  return { open: open ? PDFS.get(open) : null, show, close };
 }
 
 export default function ResourcesPage({ category = null }) {
@@ -78,6 +97,16 @@ export default function ResourcesPage({ category = null }) {
   const preview = usePreview();
   const tabs = [{ id: null, name: 'All', to: '/resources', count: FREE_RESOURCES.length },
     ...RESOURCE_CATEGORIES.map((c) => ({ id: c.id, name: c.name, to: `/resources/${c.id}`, count: inCategory(c.id).length }))];
+  // Reading a PDF: it takes the page's place, under the site's own header, with the footer below.
+  if (preview.open) {
+    return (
+      <SitePage current='resources'>
+        <Suspense fallback={<div className='desk-dots h-[calc(100dvh-4.5rem)] bg-paper' aria-hidden='true' />}>
+          <ResourceReader key={preview.open.id} resource={preview.open} next={nextAfter(preview.open)} onClose={preview.close} onOpen={preview.show} />
+        </Suspense>
+      </SitePage>
+    );
+  }
   return (
     <SitePage current='resources'>
       <PageTop
@@ -128,11 +157,6 @@ export default function ResourcesPage({ category = null }) {
           <Link to='/tools' className={textLink}>Try the free online phonics tools</Link>.
         </p>
       </PageTop>
-      {preview.open && (
-        <Suspense fallback={<div className='fixed inset-0 z-50 bg-[#0c1120]/80' aria-hidden='true' />}>
-          <ResourceReader key={preview.open.id} resource={preview.open} onClose={preview.close} returnFocus={preview.trigger.current} />
-        </Suspense>
-      )}
       <StartBand title='Teach the lesson you planned, online' text='Letter tiles, sound boxes, writing lines, games and video on one shared board. Free during early access.' />
     </SitePage>
   );
@@ -151,7 +175,7 @@ function Cards({ resources, headingLevel: Heading, className, onPreview }) {
           onClick: (e) => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             e.preventDefault();
-            onPreview(resource.id, e.currentTarget);
+            onPreview(resource.id);
           },
           onPointerEnter: () => warm(resource.id),
           onFocus: () => warm(resource.id),
@@ -160,7 +184,7 @@ function Cards({ resources, headingLevel: Heading, className, onPreview }) {
         return (
         <li key={resource.id} className='flex'>
           <article className={`flex w-full flex-col ${card} overflow-hidden`}>
-            <Picture {...look} className={`group relative flex justify-center bg-[#eef0f6] px-8 pt-8 ${focusRing} focus-visible:-outline-offset-[3px]`} aria-label={tool ? `Open the ${resource.title}` : `Preview the ${resource.title} PDF`}>
+            <Picture {...look} data-preview-for={tool ? undefined : resource.id} className={`group relative flex justify-center bg-[#eef0f6] px-8 pt-8 ${focusRing} focus-visible:-outline-offset-[3px]`} aria-label={tool ? `Open the ${resource.title}` : `Preview the ${resource.title} PDF`}>
               {/* Shown at most 280px wide, so a phone gets the 280px file and a sharp screen the 560px one. */}
               <Photo
                 dir='resources'

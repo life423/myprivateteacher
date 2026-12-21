@@ -1,7 +1,8 @@
 // The PDF preview reader on /resources (src/site/ResourceReader.jsx): tapping a PDF's picture or
-// Preview opens it full screen with its own address (?preview=<id>); arrow keys, the arrows, the
-// page pictures and swiping turn pages; + and − zoom; Esc, the X and Back close it and give focus
-// back; a shared link opens it straight away; opening it counts one preview (not a download).
+// Preview opens it inside the site (header still there) with its own address (?preview=<id>);
+// arrow keys, the arrows, the page pictures and swiping turn pages; + and − zoom; after the last
+// page come Download, Read next and Start teaching; Back to resources, Esc and Back return to the
+// list with focus on the card; a shared link opens it straight away; each opening counts a preview.
 // Serves the built site, so run `npm run build` first. Headless; closes every window.
 // Usage: node scripts/check-resource-reader.mjs [shotsDir]
 import { spawn } from 'node:child_process';
@@ -31,7 +32,7 @@ const page = async (viewport, extra = {}) => {
   tab.errors = errors;
   return tab;
 };
-const reader = (tab) => tab.getByRole('dialog', { name: /Signs of dyslexia checklist/ });
+const reader = (tab, name = /Signs of dyslexia checklist/) => tab.getByRole('region', { name });
 const pageLine = (tab) => reader(tab).locator('[aria-live="polite"]');
 const shot = (tab, name) => shots && tab.screenshot({ path: `${shots}/${name}.png` });
 
@@ -47,15 +48,16 @@ try {
     await picture.click();
     await reader(tab).waitFor();
     assert.match(tab.url(), /\/resources\/for-parents\?preview=signs-of-dyslexia-checklist$/, 'own address');
-    await tab.waitForFunction(() => [...document.querySelectorAll('dialog img[alt^="Page 1 of"]')].every((img) => img.complete && img.naturalWidth > 0));
+    await tab.waitForFunction(() => [...document.querySelectorAll('section img[alt^="Page 1 of"]')].every((img) => img.complete && img.naturalWidth > 0));
     assert.equal(await pageLine(tab).innerText().then((t) => t.startsWith('Page 1 of 2')), true, 'page 1');
-    assert.equal(await tab.evaluate(() => document.activeElement?.tagName), 'DIALOG', 'focus in the reader');
+    assert.equal(await tab.evaluate(() => document.activeElement?.tagName), 'H1', 'focus on the title');
+    assert.equal(await tab.getByRole('navigation', { name: /main/i }).or(tab.locator('header')).first().isVisible(), true, 'site header stays');
     const box = await reader(tab).locator('img[alt^="Page 1 of"]').boundingBox();
-    assert.ok(box.height > 700, `page fills the height (${box.height})`);
+    assert.ok(box.height > 600, `page fills the height (${box.height})`);
     await delay(300);
     await shot(tab, 'desktop-page1');
     await tab.keyboard.press('ArrowRight');
-    await tab.waitForFunction(() => document.querySelector('dialog [aria-live]')?.textContent.startsWith('Page 2'));
+    await tab.waitForFunction(() => document.querySelector('section [aria-live]')?.textContent.startsWith('Page 2'));
     await delay(500);
     await shot(tab, 'desktop-page2');
     await tab.keyboard.press('+');
@@ -65,7 +67,15 @@ try {
     await shot(tab, 'desktop-zoom');
     await tab.keyboard.press('0');
     await reader(tab).getByRole('button', { name: 'Page 1' }).click();
-    await tab.waitForFunction(() => document.querySelector('dialog [aria-live]')?.textContent.startsWith('Page 1'));
+    await tab.waitForFunction(() => document.querySelector('section [aria-live]')?.textContent.startsWith('Page 1'));
+    // After the last page: what next.
+    await tab.keyboard.press('End');
+    await tab.waitForFunction(() => document.querySelector('section [aria-live]')?.textContent.startsWith('What next'));
+    await delay(500);
+    await shot(tab, 'desktop-what-next');
+    assert.equal(await reader(tab).getByRole('link', { name: /Start teaching/ }).count(), 1, 'start teaching at the end');
+    await tab.keyboard.press('Home');
+    await tab.waitForFunction(() => document.querySelector('section [aria-live]')?.textContent.startsWith('Page 1'));
     const download = reader(tab).getByRole('link', { name: 'Download PDF' }).first();
     assert.equal(await download.getAttribute('href'), `/resources/${ID}.pdf`, 'download inside');
     await tab.keyboard.press('Escape');
@@ -73,6 +83,18 @@ try {
     assert.match(tab.url(), /\/resources\/for-parents$/, 'address back');
     assert.equal(await tab.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Preview the Signs of dyslexia checklist for parents PDF', 'focus back on the picture');
     assert.equal(await tab.evaluate(() => document.documentElement.style.overflow), '', 'page scrolls again');
+    // Read next, then Back to resources goes all the way back to the list.
+    await tab.getByRole('link', { name: 'Preview the Signs of dyslexia checklist for parents', exact: true }).click();
+    await reader(tab).waitFor();
+    await tab.keyboard.press('End');
+    await delay(500);
+    const nextLink = reader(tab).getByRole('link', { name: /Look inside/ }).first();
+    const nextName = (await nextLink.innerText()).split('\n')[0];
+    await nextLink.click();
+    await reader(tab, nextName).waitFor();
+    await reader(tab, nextName).getByRole('button', { name: 'Back to resources' }).click();
+    await tab.locator('[data-preview-for]').first().waitFor();
+    assert.match(tab.url(), /\/resources\/for-parents$/, 'back to the list');
     // Preview button, then Back closes it.
     await tab.getByRole('link', { name: 'Preview the Signs of dyslexia checklist for parents', exact: true }).click();
     await reader(tab).waitFor();
@@ -90,7 +112,7 @@ try {
     await reader(tab).waitFor();
     await delay(400);
     await shot(tab, 'ipad-landscape');
-    await reader(tab).getByRole('button', { name: 'Close preview' }).click();
+    await reader(tab).getByRole('button', { name: /Back/ }).click();
     await reader(tab).waitFor({ state: 'detached' });
     assert.match(tab.url(), /\/resources$/, 'link closed');
     assert.deepEqual(tab.errors, [], 'no errors');
@@ -105,7 +127,7 @@ try {
     await reader(tab).waitFor();
     await delay(400);
     await shot(tab, 'phone-page1');
-    const bar = await reader(tab).locator('footer').getByRole('link', { name: 'Download PDF' }).boundingBox();
+    const bar = await reader(tab).getByRole('link', { name: 'Download PDF' }).last().boundingBox();
     assert.ok(bar && bar.y + bar.height <= 844, 'download visible');
     const img = await reader(tab).locator('img[alt^="Page 1 of"]').boundingBox();
     assert.ok(img.width >= 350, `page fits the width (${img.width})`);
@@ -115,7 +137,7 @@ try {
     await touch('touchStart', [{ x: 320, y: 400 }]);
     for (let i = 1; i <= 12; i++) { await touch('touchMove', [{ x: 320 - i * 22, y: 400 }]); await delay(16); }
     await touch('touchEnd', []);
-    await tab.waitForFunction(() => document.querySelector('dialog [aria-live]')?.textContent.startsWith('Page 2'), null, { timeout: 4000 });
+    await tab.waitForFunction(() => document.querySelector('section [aria-live]')?.textContent.startsWith('Page 2'), null, { timeout: 4000 });
     await delay(400);
     await shot(tab, 'phone-page2');
     // A pinch zooms the page, not the whole screen.
