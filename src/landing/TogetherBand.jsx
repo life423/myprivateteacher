@@ -165,12 +165,14 @@ export default function TogetherBand() {
     else if (changed >= 0 && next[changed] && before[changed] !== next[changed]) play(SOUNDS[next[changed]]);
   };
 
+  // Maya's cursor travels first; her move is worked out from the board as it is when she lands,
+  // so a tile the visitor placed meanwhile is never overwritten.
   const mayaTurn = () => {
-    const step = mayaMove(truth.current);
-    if (!step) { setMaya('done'); return; }
+    if (!mayaMove(truth.current)) { setMaya('done'); return; }
     setMaya('moving');
     later(() => {
-      commit('tablet', placeTile(truth.current, step.id, step.target), step.target);
+      const step = mayaMove(truth.current);
+      if (step) commit('tablet', placeTile(truth.current, step.id, step.target), step.target);
       setMaya('done');
     }, reducedMotion() ? 0 : 700);
   };
