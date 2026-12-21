@@ -194,7 +194,7 @@
 
 /* ---------- Two screens, one lesson: the laptop and the tablet share one board ---------- */
 .tg-desk { display: grid; gap: 28px; align-items: center; }
-@media (min-width: 1024px) { .tg-desk { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 48px; } }
+@media (min-width: 640px) { .tg-desk { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 48px); } }
 .tg-lid { padding: 10px; border-radius: 18px 18px 6px 6px; background: #1e1b2e; box-shadow: 0 30px 60px -34px rgba(30, 18, 64, 0.55); }
 .tg-base { height: 12px; margin: 0 -14px; border-radius: 0 0 14px 14px; background: linear-gradient(#d6cfbf, #bfb7a6); }
 .tg-tablet { width: 100%; max-width: 30rem; justify-self: end; padding: 12px; border-radius: 30px; background: #1e1b2e; box-shadow: 0 30px 60px -34px rgba(30, 18, 64, 0.55); }
@@ -227,8 +227,8 @@
 .tg-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: #475569; }
 .tg-icon:hover { background: #ede9fe; color: #6d28d9; }
 .tg-icon[aria-pressed='true'] { color: #b45309; }
-/* iPad upright: the tablet tucks under the laptop, to the right, so the link reads at a glance. */
-@media (min-width: 640px) and (max-width: 1023.98px) { .tg-tablet { width: 72%; margin-top: -6px; } }
+/* Below desktop width the two screens stay side by side, just smaller. */
+@media (min-width: 640px) and (max-width: 1023.98px) { .tg-tablet { padding: 8px; border-radius: 22px; } .tg-lid { padding: 7px; } }
 /* Phones: the laptop board fills the width and the tablet becomes a live strip under it. */
 @media (max-width: 639.98px) {
   .tg-tablet { display: none; }
