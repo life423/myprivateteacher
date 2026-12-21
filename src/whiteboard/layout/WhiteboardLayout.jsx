@@ -227,8 +227,11 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
     };
   }
 
-  const toolsBesideVideo = shortLandscape && sheet !== 'closed' && !focus;
-  const sheetFor = (shares) =>
+  // On a phone held sideways, open tools sit in a row beside the video, never over it:
+  // with Materials open, or on their own (the full tools row is wider than the gap beside the video).
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsBesideVideo = shortLandscape && (sheet !== 'closed' || toolsOpen) && !focus;
+  const sheetFor = (shares, videoRoom) =>
     panels.length > 0 && (
       <PanelSheet
         // An upright tablet gets the same six teaching categories in its sheet (the tutor only).
@@ -237,6 +240,7 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
         state={sheet}
         shares={shares}
         reserveVideo={Boolean(call?.remoteStream)}
+        videoRoom={videoRoom}
         landscape={shortLandscape}
         landscapeWidth={landscapeWidth}
         hidden={focus}
@@ -306,7 +310,9 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
             </div>
           </div>
         </div>
-        {sheetFor(TABLET_SHARE)}
+        {/* An upright tablet's video floats over the board, so the full sheet must leave the board
+            tall enough for the video with its microphone, camera and leave buttons. */}
+        {sheetFor(TABLET_SHARE, '34rem')}
       </div>
     );
   }
@@ -392,10 +398,10 @@ export default function WhiteboardLayout({ ladderActive, header, banner, tools, 
             {worksheet?.mode === 'full' && <div data-sheet-pane className='absolute inset-0 z-10'>{worksheet.node}</div>}
             {/* Inside the board, so they never sit over the alphabet bar */}
             <div
-              style={toolsBesideVideo ? { right: landscapeWidth + 4, top: 'clamp(0px, (100% - var(--board-footer-height,0px) - 60px) / 2, 12px)', bottom: 'calc(var(--board-footer-height,0px) + 0.75rem)' } : undefined}
+              style={toolsBesideVideo ? { right: sheet !== 'closed' ? landscapeWidth + 4 : 12, top: 'clamp(0px, (100% - var(--board-footer-height,0px) - 60px) / 2, 12px)', bottom: 'calc(var(--board-footer-height,0px) + 0.75rem)' } : undefined}
               className={toolsBesideVideo ? 'pointer-events-none absolute left-3 top-3 z-40 flex items-start gap-3' : 'contents'}
             >
-              {tools && <FloatingTools tools={tools} focus={focus} docked={toolsBesideVideo}
+              {tools && <FloatingTools tools={tools} focus={focus} docked={toolsBesideVideo} onOpenChange={setToolsOpen}
                 onOpen={() => { if (call.remoteStream && !shortLandscape) setSheet('closed'); }} />}
               <FloatingVideo docked={toolsBesideVideo}>
                 <VideoPanel ladderActive={ladderActive} teacher={teacher} preview={showVideo ? null : preview} player={callPlayer} call={call} peerName={peerName} floating pinned={toolsBesideVideo} collapse={focus} onExpand={expandVideo} />
